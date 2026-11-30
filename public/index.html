@@ -443,6 +443,7 @@
   .existing .btns { display:flex; gap:6px; justify-content:flex-end; }
   .existing td { vertical-align:middle; font-size:13px; }
   .existing tr.editing > td { background:var(--accent-soft); }
+  .existing .wrap { max-height:420px; overflow:auto; }
   .puform input[readonly] { background:var(--surface-2); color:var(--muted); }
   .days { display:flex; flex-wrap:wrap; gap:6px; }
   .days label.check { min-height:28px; padding:0 9px 0 7px; gap:6px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); font-size:13px; }
@@ -487,6 +488,7 @@
   .pick-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px 12px 16px; border-top:1px solid var(--line); font-size:12.5px; color:var(--muted); }
   .pubar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; justify-content:space-between; padding-top:14px; border-top:1px solid var(--line); }
   .pubar .btns { display:flex; gap:8px; }
+  .pubar .opts { display:flex; flex-direction:column; }
   .plan { display:grid; gap:14px; margin-top:16px; }
   .plan[hidden] { display:none; }
   pre.payload { margin:0; padding:12px 14px; font:12px/1.55 var(--mono); background:var(--surface-2); border-radius:var(--radius-sm); overflow:auto; max-height:360px; white-space:pre; }
@@ -841,7 +843,10 @@
         <div class="existing" id="puExisting" hidden></div>
         <form class="puform" id="puForm" novalidate></form>
         <div class="pubar">
-          <label class="check"><input type="checkbox" id="puUpdate"> Update the object if it already exists</label>
+          <div class="opts">
+            <label class="check"><input type="checkbox" id="puUpdate"> Update the object if it already exists</label>
+            <label class="check" hidden><input type="checkbox" id="puAppend"> Add the members to an existing group instead of replacing them</label>
+          </div>
           <div class="btns">
             <button type="button" id="puPreview">Preview</button>
             <button type="button" class="primary" id="puGo" disabled>Push</button>
@@ -2669,8 +2674,9 @@ const PUSH_FIELDS = {
 };
 
 const pu = {
-  enabled: false, types: {}, global: [], listable: [], type: 'policy', selected: new Set(),
-  existing: new Map(), editing: null,  // "<type>|<fw id>" -> { items | error | loading }; name being edited
+  enabled: false, types: {}, global: [], listable: [], appendable: [], type: 'policy', selected: new Set(),
+  existing: new Map(), editing: null,  // "<type>|<fw id>|<vdom>" -> { items | error | loading }; name being edited
+  exFilter: '',                // filter of that list
   sugg: new Map(), suggId: 0, cur: null,
   newObjs: [],                 // { type, data }: objects defined in the picker, created with the push  // "<fw id>|<vdom>" -> suggestion lists
   fwVdoms: new Map(),          // fw id -> { vdoms: [...] | null (unknown), loading } read live
@@ -2683,7 +2689,7 @@ async function loadPushStatus() {
     const s = await api('GET', '/api/push/status');
     // Policies are what gets pushed most: they come first.
     const { policy, ...rest } = s.types;
-    Object.assign(pu, { enabled: s.enabled, types: policy ? { policy, ...rest } : rest, global: s.global || [], listable: s.listable || [] });
+    Object.assign(pu, { enabled: s.enabled, types: policy ? { policy, ...rest } : rest, global: s.global || [], listable: s.listable || [], appendable: s.appendable || [] });
     if (!pu.types[pu.type]) pu.type = Object.keys(pu.types)[0];
   } catch {}
   $('#puOff').hidden = pu.enabled;
@@ -2713,6 +2719,7 @@ async function loadLiveVdoms() {
   }));
   keepFocus($('#puFwList'), renderPushTargets);
   loadSuggestions();
+  loadExisting();
 }
 
 const byVdomName = (a, b) => (a === 'root' ? -1 : b === 'root' ? 1 : collator.compare(a, b));
@@ -2815,6 +2822,7 @@ $('#puVdoms').onchange = (e) => {
   if (e.target.checked) pu.vdomSel.add(v); else pu.vdomSel.delete(v);
   keepFocus($('#puVdoms'), renderPushTargets);
   loadSuggestions();
+  loadExisting();
 };
 $('#puVdomAll').onclick = () => {
   const boxes = [...document.querySelectorAll('#puVdoms input[data-vdom]')];
@@ -2822,6 +2830,7 @@ $('#puVdomAll').onclick = () => {
   for (const b of boxes) if (on) pu.vdomSel.add(b.dataset.vdom); else pu.vdomSel.delete(b.dataset.vdom);
   renderPushTargets();
   loadSuggestions();
+  loadExisting();
 };
 
 // Autocompletion comes from the first selected firewall (live from the device).
@@ -2938,6 +2947,10 @@ function renderPushForm() {
     + (PUSH_FIELDS[pu.type] || []).map((f) => fieldHtml(f)).join('');
   $('#puUpdate').parentElement.lastChild.textContent = pu.type === 'policy'
     ? ' Update the policy if one with this name exists' : ' Update the object if it already exists';
+  // Groups can instead keep their members and get the new ones added.
+  $('#puAppend').parentElement.hidden = !pu.appendable.includes(pu.type);
+  if (!pu.appendable.includes(pu.type)) $('#puAppend').checked = false;
+  syncAppend();
   // A global object goes once to each firewall: the VDOM ticks say what it may access.
   $('#puVdomL').textContent = pu.global.includes(pu.type) ? 'VDOM access (ignored for super_admin)' : 'VDOMs';
   renderVdomPicker();
@@ -2966,6 +2979,7 @@ $('#puTypes').onclick = (e) => {
   const b = e.target.closest('button[data-type]');
   if (!b || b.dataset.type === pu.type) return;
   pu.type = b.dataset.type;
+  pu.exFilter = '';
   document.querySelectorAll('#puTypes button').forEach((x) => x.setAttribute('aria-checked', x === b));
   renderPushForm();
 };
@@ -2980,63 +2994,116 @@ $('#puTypes').onkeydown = (e) => {
   next.click();
 };
 
-// ----- what the firewalls have today (administrators): list + edit -----
-const exKey = (fw) => `${pu.type}|${fw.id}`;
+// ----- what the firewalls have today: list + edit -----
+// Targets read for the list: the ticked VDOMs, or each firewall once for a global type.
+const exTargets = () => (pu.global.includes(pu.type)
+  ? fws.list.filter((f) => pu.selected.has(f.id)).map((f) => ({ firewall: f.id, vdom: 'root' }))
+  : pushTargets());
+const exKey = (t) => `${pu.type}|${t.firewall}|${t.vdom}`;
+const exWhere = (t) => {
+  const f = fws.list.find((x) => x.id === t.firewall);
+  return pu.global.includes(pu.type) ? f?.name : `${f?.name} (${t.vdom})`;
+};
+const EX_SHOWN = 300;  // rows drawn at once; the filter narrows long lists
 
 async function loadExisting(force) {
   const type = pu.type;
   if (!pu.listable.includes(type)) return renderExisting();
-  const todo = fws.list.filter((f) => pu.selected.has(f.id) && (force || !pu.existing.has(exKey(f))));
-  for (const f of todo) pu.existing.set(exKey(f), { loading: true });
+  const todo = exTargets().filter((t) => force || !pu.existing.has(exKey(t)));
+  for (const t of todo) pu.existing.set(exKey(t), { loading: true });
   renderExisting();
-  await Promise.all(todo.map(async (f) => {
+  await Promise.all(todo.map(async (t) => {
     let res;
-    try { res = await api('GET', `/api/firewalls/${encodeURIComponent(f.id)}/existing?type=${type}`); } catch (err) { res = { error: err.message }; }
-    pu.existing.set(`${type}|${f.id}`, res);
+    try {
+      res = await api('GET', `/api/firewalls/${encodeURIComponent(t.firewall)}/existing?type=${type}&vdom=${encodeURIComponent(t.vdom)}`);
+    } catch (err) { res = { error: err.message }; }
+    pu.existing.set(`${type}|${t.firewall}|${t.vdom}`, res);
   }));
   if (todo.length) renderExisting();
 }
 
-// One row per name; entries: what each ticked firewall has under that name.
+// One row per name; entries: what each target has under that name.
 function existingRows() {
-  const picked = fws.list.filter((f) => pu.selected.has(f.id));
+  const targets = exTargets();
   const rows = new Map();
-  for (const f of picked) {
-    for (const d of pu.existing.get(exKey(f))?.items || []) {
+  for (const t of targets) {
+    for (const d of pu.existing.get(exKey(t))?.items || []) {
       if (!rows.has(d.name)) rows.set(d.name, []);
-      rows.get(d.name).push({ fw: f, data: d });
+      rows.get(d.name).push({ t, data: d });
     }
   }
-  return { picked, rows: [...rows.entries()].sort((a, b) => collator.compare(a[0], b[0])) };
+  return { targets, rows: [...rows.entries()].sort((a, b) => collator.compare(a[0], b[0])) };
 }
+
+const exNone = '<span class="muted">—</span>';
+const exList = (list) => (list.length ? esc(list.join(', ')) : exNone);
+// Columns per type after the name: [header, cell html].
+const EX_COLS = {
+  admin: [
+    ['Type', (d) => (d.kind === 'remote' ? `Remote · ${esc(d['remote-group'])}${d.wildcard ? ' (all users)' : ''}` : 'Local')],
+    ['Profile', (d) => esc(d.accprofile)],
+    ['Trusted hosts', (d) => (d.trusthost ? esc(d.trusthost) : '<span class="muted">Any address</span>')],
+    ['VDOMs', (d) => `<span class="mono">${esc(d.vdoms.join(', '))}</span>`],
+  ],
+  address: [
+    ['Type', (d) => esc({ ipmask: 'Subnet', iprange: 'IP range', fqdn: 'FQDN' }[d.type] || d.type)],
+    ['Value', (d) => `<span class="mono">${esc(d.type === 'ipmask' ? d.subnet : d.type === 'iprange' ? `${d['start-ip']} - ${d['end-ip']}` : d.fqdn)}</span>`],
+    ['Interface', (d) => esc(d['associated-interface']) || exNone],
+    ['Comments', (d) => esc(d.comment) || exNone],
+  ],
+  addrgrp: [['Members', (d) => exList(d.member)], ['Comments', (d) => esc(d.comment) || exNone]],
+  service: [
+    ['Protocol', (d) => esc(d.protocol)],
+    ['Ports', (d) => `<span class="mono">${d.protocol === 'TCP/UDP/SCTP'
+      ? esc(['tcp', 'udp', 'sctp'].filter((p) => d[`${p}-portrange`]).map((p) => `${p.toUpperCase()} ${d[`${p}-portrange`]}`).join(' · '))
+      : d.protocol === 'ICMP' ? `type ${esc(d.icmptype || 'any')}` : d.protocol === 'IP' ? `protocol ${esc(d['protocol-number'])}` : ''}</span>`],
+    ['Category', (d) => esc(d.category) || exNone],
+  ],
+  servicegrp: [['Members', (d) => exList(d.member)], ['Comments', (d) => esc(d.comment) || exNone]],
+  schedule: [
+    ['Days', (d) => (d.day.length === 7 ? 'Every day' : esc(d.day.map((x) => x[0].toUpperCase() + x.slice(1, 3)).join(' ')))],
+    ['Start', (d) => esc(d.start)], ['Stop', (d) => esc(d.end)],
+  ],
+  schedonce: [['Start', (d) => esc(d.start.replace('T', ' '))], ['End', (d) => esc(d.end.replace('T', ' '))]],
+};
+const exPlural = (label) => `${label}${/s$/.test(label) ? 'es' : 's'}`;
 
 function renderExisting() {
   const el = $('#puExisting');
   el.hidden = !pu.listable.includes(pu.type);
   if (el.hidden) return;
+  // The filter keeps its focus and caret across renders.
+  const was = document.activeElement?.id === 'puExFilter' ? $('#puExFilter').selectionStart : null;
   const label = pu.types[pu.type];
-  const { picked, rows } = existingRows();
-  const states = picked.map((f) => ({ f, ...pu.existing.get(exKey(f)) }));
-  const notes = states.filter((x) => x.error).map((x) => `<div class="err">Could not read from ${esc(x.f.name)}: ${esc(x.error)}</div>`);
+  const cols = EX_COLS[pu.type] || [];
+  const { targets, rows } = existingRows();
+  const q = pu.exFilter.trim().toLowerCase();
+  const hits = q ? rows.filter(([name, list]) => (name + JSON.stringify(list[0].data)).toLowerCase().includes(q)) : rows;
+  const states = targets.map((t) => ({ t, ...pu.existing.get(exKey(t)) }));
+  const notes = states.filter((x) => x.error).map((x) => `<div class="err">Could not read from ${esc(exWhere(x.t))}: ${esc(x.error)}</div>`);
   if (states.some((x) => x.loading)) notes.push('<div class="muted">Reading from the firewalls…</div>');
   const same = (list) => new Set(list.map((x) => JSON.stringify(x.data))).size === 1;
-  const body = rows.map(([name, list]) => {
+  const off = pu.enabled ? '' : 'disabled title="Pushing is disabled on the server (ENABLE_PUSH=1)"';
+  const body = hits.slice(0, EX_SHOWN).map(([name, list]) => {
     const d = list[0].data;
     return `<tr class="${pu.editing === name ? 'editing' : ''}">
       <td><b>${esc(name)}</b></td>
-      <td>${d.kind === 'remote' ? `Remote · ${esc(d['remote-group'])}${d.wildcard ? ' (all users)' : ''}` : 'Local'}</td>
-      <td>${esc(d.accprofile)}</td>
-      <td>${d.trusthost ? esc(d.trusthost) : '<span class="muted">Any address</span>'}</td>
-      <td class="mono">${esc(d.vdoms.join(', '))}</td>
-      ${picked.length > 1 ? `<td title="${esc(list.map((x) => x.fw.name).join(', '))}">${list.length}/${picked.length}${same(list) ? '' : ' <span class="pill warn">differs</span>'}</td>` : ''}
-      <td><span class="btns"><button type="button" class="small" data-edit="${esc(name)}">Edit</button><button type="button" class="small danger" data-del="${esc(name)}"
-        ${pu.enabled ? '' : 'disabled title="Pushing is disabled on the server (ENABLE_PUSH=1)"'}>Delete</button></span></td></tr>`;
+      ${cols.map(([, cell]) => `<td>${cell(d)}</td>`).join('')}
+      ${targets.length > 1 ? `<td title="${esc(list.map((x) => exWhere(x.t)).join(', '))}">${list.length}/${targets.length}${same(list) ? '' : ' <span class="pill warn">differs</span>'}</td>` : ''}
+      <td><span class="btns"><button type="button" class="small" data-edit="${esc(name)}" ${d.locked ? `disabled title="${esc(d.locked)}"` : ''}>Edit</button><button type="button" class="small danger" data-del="${esc(name)}" ${off}>Delete</button></span></td></tr>`;
   }).join('');
-  el.innerHTML = `<div class="exhead"><span>${esc(label)}s on ${picked.length === 1 ? esc(picked[0].name) : 'the ticked firewalls'}</span>
-      <span class="btns"><button type="button" class="small" data-new>+ New</button><button type="button" class="small ghost" data-reload ${picked.length ? '' : 'disabled'}>Reload</button></span></div>
-    ${!picked.length ? '<div class="muted">Tick a firewall under Target to see what it has.</div>' : notes.join('')}
-    ${body ? `<div class="wrap"><table><thead><tr><th scope="col">Username</th><th scope="col">Type</th><th scope="col">Profile</th><th scope="col">Trusted hosts</th>
-      <th scope="col">VDOMs</th>${picked.length > 1 ? '<th scope="col">On</th>' : ''}<th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${body}</tbody></table></div>` : ''}`;
+  const count = rows.length && `<div class="muted">${q ? `${hits.length} of ${rows.length}` : rows.length} shown${hits.length > EX_SHOWN ? ` · the first ${EX_SHOWN}, filter to narrow` : ''}</div>`;
+  el.innerHTML = `<div class="exhead"><span>${esc(exPlural(label))} on ${targets.length === 1 ? esc(exWhere(targets[0])) : `the ticked ${pu.global.includes(pu.type) ? 'firewalls' : 'VDOMs'}`}</span>
+      <span class="btns"><button type="button" class="small" data-new>+ New</button><button type="button" class="small ghost" data-reload ${targets.length ? '' : 'disabled'}>Reload</button></span></div>
+    ${!targets.length ? '<div class="muted">Tick a firewall and VDOM under Target to see what it has.</div>' : notes.join('')}
+    ${rows.length > 10 || q ? `<input type="search" id="puExFilter" value="${esc(pu.exFilter)}" placeholder="Filter by name, value or member…" aria-label="Filter ${esc(exPlural(label).toLowerCase())}" spellcheck="false">` : ''}
+    ${count || ''}
+    ${body ? `<div class="wrap"><table><thead><tr><th scope="col">${pu.type === 'admin' ? 'Username' : 'Name'}</th>${cols.map(([h]) => `<th scope="col">${esc(h)}</th>`).join('')}
+      ${targets.length > 1 ? '<th scope="col">On</th>' : ''}<th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${body}</tbody></table></div>` : ''}`;
+  if (was != null && $('#puExFilter')) {
+    $('#puExFilter').focus();
+    $('#puExFilter').setSelectionRange(was, was);
+  }
 }
 
 // Loads an entry into the form. The name is the key, so it cannot be changed here.
@@ -3053,11 +3120,14 @@ function editExisting(name) {
       const box = $('#puForm').querySelector(`[data-chips="${f.k}"]`);
       box.querySelectorAll('.chip').forEach((c) => c.remove());
       for (const v of [].concat(data[f.k]).filter(Boolean)) toggleEntry(box, v);
-    } else if (f.check) el.checked = !!data[f.k];
+    } else if (f.days) el.querySelectorAll('input[data-day]').forEach((c) => { c.checked = data[f.k].includes(c.dataset.day); });
+    else if (f.check) el.checked = !!data[f.k];
     else el.value = data[f.k];
   }
   $('#pu-name').readOnly = true;
   $('#puForm .ptitle').textContent = `Edit ${pu.types[pu.type]} “${name}”`;
+  $('#puAppend').checked = false;
+  syncAppend();
   $('#puUpdate').checked = true;
   // The ticked VDOMs are written as the account's VDOM access: start from what it has.
   if (data.vdoms?.length) pu.vdomSel = new Set(data.vdoms);
@@ -3067,19 +3137,20 @@ function editExisting(name) {
   $('#puForm').scrollIntoView({ block: 'nearest' });
 }
 
-// Deletes an entry from every ticked firewall that has it.
+// Deletes an entry from every ticked firewall (VDOM) that has it.
 async function deleteExisting(name, btn) {
-  const on = existingRows().rows.find(([n]) => n === name)?.[1].map((x) => x.fw) || [];
+  const on = existingRows().rows.find(([n]) => n === name)?.[1].map((x) => x.t) || [];
   if (!on.length) return;
   const label = pu.types[pu.type];
   if (!await ask({ title: `Delete ${label.toLowerCase()} “${name}”?`, ok: 'Delete', danger: true,
-    body: `From ${on.map((f) => f.name).join(', ')}.\n\nThis changes the live configuration and cannot be undone here.` })) return;
+    body: `From ${on.map(exWhere).join(', ')}.\n\nThis changes the live configuration and cannot be undone here. FortiOS refuses to delete an object that is still in use.` })) return;
   return busy(btn, async () => {
     try {
-      const { results } = await api('POST', '/api/push/delete', { firewalls: on.map((f) => f.id), type: pu.type, name });
+      const { results } = await api('POST', '/api/push/delete', { targets: on, type: pu.type, name });
       const failed = results.filter((x) => !x.ok);
-      pushMsg(!failed.length, `Deleted “${esc(name)}” from ${results.length - failed.length} of ${plural(results.length, 'firewall')}.`
-        + failed.map((x) => `<br><b>${esc(x.firewall)}</b>: ${esc(x.error)}`).join(''));
+      const where = pu.global.includes(pu.type) ? 'firewall' : 'VDOM';
+      pushMsg(!failed.length, `Deleted “${esc(name)}” from ${results.length - failed.length} of ${plural(results.length, where)}.`
+        + failed.map((x) => `<br><b>${esc(x.firewall)}</b>${pu.global.includes(pu.type) ? '' : ` (${esc(x.vdom)})`}: ${esc(x.error)}`).join(''));
     } catch (err) {
       pushMsg(false, esc(err.message));
     }
@@ -3089,6 +3160,12 @@ async function deleteExisting(name, btn) {
     loadPushHistory();
   });
 }
+
+$('#puExisting').oninput = (e) => {
+  if (e.target.id !== 'puExFilter') return;
+  pu.exFilter = e.target.value;
+  renderExisting();
+};
 
 $('#puExisting').onclick = (e) => {
   const b = e.target.closest('button');
@@ -3381,9 +3458,16 @@ function objData(root, type, p) {
 }
 const pushData = () => objData($('#puForm'), pu.type, 'pu');
 
+// Appending already says what happens to an existing group, so it stands in for "Update".
+function syncAppend() {
+  $('#puUpdate').disabled = $('#puAppend').checked;
+  if ($('#puAppend').checked) $('#puUpdate').checked = false;
+}
+$('#puAppend').addEventListener('change', syncAppend);
+
 const pushRequest = () => ({
   targets: pushTargets(),
-  type: pu.type, data: pushData(), update: $('#puUpdate').checked, objects: usedNewObjs(),
+  type: pu.type, data: pushData(), update: $('#puUpdate').checked, append: $('#puAppend').checked, objects: usedNewObjs(),
 });
 
 // ----- preview + push -----
@@ -3421,8 +3505,16 @@ const PLAN_LABEL = {
   create: ['info', 'Will create'], update: ['warn', 'Will update'], conflict: ['err', 'Already exists'],
 };
 
+// "Will add 2 members: a, b" / "Added …" / "Already has every member".
+function addedText(r, dryRun) {
+  if (!r.added?.length) return `<span class="pill">Already has every member</span>`;
+  const verb = dryRun ? 'Will add' : 'Added';
+  return `<span class="pill ${dryRun ? 'warn' : 'ok'}">${verb} ${plural(r.added.length, 'member')}</span> <span class="muted">${esc(r.added.join(', '))}</span>`;
+}
+
 function resultCell(r, dryRun, type) {
   if (!r.ok) return `<span class="pill err">Failed</span> <span class="err">${esc(r.error)}</span>`;
+  if (r.action === 'append') return addedText(r, dryRun);
   if (dryRun) {
     const [cls, text] = PLAN_LABEL[r.action];
     const id = type === 'policy' && r.existing != null ? ` (policy ${esc(r.existing)})` : '';
@@ -3455,7 +3547,7 @@ function renderPlan(r, dryRun) {
     </table></div>
     <details ${dryRun ? 'open' : ''}><summary class="muted">API request</summary>
 <pre class="payload">${esc((r.objects || []).map((o) => `${req('POST', o.payload.path)}    (where missing)\n\n${JSON.stringify(o.payload.body, null, 2)}\n\n`).join('')
-  + `${req('POST', p.path)}    (new)\n${req('PUT', target)}    (existing)\n\n${JSON.stringify(p.body, null, 2)}`
+  + `${req('POST', p.path)}    (new)\n${req('PUT', target)}    (existing${$('#puAppend').checked ? ', with the members it already has' : ''})\n\n${JSON.stringify(p.body, null, 2)}`
   + (p.before != null ? `\n\nthen: PUT /api/v2/cmdb/firewall/policy/<id>?vdom=<vdom>&action=move&before=${p.before}` : ''))}</pre>
     </details>`;
 }
@@ -3533,7 +3625,7 @@ async function loadPushHistory() {
       <td class="fwname"><b>${esc(h.firewall)}</b><span class="mono">${esc(h.host)}</span></td>
       <td class="mono">${esc(h.vdom)}</td>
       <td><span class="tag">${esc(pu.types[h.type] || h.type)}</span> ${esc(h.name ?? (h.key != null ? `#${h.key}` : ''))}</td>
-      <td>${h.ok ? `<span class="pill ok">${{ update: 'Updated', delete: 'Deleted' }[h.action] || 'Created'}</span>${h.type === 'policy' && h.key != null ? ` ID ${esc(h.key)}` : ''}`
+      <td>${h.ok ? `<span class="pill ok">${{ update: 'Updated', append: 'Members added', delete: 'Deleted' }[h.action] || 'Created'}</span>${h.type === 'policy' && h.key != null ? ` ID ${esc(h.key)}` : ''}`
         : `<span class="pill err">${h.action === 'delete' ? 'Delete failed' : 'Failed'}</span> <span class="err">${esc(h.error)}</span>`}</td>
     </tr>`).join('') : '<tr><td colspan="6" class="empty">Nothing pushed yet.</td></tr>';
 }

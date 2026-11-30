@@ -134,6 +134,24 @@ function sendPage(res, file) {
 const safeName = (s) => s.replace(/[^a-zA-Z0-9._-]/g, '_');
 
 // ---------- routes ----------
+// A push / delete body's { targets: [{ firewall: id, vdom }] } (or { firewalls: [ids], vdom }
+// for one VDOM on each) as [{ fw, vdom }], without duplicates. null when a firewall is unknown.
+async function pushTargets(b) {
+  const raw = Array.isArray(b.targets) ? b.targets
+    : (Array.isArray(b.firewalls) ? b.firewalls : []).map((firewall) => ({ firewall, vdom: b.vdom }));
+  const seen = new Set();
+  const wanted = raw.map((t) => ({ id: String(t?.firewall ?? ''), vdom: String(t?.vdom || 'root') }))
+    .filter((t) => !seen.has(`${t.id}|${t.vdom}`) && seen.add(`${t.id}|${t.vdom}`));
+  if (!wanted.length) throw new Error('Select at least one firewall and VDOM');
+  const fwById = new Map();
+  for (const id of new Set(wanted.map((t) => t.id))) {
+    const fw = await firewalls.get(id);
+    if (!fw) return null;
+    fwById.set(id, fw);
+  }
+  return wanted.map((t) => ({ fw: fwById.get(t.id), vdom: t.vdom }));
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
@@ -505,6 +523,7 @@ async function handle(req, res) {
       types: Object.fromEntries(Object.entries(push.TYPES).map(([k, t]) => [k, t.label])),
       global: Object.keys(push.TYPES).filter((k) => push.TYPES[k].global),
       listable: Object.keys(push.TYPES).filter((k) => push.TYPES[k].read),
+      appendable: Object.keys(push.TYPES).filter((k) => push.TYPES[k].list),
     });
   }
 
@@ -512,19 +531,13 @@ async function handle(req, res) {
     return send(res, 200, push.history(Number(url.searchParams.get('limit')) || 100));
   }
 
-  // Body: { firewalls: [ids], type, name }. Deletes that entry (an administrator) from each.
+  // Body: { targets: [{ firewall: id, vdom }], type, name }. Deletes that entry from each.
   if (m === 'POST' && p === '/api/push/delete') {
     if (!PUSH_ENABLED) return send(res, 403, { error: 'Pushing is disabled. Start the server with ENABLE_PUSH=1 to enable it.' });
     const b = await readJson(req);
-    const ids = [...new Set((Array.isArray(b.firewalls) ? b.firewalls : []).map(String))];
-    if (!ids.length) throw new Error('Select at least one firewall');
-    const fws = [];
-    for (const id of ids) {
-      const fw = await firewalls.get(id);
-      if (!fw) return send(res, 404, { error: 'Firewall not found' });
-      fws.push(fw);
-    }
-    return send(res, 200, { results: await push.remove(fws, b.type, b.name, user.name) });
+    const targets = await pushTargets(b);
+    if (!targets) return send(res, 404, { error: 'Firewall not found' });
+    return send(res, 200, { results: await push.remove(targets, b.type, b.name, user.name) });
   }
 
   // Checks one object definition without touching a firewall (throws on invalid input).
@@ -539,20 +552,9 @@ async function handle(req, res) {
   if (m === 'POST' && p === '/api/push') {
     const b = await readJson(req);
     if (!b.dryRun && !PUSH_ENABLED) return send(res, 403, { error: 'Pushing is disabled. Start the server with ENABLE_PUSH=1 to enable it.' });
-    const raw = Array.isArray(b.targets) ? b.targets
-      : (Array.isArray(b.firewalls) ? b.firewalls : []).map((firewall) => ({ firewall, vdom: b.vdom }));
-    const seen = new Set();
-    const wanted = raw.map((t) => ({ id: String(t?.firewall ?? ''), vdom: String(t?.vdom || 'root') }))
-      .filter((t) => !seen.has(`${t.id}|${t.vdom}`) && seen.add(`${t.id}|${t.vdom}`));
-    if (!wanted.length) throw new Error('Select at least one firewall and VDOM');
-    const fwById = new Map();
-    for (const id of new Set(wanted.map((t) => t.id))) {
-      const fw = await firewalls.get(id);
-      if (!fw) return send(res, 404, { error: 'Firewall not found' });
-      fwById.set(id, fw);
-    }
-    const targets = wanted.map((t) => ({ fw: fwById.get(t.id), vdom: t.vdom }));
-    return send(res, 200, await push.push(targets, { type: b.type, data: b.data, update: b.update, dryRun: !!b.dryRun, objects: b.objects, by: user.name }));
+    const targets = await pushTargets(b);
+    if (!targets) return send(res, 404, { error: 'Firewall not found' });
+    return send(res, 200, await push.push(targets, { type: b.type, data: b.data, update: b.update, append: b.append, dryRun: !!b.dryRun, objects: b.objects, by: user.name }));
   }
 
   match = p.match(/^\/api\/firewalls\/([\w-]+)\/vdoms$/);
@@ -562,12 +564,12 @@ async function handle(req, res) {
     return send(res, 200, { vdoms: await push.vdoms(fw) });
   }
 
-  // What the device has of a type today (administrators), read live, for editing.
+  // What the device (VDOM) has of a type today, read live, for editing.
   match = p.match(/^\/api\/firewalls\/([\w-]+)\/existing$/);
   if (m === 'GET' && match) {
     const fw = await firewalls.get(match[1]);
     if (!fw) return send(res, 404, { error: 'Firewall not found' });
-    return send(res, 200, { items: await push.existing(fw, url.searchParams.get('type')) });
+    return send(res, 200, { items: await push.existing(fw, url.searchParams.get('type'), url.searchParams.get('vdom')) });
   }
 
   // Object names on the device (interfaces, addresses, services, ...) for autocompletion.

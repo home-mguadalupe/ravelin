@@ -406,6 +406,16 @@ and entry boxes that open a **Select Entries** panel.
   **Push** is enabled only after a preview of exactly the current form.
 - Existing objects are left alone unless **Update … if it exists** is ticked. Policies
   are matched by name (a policy without a name is always created).
+- **Address groups and service groups** can instead **add the members to an existing
+  group**: each firewall's current members are read and only the missing ones are added
+  (an update replaces the member list). The preview lists what each firewall will get.
+- **Configured objects**: for addresses, address groups, services, service groups and
+  schedules, the tab lists what the ticked firewalls and VDOMs have today, read live, with
+  a filter. With several targets each row says on how many it exists and is tagged
+  `differs` when they disagree. **Edit** loads an entry into the form (name locked, update
+  ticked); **Delete** removes it from every ticked VDOM that has it, after a confirmation
+  (FortiOS refuses to delete an object that is still in use). Kinds the form does not
+  cover (geography addresses, proxy services, …) are listed but cannot be edited.
 - Every push (per firewall, with the payload and result) is appended to
   `data/push-log.jsonl` and shown under **Recent pushes**.
 - Pushing needs `ENABLE_PUSH=1` and an API admin profile with read-write access to
@@ -498,11 +508,11 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/compliance?framework=&file=`           | Compliance with `cis` (default) or `pci` of the newest backup per device (or one file): score, counts and every control's status with its evidence |
 | GET    | `/report?framework=&file=`                   | Printable compliance report (HTML, save as PDF from the browser) |
 | GET    | `/api/mitigation`                            | Risky policies of the newest backup per device and how to fix each one |
-| GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed |
-| POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, dryRun }` (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `dryRun` only checks |
+| GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
+| POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }` (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
 | POST   | `/api/push/validate`                         | Check one object definition (`{ type, data }`) without touching a firewall |
-| POST   | `/api/push/delete`                           | Delete an administrator from firewalls. Body: `{ firewalls: [ids], type: "admin", name }` |
-| GET    | `/api/firewalls/:id/existing?type=admin`     | The administrators the firewall has today, read live |
+| POST   | `/api/push/delete`                           | Delete an entry (administrator, address, group, service, schedule) from firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, name }` (or `firewalls: [ids]` for root) |
+| GET    | `/api/firewalls/:id/existing?type=&vdom=`    | What the firewall (VDOM) has of a type today, read live |
 | GET    | `/api/push/history?limit=`                   | Recent pushes, newest first          |
 | POST   | `/api/firewalls/:id/routes`                  | Read the routing table of every VDOM and store it |
 | GET    | `/api/routes/snapshots`                      | List stored routing tables           |

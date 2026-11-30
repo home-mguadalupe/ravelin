@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-11-30 — See and edit configured objects; add members to an existing group
+
+- The Push page lists what the ticked firewalls already have for addresses, address groups,
+  services, service groups and schedules, as it did for administrators: read live from each
+  ticked VDOM, with a filter for long lists, which firewalls/VDOMs have each entry, and a
+  "differs" mark when they disagree. **Edit** loads an entry into the form (with "Update"
+  ticked); **Delete** removes it from every ticked VDOM that has it. Kinds of objects the
+  form does not cover (geography addresses, proxy services, …) are listed but cannot be
+  edited.
+- `POST /api/push/delete` now takes `targets: [{ firewall, vdom }]` like `POST /api/push`
+  (the old `firewalls: [ids]` form still works and means root).
+
+- Pushing an address group or service group that already exists used to replace its member
+  list with the members in the form. A new option, **Add the members to an existing group
+  instead of replacing them**, reads the group's current members on each firewall and adds
+  only the missing ones. The preview lists what each firewall will get, and a group that
+  already has every member is left untouched.
+
 ## 2026-11-23 — v0.1.0, first release
 
 - First tagged release. Ravelin is now licensed under the [MIT license](LICENSE).
