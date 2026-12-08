@@ -3,6 +3,12 @@ FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 
+# Extra CA certificates (PEM *.crt in certs/), e.g. for a proxy or firewall that
+# inspects TLS. Node and npm trust them on top of the built-in CAs.
+COPY certs/ /tmp/certs/
+RUN cat /tmp/certs/*.crt > /etc/ssl/extra-ca.pem 2>/dev/null; rm -rf /tmp/certs
+ENV NODE_EXTRA_CA_CERTS=/etc/ssl/extra-ca.pem
+
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 

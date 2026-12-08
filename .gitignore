@@ -4,3 +4,4 @@ backups/
 .env
 *.key
 *.conf
+certs/*.crt

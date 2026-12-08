@@ -102,6 +102,12 @@ that key, the stored API keys can't be decrypted. To copy the key out:
 docker compose cp app:/app/data/master.key ./master.key
 ```
 
+Behind a proxy, put it in `.env` with the scheme, e.g.
+`HTTPS_PROXY=http://10.0.0.1:8080` (and `HTTP_PROXY`, `NO_PROXY`), so `npm ci` can
+reach the registry during the build. If the proxy or firewall inspects TLS, copy its CA
+certificate (PEM) into `certs/` as a `.crt` file; the image trusts it for the build and
+at runtime.
+
 To load existing backup files from inside the container:
 
 ```bash
