@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-22 — No more freezes while backups are audited
+
+- The security audit ran inside the web server and compared every firewall policy with all the
+  ones above it. With thousands of policies and several backups per firewall that took many
+  minutes, during which nothing answered: it looked as if the database connection was lost.
+  - Finding policies covered by an earlier one now uses an index instead of comparing all
+    pairs. The findings are the same.
+  - Audits and the mitigation guidance run in a worker thread, so the site keeps answering.
+  - Results are kept in `data/audit-cache/`, so a restart does not repeat them. New backups are
+    audited as soon as they are taken. An audit is redone when one of its certificates starts
+    to expire or expires, or when the checks change.
+- A firewall that drops the connection halfway through an answer is now reported as an error.
+  Before, that request never ended and stopped all automatic backups, routing table and threat
+  feed updates until a restart.
+- A lost database connection no longer ends the process: the next query opens a new one.
+  Waiting for a connection fails after 15 seconds instead of never.
+
 ## 2026-11-30 — See and edit configured objects; add members to an existing group
 
 - The Push page lists what the ticked firewalls already have for addresses, address groups,

@@ -9,9 +9,9 @@ const jobs = require('./lib/jobs');
 const firewalls = require('./lib/firewalls');
 const { search } = require('./lib/search');
 const push = require('./lib/push');
-const { audit, compare, CHECKS } = require('./lib/audit');
+const { compare, CHECKS } = require('./lib/audit');
+const { auditFile, mitigationFor } = require('./lib/auditstore');
 const compliance = require('./lib/compliance');
-const mitigation = require('./lib/mitigation');
 const cve = require('./lib/cve');
 const threatfeeds = require('./lib/threatfeeds');
 const auth = require('./lib/auth');
@@ -63,18 +63,6 @@ function backupDevice(file) {
   };
 }
 
-// Backup files never change once written, so each one is audited only once.
-const auditCache = new Map();
-function auditFile(full) {
-  const st = fs.statSync(full);
-  const key = `${full}|${st.mtimeMs}|${st.size}`;
-  if (!auditCache.has(key)) {
-    if (auditCache.size > 2000) auditCache.clear();
-    auditCache.set(key, audit(fs.readFileSync(full, 'utf8')));
-  }
-  return auditCache.get(key);
-}
-
 // Backups grouped by device, newest first.
 function backupsByDevice() {
   const byDevice = new Map();
@@ -87,9 +75,9 @@ function backupsByDevice() {
   return byDevice;
 }
 
-function auditOrError(file) {
+async function auditOrError(file) {
   try {
-    return auditFile(path.join(BACKUP_DIR, file));
+    return await auditFile(path.join(BACKUP_DIR, file));
   } catch (err) {
     return { error: err.message };
   }
@@ -317,8 +305,8 @@ async function handle(req, res) {
       const start = only ? all.findIndex((f) => f.file === only) : 0;
       if (start === -1) continue;
       const files = all.slice(start, start + history + 1);
-      const audits = files.map(run);
-      const { state, ...latest } = audits[0];
+      const audits = await Promise.all(files.map(run));
+      const { state, validUntil, ...latest } = audits[0];
       const changes = [];
       for (let i = 0; i + 1 < files.length; i++) {
         if (audits[i].error || audits[i + 1].error) continue;
@@ -344,7 +332,7 @@ async function handle(req, res) {
     for (const [device, all] of backupsByDevice()) {
       const b = only ? all.find((f) => f.file === only) : all[0];
       if (!b) continue;
-      const r = auditOrError(b.file);
+      const r = await auditOrError(b.file);
       const base = { file: b.file, takenAt: b.mtime, device: { ...(r.device || {}), hostname: device } };
       devices.push(r.error ? { ...base, error: r.error } : { ...base, ...compliance.evaluate(fwId, r) });
     }
@@ -361,8 +349,7 @@ async function handle(req, res) {
       const b = all[0];
       const base = { file: b.file, takenAt: b.mtime, hostname: device };
       try {
-        const full = path.join(BACKUP_DIR, b.file);
-        devices.push({ ...base, ...mitigation.analyze(fs.readFileSync(full, 'utf8'), auditFile(full)) });
+        devices.push({ ...base, ...(await mitigationFor(path.join(BACKUP_DIR, b.file))) });
       } catch (err) {
         devices.push({ ...base, error: err.message });
       }

@@ -458,6 +458,8 @@ lib/users.js         user accounts (database or data/users.json)
 lib/fortigate.js     FortiGate REST API client (status, config backup, routing table)
 lib/routes.js        routing tables: pull from firewalls, store, look up
 lib/audit.js         security checks on a backup (Security tab)
+lib/auditstore.js    runs audits in a worker thread and caches the results
+lib/auditworker.js   that worker thread
 lib/cve.js           CVE list from NVD, version matching, feature-in-use check (CVEs tab)
 lib/threatfeeds.js   threat feeds in a backup, where they are used, live status (Threat feeds tab)
 lib/feedstore.js     threat feed status and entries: pull from firewalls, store, history
@@ -478,6 +480,7 @@ data/master.key      master key for API key encryption (generated at first start
 data/firewalls.json  saved firewalls when running without a database
 data/push-log.jsonl  log of every config push
 data/cve-cache.json  CVE list downloaded from NVD
+data/audit-cache/    audit result of each backup (safe to delete: it is worked out again)
 backups/             backup files (*.conf) + device metadata (*.meta.json)
 ```
 
