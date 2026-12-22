@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS firewalls (
   api_key_last4 text NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT now()
 );
+-- Labels named by the users; a firewall can have several.
+ALTER TABLE firewalls ADD COLUMN IF NOT EXISTS categories text[] NOT NULL DEFAULT '{}';
 
 -- Login accounts for the web UI. Only a scrypt hash of each password is kept.
 CREATE TABLE IF NOT EXISTS users (

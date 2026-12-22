@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-22 — Firewall categories
+
+- Firewalls can be labelled with one or more categories, which you name yourself. Set them
+  with **Categories** in the firewall's row.
+- Category buttons filter the Firewalls list, the Overview, the Inventory's firewall filter
+  and the Push targets. With a filter on, **Back up all** backs up only the firewalls shown.
+- New: `PATCH /api/firewalls/:id` and `GET /api/categories`. Existing databases get the new
+  column on the next start.
+- Fixed: the firewall names in the Inventory's firewall filter were drawn at the right edge of
+  the window instead of in the list.
+
 ## 2026-12-22 — No more freezes while backups are audited
 
 - The security audit ran inside the web server and compared every firewall policy with all the

@@ -165,6 +165,7 @@ appeared in the last 7 days. Below it
 is one row per firewall (last backup, findings, changes in the last 7 days, compliance
 score, risky policies) and the latest security-relevant changes. Every number links to
 the tab that explains it, filtered to that firewall. It is re-read on every visit.
+The category buttons limit the whole page to the firewalls of those categories.
 
 ### Firewalls
 Add, test, back up and delete firewalls. You only enter the IP/hostname, HTTPS port
@@ -177,6 +178,13 @@ Backups run automatically (every `AUTO_BACKUP_HOURS`, default daily) and each on
 saves the firewall's live routing table; routing tables are refreshed again every
 `AUTO_ROUTES_HOURS` (default hourly). A firewall that fails is retried after 30 minutes
 and its error shows in its row. The **Backup** button does the same on demand.
+
+**Categories** labels a firewall with one or more categories that you name yourself; there
+are no built-in ones. A category is then offered for every firewall for as long as at least
+one has it. Names that differ only in upper / lower case are the same category. The buttons
+above the list filter it by category (with several pressed, firewalls with any of them are
+shown), and **Back up all** then backs up only the firewalls shown. The same buttons are on
+the Overview, in the Inventory's firewall filter and in the Push targets.
 
 ### Backups
 - **Search configs**: searches inside the backup files as you type.
@@ -500,7 +508,9 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | DELETE | `/api/users/:name`                           | Delete an account (admin)            |
 | GET    | `/api/firewalls`                             | List firewalls (without API keys)    |
 | POST   | `/api/firewalls`                             | Add a firewall                       |
+| PATCH  | `/api/firewalls/:id`                         | Replace a firewall's categories: `{ categories: ["Name", "Another name"] }` |
 | DELETE | `/api/firewalls/:id`                         | Remove a firewall                    |
+| GET    | `/api/categories`                            | Names of the categories in use |
 | POST   | `/api/firewalls/:id/test`                    | Test the connection                  |
 | POST   | `/api/firewalls/:id/backup`                  | Take a backup                        |
 | POST   | `/api/test`                                  | Test credentials before saving       |

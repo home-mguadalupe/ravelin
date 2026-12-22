@@ -209,6 +209,20 @@
   }
   a.pill:hover { text-decoration:underline; }
   .fwname { min-width:150px; }
+  /* firewall categories: tags on a firewall, toggle buttons that filter a list */
+  .cats { display:inline-flex; flex-wrap:wrap; gap:4px; vertical-align:middle; }
+  .cats .tag { max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+  .fwname .cats { display:flex; margin-top:4px; }
+  .catcell { min-width:130px; }
+  .catbar { display:flex; flex-wrap:wrap; gap:6px; }
+  .page-head + .catbar { margin-bottom:14px; }
+  .catbar button { height:28px; padding:0 10px; font-size:13px; font-weight:400; max-width:100%; }
+  .catbar button[aria-pressed="true"] { border-color:var(--fg); background:var(--accent-soft); font-weight:600; }
+  .catbar .n { color:var(--muted); font-weight:400; }
+  .catlist { display:grid; gap:2px; max-height:min(300px, 40vh); overflow:auto; margin:0; padding:0; list-style:none; }
+  .catlist label.check { overflow-wrap:anywhere; }
+  .catadd { display:flex; gap:8px; align-items:flex-end; }
+  .catadd label { flex:1; min-width:0; }
   .fwname b { display:block; font-weight:600; }
   .fwname .mono { color:var(--muted); font-size:12px; }
   .age { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; color:var(--fg); }
@@ -461,7 +475,7 @@
   .entries .addent:hover { background:var(--surface-2); color:var(--fg); }
   .oi { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; color:var(--muted); }
   .oi.interface, .oi.zone, .oi.schedule { color:var(--info); } .oi.address, .oi.vip { color:var(--ok); } .oi.group { color:var(--warn); } .oi.service { color:#8b6fd6; }
-  .pick { position:fixed; top:0; right:0; bottom:0; z-index:20; width:min(400px, 100vw); display:flex; flex-direction:column; background:var(--surface); box-shadow:var(--overlay); animation:slide-in .16s ease-out; }
+  aside.pick { position:fixed; top:0; right:0; bottom:0; z-index:20; width:min(400px, 100vw); display:flex; flex-direction:column; background:var(--surface); box-shadow:var(--overlay); animation:slide-in .16s ease-out; }
   .pick[hidden], .pick [hidden] { display:none !important; }
   .pick-new { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:0 12px 10px; font-size:12.5px; color:var(--muted); }
   .pick-form { flex:1; overflow:auto; padding:12px 16px; align-content:start; }
@@ -663,6 +677,7 @@
       </div>
       <div class="btns"><button type="button" id="ovReload">Refresh</button></div>
     </div>
+    <div class="catbar" id="ovCats" role="group" aria-label="Filter by category" hidden></div>
     <div id="ovMsg" class="msg empty" role="status" aria-live="polite"></div>
     <ul class="attn" id="ovAttn" aria-label="Needs attention"></ul>
   </section>
@@ -716,9 +731,10 @@
         <button type="button" class="primary admin-only" id="addOpen"><span aria-hidden="true">+</span> Add firewall</button>
       </div>
     </div>
+    <div class="catbar" id="fwCats" role="group" aria-label="Filter by category" hidden></div>
     <div class="wrap">
       <table>
-        <thead><tr><th scope="col">Firewall</th><th scope="col">Last backup</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">Firewall</th><th scope="col">Categories</th><th scope="col">Last backup</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody id="fwBody"></tbody>
       </table>
     </div>
@@ -777,6 +793,7 @@
           </button>
           <div class="popover" id="fwPop" role="group" aria-label="Choose firewalls" hidden>
             <input type="search" id="devFilter" placeholder="Filter firewalls…" spellcheck="false" aria-label="Filter firewalls">
+            <div class="catbar" id="invCats" role="group" aria-label="Filter by category" hidden></div>
             <label class="check allrow"><input type="checkbox" id="devAll"> <span id="devAllLabel">All firewalls</span></label>
             <ul class="devlist" id="devList" aria-label="Firewalls"></ul>
           </div>
@@ -828,6 +845,7 @@
       <fieldset class="targets">
         <legend>1 · Target</legend>
         <input type="search" id="puFwFilter" placeholder="Filter firewalls…" aria-label="Filter firewalls" spellcheck="false">
+        <div class="catbar" id="puCats" role="group" aria-label="Filter by category" hidden></div>
         <label class="check allrow"><input type="checkbox" id="puAll"> <span id="puAllLabel">All shown</span></label>
         <ul class="devlist" id="puFwList" aria-label="Firewalls"></ul>
         <div class="field">
@@ -1101,6 +1119,22 @@
     </div>
   </form>
 </dialog>
+<dialog class="confirm" id="catDlg" aria-labelledby="catTitle" closedby="any">
+  <h2 id="catTitle">Categories</h2>
+  <p id="catFor"></p>
+  <form class="stack" id="catForm">
+    <ul class="catlist" id="catList" aria-labelledby="catTitle"></ul>
+    <div class="catadd">
+      <label>New category<input id="catNew" type="text" maxlength="40" placeholder="Type a name" autocomplete="off"></label>
+      <button type="button" id="catAdd">Add</button>
+    </div>
+    <div class="msg" id="catMsg" role="alert"></div>
+    <div class="formbtns">
+      <button type="button" id="catCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
 <dialog class="confirm" id="confirmDlg" aria-labelledby="cfTitle" aria-describedby="cfBody" closedby="any">
   <h2 id="cfTitle"></h2>
   <p id="cfBody"></p>
@@ -1200,7 +1234,7 @@ function ask({ title, body = '', ok = 'Confirm', danger = false }) {
 
 // Re-rendering with innerHTML drops keyboard focus; put it back on the element with the
 // same data-* identity so keyboard and screen reader users keep their place.
-const FOCUS_KEYS = ['key', 'col', 'dev', 'toggle', 'sec'];
+const FOCUS_KEYS = ['key', 'col', 'dev', 'toggle', 'sec', 'cat'];
 function keepFocus(el, render) {
   const a = document.activeElement;
   const k = el.contains(a) && FOCUS_KEYS.find((k) => a.dataset[k] != null);
@@ -1441,6 +1475,105 @@ $('#addForm').onsubmit = async (e) => {
 const fws = { list: [] };
 const bk = { list: [] };
 
+// ----- categories -----
+// Each list of firewalls has its own row of category buttons. With several pressed, it
+// shows the firewalls that have any of them.
+const catSel = { ovCats: new Set(), fwCats: new Set(), invCats: new Set(), puCats: new Set() };
+const catTags = (f) => f?.categories?.length ? `<span class="cats">${f.categories.map((c) => `<span class="tag" title="${esc(c)}">${esc(c)}</span>`).join('')}</span>` : '';
+const catMatch = (bar, f) => !catSel[bar].size || !!f?.categories.some((c) => catSel[bar].has(c));
+
+// `list` holds the firewalls (or undefined for a device that is not in the firewall list).
+function renderCatBar(bar, list) {
+  const count = new Map();
+  for (const c of list.flatMap((f) => f?.categories || [])) count.set(c, (count.get(c) || 0) + 1);
+  for (const c of catSel[bar]) if (!count.has(c)) catSel[bar].delete(c);
+  const el = $(`#${bar}`);
+  el.hidden = !count.size;
+  keepFocus(el, () => {
+    el.innerHTML = [...count.keys()].sort(collator.compare).map((c) =>
+      `<button type="button" data-cat="${esc(c)}" aria-pressed="${catSel[bar].has(c)}">${esc(c)} <span class="n">${count.get(c)}</span></button>`).join('');
+  });
+}
+for (const [bar, render] of [['ovCats', () => renderOverview()], ['fwCats', () => filterFirewalls()], ['invCats', () => renderDevices()], ['puCats', () => renderPushTargets()]]) {
+  $(`#${bar}`).onclick = (e) => {
+    const btn = e.target.closest('button[data-cat]');
+    if (!btn) return;
+    const c = btn.dataset.cat;
+    if (!catSel[bar].delete(c)) catSel[bar].add(c);
+    render();
+    // The click also reaches the document, where a replaced button would count as outside the popover.
+    e.stopPropagation();
+  };
+}
+
+const catDlg = { id: '', names: [], picked: new Set() };
+function renderCatList() {
+  $('#catList').hidden = !catDlg.names.length;
+  $('#catList').innerHTML = catDlg.names.map((c) =>
+    `<li><label class="check"><input type="checkbox" value="${esc(c)}"${catDlg.picked.has(c) ? ' checked' : ''}> ${esc(c)}</label></li>`).join('');
+}
+async function openCatDlg(id) {
+  const f = fws.list.find((x) => x.id === id);
+  const names = await api('GET', '/api/categories');
+  Object.assign(catDlg, { id, names, picked: new Set(f.categories) });
+  $('#catFor').textContent = names.length ? `Tick every category that applies to ${f.name}, or add a new one.` : `No categories yet. Name the first one for ${f.name}.`;
+  $('#catNew').value = '';
+  $('#catMsg').textContent = '';
+  renderCatList();
+  $('#catDlg').showModal();
+  if (!names.length) $('#catNew').focus();
+}
+// Ticks the typed category, adding it to the list when it is new.
+function addTypedCat() {
+  const name = $('#catNew').value.trim().replace(/\s+/g, ' ');
+  if (!name) return;
+  let known = catDlg.names.find((c) => c.toLowerCase() === name.toLowerCase());
+  if (!known) catDlg.names.push(known = name);
+  catDlg.picked.add(known);
+  $('#catNew').value = '';
+  renderCatList();
+  [...$('#catList').querySelectorAll('input')].find((i) => i.value === known).scrollIntoView({ block: 'nearest' });
+}
+$('#catList').onchange = (e) => { if (e.target.checked) catDlg.picked.add(e.target.value); else catDlg.picked.delete(e.target.value); };
+$('#catAdd').onclick = () => { addTypedCat(); $('#catNew').focus(); };
+$('#catNew').onkeydown = (e) => {
+  if (e.key !== 'Enter' || e.isComposing || !e.target.value.trim()) return;
+  e.preventDefault(); // adds the category; Enter in the empty field saves
+  addTypedCat();
+};
+$('#catCancel').onclick = () => $('#catDlg').close();
+$('#catForm').onsubmit = (e) => {
+  e.preventDefault();
+  addTypedCat(); // typed but not added yet
+  busy(e.submitter || $('#catForm button[type=submit]'), async () => {
+    try {
+      const saved = await api('PATCH', `/api/firewalls/${encodeURIComponent(catDlg.id)}`, { categories: catDlg.names.filter((c) => catDlg.picked.has(c)) });
+      const f = fws.list.find((x) => x.id === catDlg.id);
+      if (f) f.categories = saved.categories;
+      $('#catDlg').close();
+      const cell = document.querySelector(`#fwBody tr[data-id="${CSS.escape(catDlg.id)}"] .catcell`);
+      if (cell) cell.innerHTML = catTags(saved);
+      filterFirewalls();
+      renderPushTargets();
+      renderDevices();
+    } catch (err) { setMsg($('#catMsg'), false, esc(err.message)); }
+  });
+};
+
+// Hides the rows that don't match, so their status messages survive.
+function filterFirewalls() {
+  renderCatBar('fwCats', fws.list);
+  let shown = 0;
+  for (const f of fws.list) {
+    const row = document.querySelector(`#fwBody tr[data-id="${CSS.escape(f.id)}"]`);
+    if (!row) continue;
+    row.hidden = !catMatch('fwCats', f);
+    if (!row.hidden) shown++;
+  }
+  if (!$('#backupAll').disabled) $('#backupAll').textContent = backupAllText(shown);
+}
+const backupAllText = (shown) => catSel.fwCats.size ? `Back up shown (${shown})` : 'Back up all';
+
 async function loadFirewalls() {
   const list = fws.list = await api('GET', '/api/firewalls');
   $('#fwCount').textContent = list.length;
@@ -1449,16 +1582,20 @@ async function loadFirewalls() {
   $('#fwBody').innerHTML = list.length ? list.map((f) => `
     <tr data-id="${esc(f.id)}">
       <td class="fwname"><b>${esc(f.name)}</b><span class="mono">${esc(f.host)}:${esc(f.port)}</span></td>
+      <td class="catcell">${catTags(f)}</td>
       <td class="last"></td>
       <td class="status" role="status" aria-live="polite"></td>
       <td class="actions admin-only">
+        <button class="small" data-act="categories" aria-label="Categories of ${esc(f.name)}">Categories</button>
         <button class="small" data-act="test" aria-label="Test ${esc(f.name)}">Test</button>
         <button class="small" data-act="backup" aria-label="Back up ${esc(f.name)}">${SVG.download}Backup</button>
         <button class="small ghost icon-btn danger" data-act="delete" aria-label="Delete ${esc(f.name)}" title="Delete">${SVG.trash}</button>
       </td>
-    </tr>`).join('') : `<tr><td colspan="4" class="empty">No firewalls yet.${me.role === 'admin' ? ' Add one above to get started.' : ''}</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="5" class="empty">No firewalls yet.${me.role === 'admin' ? ' Add one above to get started.' : ''}</td></tr>`;
+  filterFirewalls();
   renderLastBackups();
   renderPushTargets();
+  renderDevices();
   renderAuto();
 }
 
@@ -1549,12 +1686,13 @@ async function fwAction(btn, refresh = true) {
 
 $('#fwBody').onclick = (e) => {
   const btn = e.target.closest('button[data-act]');
-  if (btn) fwAction(btn);
+  if (btn?.dataset.act === 'categories') openCatDlg(btn.closest('tr').dataset.id).catch((err) => setMsg(btn.closest('tr').querySelector('.status'), false, esc(err.message)));
+  else if (btn) fwAction(btn);
 };
 
-// Backs up every firewall, four at a time; each row shows its own result.
+// Backs up every firewall shown, four at a time; each row shows its own result.
 $('#backupAll').onclick = () => busy($('#backupAll'), async () => {
-  const queue = [...document.querySelectorAll('#fwBody button[data-act=backup]')];
+  const queue = [...document.querySelectorAll('#fwBody tr:not([hidden]) button[data-act=backup]')];
   const total = queue.length;
   let done = 0;
   $('#backupAll').textContent = `Backing up… 0/${total}`;
@@ -1565,7 +1703,7 @@ $('#backupAll').onclick = () => busy($('#backupAll'), async () => {
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
-  $('#backupAll').textContent = 'Back up all';
+  $('#backupAll').textContent = backupAllText(document.querySelectorAll('#fwBody tr[data-id]:not([hidden])').length);
   await loadInventory();
   loadBackups();
 });
@@ -2035,13 +2173,22 @@ async function applyInvState(p) {
   await refreshSelection(vdom);
 }
 
-function renderDevices() {
+// The entry in the firewall list a device's newest backup came from.
+const devFw = (d) => fws.list.find((f) => f.host === d.snaps[0].host);
+// Devices that match the list filter (text and categories).
+function shownDevs() {
   const f = $('#devFilter').value.trim().toLowerCase();
-  const list = inv.devices.filter((d) => !f || [d.hostname, d.model, d.serial].join(' ').toLowerCase().includes(f));
+  return inv.devices.filter((d) => (!f || [d.hostname, d.model, d.serial].join(' ').toLowerCase().includes(f)) && catMatch('invCats', devFw(d)));
+}
+
+function renderDevices() {
+  renderCatBar('invCats', inv.devices.map(devFw));
+  const list = shownDevs();
+  const filtered = $('#devFilter').value.trim() || catSel.invCats.size;
   const picked = list.filter((d) => inv.selected.has(d.id)).length;
   $('#devAll').checked = list.length > 0 && picked === list.length;
   $('#devAll').indeterminate = picked > 0 && picked < list.length;
-  $('#devAllLabel').textContent = f ? `All matching (${list.length})` : `All firewalls (${inv.devices.length})`;
+  $('#devAllLabel').textContent = filtered ? `All matching (${list.length})` : `All firewalls (${inv.devices.length})`;
   const devs = selectedDevs();
   $('#fwBtnLabel').textContent = !devs.length ? 'none' : devs.length === 1 ? devs[0].hostname
     : devs.length === inv.devices.length ? `All (${devs.length})` : `${devs.length} selected`;
@@ -2471,9 +2618,7 @@ $('#devList').onclick = async (e) => {
 };
 // "All" applies to the firewalls matching the list filter.
 $('#devAll').onchange = async (e) => {
-  const f = $('#devFilter').value.trim().toLowerCase();
-  for (const d of inv.devices) {
-    if (f && ![d.hostname, d.model, d.serial].join(' ').toLowerCase().includes(f)) continue;
+  for (const d of shownDevs()) {
     e.target.checked ? inv.selected.add(d.id) : inv.selected.delete(d.id);
   }
   inv.snap = null;
@@ -2774,7 +2919,8 @@ function renderPushTargets() {
   const ids = new Set(fws.list.map((f) => f.id));
   pu.selected = new Set([...pu.selected].filter((id) => ids.has(id)));
   const f = $('#puFwFilter').value.trim().toLowerCase();
-  const shown = fws.list.filter((x) => !f || `${x.name} ${x.host}`.toLowerCase().includes(f));
+  renderCatBar('puCats', fws.list);
+  const shown = fws.list.filter((x) => (!f || `${x.name} ${x.host}`.toLowerCase().includes(f)) && catMatch('puCats', x));
   const vdomInfo = (x) => {
     const i = fwVdoms(x);
     if (!i) return '';
@@ -2785,7 +2931,7 @@ function renderPushTargets() {
   $('#puFwList').innerHTML = shown.length ? shown.map((x) => `
     <li class="dev${pu.selected.has(x.id) ? ' active' : ''}">
       <label class="check"><input type="checkbox" data-dev="${esc(x.id)}" ${pu.selected.has(x.id) ? 'checked' : ''}>
-        <span><b>${esc(x.name)}</b><small><span class="mono">${esc(x.host)}</span>${vdomInfo(x)}</small></span></label>
+        <span><b>${esc(x.name)}</b><small><span class="mono">${esc(x.host)}</span>${vdomInfo(x)}</small>${catTags(x)}</span></label>
     </li>`).join('')
     : `<li class="empty">${fws.list.length ? 'No firewall matches.' : 'No firewalls yet. Add one on the Firewalls tab.'}</li>`;
   const all = $('#puAll');
@@ -2793,7 +2939,7 @@ function renderPushTargets() {
   all.checked = !!shown.length && n === shown.length;
   all.indeterminate = n > 0 && n < shown.length;
   all.disabled = !shown.length;
-  $('#puAllLabel').textContent = f ? `All shown (${shown.length})` : `All firewalls (${shown.length})`;
+  $('#puAllLabel').textContent = f || catSel.puCats.size ? `All shown (${shown.length})` : `All firewalls (${shown.length})`;
   renderVdomPicker();
   syncPushBtn();
 }
@@ -4511,6 +4657,7 @@ $('#mitQ').addEventListener('input', debounce(() => { syncMitHash(); renderMitig
 // and the latest changes. Every number links to the tab that explains it. It only combines
 // what the other tabs already load, and re-reads it on every visit so it is never stale.
 let ovSeq = 0;
+let ovData = null;
 const SEV_LEVEL = { critical: 'err', high: 'err', medium: 'warn', low: 'info' };
 const WEEK_MS = 7 * 864e5;
 
@@ -4527,13 +4674,24 @@ async function applyOverview() {
   const [auto, audit, comp, mitig, cves] = await rest;
   if (cves?.source.fetchedAt) { cveData = cves; setCveCount(cves); }
   if (seq !== ovSeq) return;
+  ovData = { fwList, auto, audit, comp, mitig, cves };
+  renderOverview();
+}
+
+function renderOverview() {
+  const { fwList, auto, audit, comp, mitig, cves } = ovData;
+  renderCatBar('ovCats', fwList);
 
   // Backups are matched to firewalls on the host in the file name, which survives renames.
-  const audits = audit?.devices || [];
-  const rows = fwList.map((f) => ({ id: f.id, name: f.name, host: f.host, a: audits.find((d) => d.file.includes(`_${safeName(f.host)}_`)) }));
+  let audits = audit?.devices || [];
+  let rows = fwList.map((f) => ({ id: f.id, name: f.name, host: f.host, categories: f.categories, a: audits.find((d) => d.file.includes(`_${safeName(f.host)}_`)) }));
   const matched = new Set(rows.map((r) => r.a));
   // Backups of a firewall that is no longer in the list still get audited.
-  for (const d of audits) if (!matched.has(d)) rows.push({ name: d.device.hostname || d.file, a: d, removed: true });
+  for (const d of audits) if (!matched.has(d)) rows.push({ name: d.device.hostname || d.file, categories: [], a: d, removed: true });
+  if (catSel.ovCats.size) {
+    rows = rows.filter((r) => catMatch('ovCats', r));
+    audits = rows.map((r) => r.a).filter(Boolean);
+  }
   for (const r of rows) {
     r.c = r.a && comp?.devices.find((d) => d.file === r.a.file);
     r.m = r.a && mitig?.devices.find((d) => d.file === r.a.file);
@@ -4596,7 +4754,7 @@ async function applyOverview() {
   const none = '<td class="none">–</td>';
   $('#ovBody').innerHTML = rows.map((r) => {
     const a = r.a;
-    const name = `<td class="fwname"><b>${esc(r.name)}</b><span class="mono">${esc(a?.device ? [a.device.model, a.device.version].filter(Boolean).join(' · ') : r.host)}${r.removed ? ' · not in the firewall list' : ''}</span></td>`;
+    const name = `<td class="fwname"><b>${esc(r.name)}</b><span class="mono">${esc(a?.device ? [a.device.model, a.device.version].filter(Boolean).join(' · ') : r.host)}${r.removed ? ' · not in the firewall list' : ''}</span>${catTags(r)}</td>`;
     if (!a) return `<tr>${name}<td><span class="age never">never</span></td>${none.repeat(6)}</tr>`;
     const hours = (Date.now() - new Date(a.takenAt)) / 36e5;
     const age = `<td><span class="age ${hours < 24 ? 'fresh' : hours < 168 ? 'stale' : 'old'}" title="${esc(fmtDate(a.takenAt))}">${ago(a.takenAt)}</span></td>`;
@@ -4610,7 +4768,7 @@ async function applyOverview() {
       r.m && !r.m.error ? num(r.m.policies.length, `#mitigation?fw=${file}`) : none}</tr>`;
   }).join('');
 
-  // --- latest changes across all firewalls
+  // --- latest changes across the firewalls shown
   const events = audits.flatMap((d) => (d.changes || []).map((c) => ({ d, c }))).sort((x, y) => new Date(y.c.to) - new Date(x.c.to)).slice(0, 6);
   $('#ovChgSec').hidden = !events.length;
   $('#ovChg').innerHTML = events.map(({ d, c }) => {

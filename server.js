@@ -255,6 +255,10 @@ async function handle(req, res) {
     return send(res, 201, publicView(await firewalls.add(fw)));
   }
 
+  if (m === 'GET' && p === '/api/categories') {
+    return send(res, 200, await firewalls.categories());
+  }
+
   // Test credentials before saving them.
   if (m === 'POST' && p === '/api/test') {
     return send(res, 200, await testConnection(validateInput(await readJson(req))));
@@ -599,6 +603,11 @@ async function handle(req, res) {
     const [, id, action] = match;
     const fw = await firewalls.get(id);
     if (!fw) return send(res, 404, { error: 'Firewall not found' });
+
+    if (m === 'PATCH' && !action) {
+      const { categories } = await readJson(req);
+      return send(res, 200, publicView({ ...fw, categories: await firewalls.setCategories(id, categories) }));
+    }
 
     if (m === 'DELETE' && !action) {
       await firewalls.remove(id);
