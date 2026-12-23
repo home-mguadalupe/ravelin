@@ -26,7 +26,7 @@ each firewall in turn:
 | Question | How Ravelin answers it |
 |----------|------------------------|
 | *Do I have a recent backup of every firewall?* | Backups run on a schedule, failures are retried, and the **Overview** flags any firewall not backed up for a week. A known-good config is always at hand after a bad change or a hardware swap. |
-| *Where is this IP, object or setting used?* | Search every config at once, open any object to see where it is used (through nested groups), and use **IP lookup** to see, per firewall, the route an address takes, the objects that contain it, the policies that apply and the threat feeds that list it. |
+| *Where is this IP, object or setting used?* | Search every config at once, open any object to see where it is used (through nested groups), and use **IP lookup** to see, per firewall, where an address is configured, the objects that contain it, the policies that apply and the threat feeds that list it. |
 | *What can I clean up?* | Objects no policy or group uses are marked `unused`; shadowed policies are listed in **Security**. |
 | *What changed, and does it matter?* | Each backup is compared with the one before it. Changes that matter for security (admins, trusted hosts, management access, VIPs, VPN, HA…) are listed, and those that open management to the internet are marked critical. |
 | *How well hardened are we?* | The **Security** tab checks admin access, crypto, VPN, policies, logging and more, and explains why each finding matters and how to fix it. |
@@ -59,7 +59,7 @@ The firewalls, addresses and findings below come from a demo with made-up config
 |---|---|
 | **Security audit**: findings per firewall and security-relevant changes ![Security](docs/screenshots/security.png) | **CVEs**: known vulnerabilities for each firewall's FortiOS version ![CVEs](docs/screenshots/cves.png) |
 | **Compliance**: CIS FortiGate and PCI DSS scores per firewall ![Compliance](docs/screenshots/compliance.png) | **Mitigation**: risky policies ranked, with fix steps and rollback ![Mitigation](docs/screenshots/mitigation.png) |
-| **Inventory**: an object's contents and where it is used ![Inventory](docs/screenshots/inventory.png) | **IP lookup**: route, objects and policies for an address on every firewall ![IP lookup](docs/screenshots/ip-lookup.png) |
+| **Inventory**: an object's contents and where it is used ![Inventory](docs/screenshots/inventory.png) | **IP lookup**: objects and policies for an address on every firewall ![IP lookup](docs/screenshots/ip-lookup.png) |
 | **Config search**: search every backup, with the config path of each match ![Config search](docs/screenshots/config-search.png) | **Threat feeds**: where each feed is used and what looks wrong ![Threat feeds](docs/screenshots/threat-feeds.png) |
 | **Push**: create policies and objects on several firewalls, preview first ![Push](docs/screenshots/push.png) | |
 
@@ -253,12 +253,28 @@ allow only 443), and the API admin's trusted hosts must include the address the 
   you can bookmark or share a view and the browser back button works.
 
 ### IP lookup
-Type an IP or network to see, per firewall: the **route used** for it in each VDOM (longest
-match from the stored routing table; several rows = ECMP; VDOMs with no route are flagged as
-dropping the traffic), the address objects that contain it and the policies using them.
+Type an IP or network to see, per firewall, where it is configured, the address objects
+that contain it and the policies using them.
 It also searches the **threat feed entries** stored by the newest feed pull of each firewall
 (see Threat feeds): a match lists the feed, the entry and every policy that uses the feed,
 directly or through address groups, in every VDOM for a global feed.
+
+**Where it is configured** lists every setting in each firewall's newest backup that has the IP:
+interfaces, VIPs, IP pools, static routes, VPN peers, DNS, syslog, trusted hosts, address objects
+and anything else, IPv4 and IPv6. Secrets are not searched. This part also works without the
+inventory database.
+
+**Add a new IP next to it** (admins, `ENABLE_PUSH=1`) gives a new address the same access as an
+old one, for example while a server moves:
+
+- It is offered when an address object has exactly the IP that was searched. Type the new IP and
+  a name, and tick the firewalls and VDOMs.
+- **Preview** reads from the firewalls which address groups and firewall policies use the old
+  address, and which policies each group reaches. Untick what should not get the new IP.
+- **Add** creates the address where it is missing and appends it to what is ticked. The old
+  address and all other members stay. Every change is logged under **Recent pushes**.
+- Other uses (policy routes, central SNAT, local-in policies, IPsec phase 2, SSL-VPN…) are listed
+  in the preview but not changed, and neither are VIPs, interfaces or routes.
 
 ### Security
 Audits the newest backup of each firewall for configuration weaknesses and explains each
@@ -538,6 +554,8 @@ public/report.html   printable compliance report (/report)
 lib/usage.js         when each policy was last used: pull + storage
 lib/policydelete.js  deletes policies and documents each one
 lib/policies.js      policies of a backup with their status (Policies tab)
+lib/ipplaces.js      every setting of a backup that has an IP (IP lookup)
+lib/ipalongside.js   adds a new address wherever an old one is used
 lib/mitigation.js    fix steps and priority of each risky policy (Mitigation tab)
 lib/push.js          creating / updating objects, policies and administrators on firewalls
 lib/fgtparse.js      FortiOS config parser
@@ -595,6 +613,8 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | POST   | `/api/policies/delete`                       | Back up, check, document and delete policies of one firewall (admin, `ENABLE_PUSH=1`) |
 | GET    | `/api/policies/deletions`                    | Documentation of the deleted policies (`?batch=` for one deletion) |
 | GET    | `/api/mitigation`                            | Risky policies of the newest backup per device and how to fix each one |
+| GET    | `/api/ip/places?q=&broader=1`                | Every setting of the newest backup per device that has an IP or network |
+| POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
 | POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }` (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
 | POST   | `/api/push/validate`                         | Check one object definition (`{ type, data }`) without touching a firewall |

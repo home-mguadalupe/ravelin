@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-23 — IP lookup: where an IP is configured, and a new IP next to it
+
+- **IP lookup** lists every setting that has the IP in the newest backup of each firewall
+  (interfaces, VIPs, routes, VPN peers, DNS, address objects…), also without the database.
+- **Add a new IP next to it** creates an address and appends it to the groups and firewall
+  policies that use the old one, after a preview read from the firewalls. The old one stays.
+- IP lookup no longer shows the route each firewall uses. The routing tables are still in the
+  Inventory, and `GET /api/routes/lookup` still answers.
+- New: `GET /api/ip/places` and `POST /api/ip/alongside`.
+
 ## 2026-12-22 — Policies tab: disabled and schedule-expired policies on their own
 
 - New **Policies** tab under Assess that separates disabled from enabled firewall policies,

@@ -556,6 +556,22 @@
   tr.m-broader { opacity:.75; }
   .ipvia { color:var(--muted); font-size:12px; }
   .gap { margin-bottom:16px; }
+  .ip-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:16px 0 6px; }
+  .ip-head h3 { margin:0; font-size:13px; font-weight:600; }
+  #ipPlaces td { vertical-align:top; }
+  #ipPlaces .val { overflow-wrap:anywhere; }
+  #alDlg { width:min(720px, calc(100vw - 32px)); }
+  #alDlg .two { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; }
+  #alDlg fieldset { min-width:0; margin:0; padding:0; border:none; }
+  #alDlg legend { padding:0; margin-bottom:4px; color:var(--muted); font-size:12.5px; }
+  #alTargets { max-height:150px; overflow-y:auto; border:1px solid var(--line); border-radius:var(--radius-sm); padding:4px 10px; }
+  #alPlan { display:grid; gap:10px; max-height:min(340px, 40vh); overflow-y:auto; }
+  #alPlan:empty { display:none; }
+  #alPlan section { margin:0; border:1px solid var(--line); border-radius:var(--radius-sm); padding:8px 12px; }
+  #alPlan h3 { margin:0 0 4px; font-size:13.5px; }
+  #alPlan .note { font-size:12.5px; color:var(--muted); overflow-wrap:anywhere; }
+  #alPlan .alrow { display:flex; align-items:flex-start; gap:8px; padding:4px 0; font-size:13px; color:var(--fg); min-height:0; }
+  #alPlan .alrow > span { flex:1; min-width:0; overflow-wrap:anywhere; }
 
   /* ---------- security audit ---------- */
   .secsum td.n, .secsum th.n { text-align:right; font-variant-numeric:tabular-nums; }
@@ -1170,6 +1186,7 @@
       <label class="grow">Text in policy<input type="search" id="ipfText" placeholder="ID, name, interface, service, object, comment…" spellcheck="false"></label>
       <button type="button" id="ipfReset">Reset</button>
     </div>
+    <div id="ipPlaces"></div>
     <div id="ipResults"></div>
   </section>
 </div>
@@ -1254,6 +1271,25 @@
     <div class="formbtns">
       <button type="button" id="polDelCancel">Cancel</button>
       <button type="submit" class="danger-solid" id="polDelOk">Delete</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="confirm" id="alDlg" aria-labelledby="alTitle" aria-describedby="alText">
+  <h2 id="alTitle"></h2>
+  <p id="alText">Creates the new address and adds it to the groups and policies that use the old one. The old address stays where it is.</p>
+  <form class="stack" id="alForm">
+    <div class="two">
+      <label>New IP or network<input type="text" name="newIp" required autofocus placeholder="10.1.2.4 or 10.1.2.0/24" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <label>Name of the new address<input type="text" name="name" required maxlength="79" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <label>Comment (optional)<input type="text" name="comment" maxlength="255" autocomplete="off"></label>
+    <fieldset><legend>Firewalls that have the old address</legend><div id="alTargets"></div></fieldset>
+    <div id="alPlan" role="region" aria-label="What will change" tabindex="0"></div>
+    <div class="msg" id="alMsg" role="status" aria-live="polite"></div>
+    <div class="formbtns">
+      <button type="button" id="alCancel">Cancel</button>
+      <button type="submit" id="alPreview">Preview</button>
+      <button type="button" class="primary" id="alGo" disabled>Add</button>
     </div>
   </form>
 </dialog>
@@ -3978,54 +4014,193 @@ async function runIpLookup() {
   ipCtl?.abort(); ipCtl = new AbortController();
   $('#ipMsg').className = 'msg empty'; $('#ipMsg').textContent = 'Searching…';
   $('#ipResults').innerHTML = '';
+  $('#ipPlaces').innerHTML = '';
+  ipPlaces = ipData = null;
+  $('#ipFilters').hidden = true;
+  const { signal } = ipCtl;
+  // Read from the backups, so it also works without the inventory database.
+  const places = api('GET', `/api/ip/places?${params}`, null, signal).then((d) => {
+    if (signal.aborted) return;
+    ipPlaces = { ...d, q };
+    if (ipData?.q === q) fillIpFilters();
+    renderIpPlaces();
+  }).catch((err) => {
+    if (err.name !== 'AbortError') $('#ipPlaces').innerHTML = `<div class="msg err">Where it is configured: ${esc(err.message)}</div>`;
+  });
   try {
-    // The route each firewall uses comes from the stored routing tables; a failure there
-    // (e.g. none stored yet) must not hide the object search.
-    const [r, rt] = await Promise.all([
-      api('GET', `/api/inventory/iplookup?${params}`, null, ipCtl.signal),
-      api('GET', `/api/routes/lookup?${new URLSearchParams({ q })}`, null, ipCtl.signal).catch((err) => {
-        if (err.name === 'AbortError') throw err;
-        return null;
-      }),
-    ]);
-    ipRoutes = rt;
+    const r = await api('GET', `/api/inventory/iplookup?${params}`, null, signal);
     const t = r.totals;
     $('#ipMsg').className = 'msg ' + (r.devices.length ? 'ok' : '');
     $('#ipMsg').innerHTML = r.devices.length
       ? `<b>${esc(r.query)}</b>: ${t.objects} address objects${t.feedEntries ? `, ${t.feedEntries} threat feed entries` : ''}, ${t.policies} policies on ${t.devices} firewalls — click a firewall to see its objects and policies${r.broader ? ' (including broader networks)' : ''}${r.truncated ? ' — object list truncated' : ''}.`
       : `<b>${esc(r.query)}</b> is not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}.`;
-    ipData = r; fillIpFilters(); renderIpResults();
+    ipData = { ...r, q }; fillIpFilters(); renderIpResults();
   } catch (err) {
     if (err.name === 'AbortError') return;
-    $('#ipMsg').className = 'msg err'; $('#ipMsg').textContent = err.message;
+    await places;
+    const noDb = /DATABASE_URL/.test(err.message) && ipPlaces;
+    $('#ipMsg').className = noDb ? 'msg empty' : 'msg err';
+    $('#ipMsg').textContent = noDb ? 'Address objects and policies need the inventory database (DATABASE_URL).' : err.message;
   }
 }
-let ipData = null, ipRoutes = null;
+let ipData = null, ipPlaces = null;
 
-// Route used for the query on each firewall / VDOM (longest match; several rows = ECMP).
-function renderIpRoutes(f) {
-  const devs = (ipRoutes?.devices || []).filter((d) => !f.ipfFw || d.hostname.toLowerCase() === f.ipfFw);
-  const rows = devs.flatMap((d) => {
-    const pick = (v) => !f.ipfVdom || v.toLowerCase() === f.ipfVdom;
-    const lines = [
-      ...d.routes.filter((x) => pick(x.vdom)).map((x) => `<td>${esc(x.vdom)}${x.vrf ? ` <span class="tag">VRF ${esc(x.vrf)}</span>` : ''}</td>
-        <td class="mono"><b>${esc(x.dst)}</b></td><td class="mono">${x.gateway ? esc(x.gateway) : '<span class="sub">directly connected</span>'}</td>
-        <td>${esc(x.interface || '')}</td><td><span class="tag">${esc(x.type || '')}</span></td><td class="mono">${esc(x.distance ?? '')} / ${esc(x.priority ?? '')}</td>`),
-      ...d.noRoute.filter(pick).map((v) => `<td>${esc(v)}</td><td colspan="5" class="err">No route — traffic is dropped</td>`),
-      ...(d.unread || []).filter(pick).map((v) => `<td>${esc(v)}</td><td colspan="5" class="sub">Routing table could not be read</td>`),
-    ];
-    return lines.map((l, i) => `<tr>${i ? '' : `<td rowspan="${lines.length}"><b>${esc(d.hostname)}</b><div class="ipvia" title="${esc(fmtDate(d.takenAt))}">routes from ${ago(d.takenAt)}</div></td>`}${l}</tr>`);
-  });
-  if (!rows.length) return '';
-  return `<h3>Route used</h3><div class="wrap gap"><table><thead><tr><th scope="col">Firewall</th><th scope="col">VDOM</th><th scope="col">Route</th><th scope="col">Gateway</th><th scope="col">Interface</th><th scope="col">Type</th><th scope="col">Distance / Priority</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+// ----- where it is configured -----
+function renderIpPlaces() {
+  if (!ipPlaces) return;
+  const fw = $('#ipfFw').value.toLowerCase(), vdom = $('#ipfVdom').value.toLowerCase(), match = $('#ipfMatch').value;
+  const devs = ipPlaces.devices.filter((d) => !fw || d.hostname.toLowerCase() === fw).map((d) => ({ ...d,
+    places: d.places.filter((x) => (!vdom || x.vdom.toLowerCase() === vdom || x.vdom === 'global') && (!match || x.match === match)) }));
+  const rows = devs.flatMap((d) => [
+    ...d.places.map((x) => `<td>${esc(x.vdom)}</td><td>${x.where.map(esc).join(' <span class="muted">›</span> ')}</td><td class="mono">${esc(x.key)}</td>
+      <td class="mono val">${esc(x.value)}</td><td><span class="pill m-${esc(x.match)}">${esc(x.match)}</span></td>`),
+    ...(d.error ? [`<td colspan="5" class="err">The backup could not be read: ${esc(d.error)}</td>`] : []),
+    ...(d.total > ipPlaces.devices.find((o) => o.file === d.file).places.length ? [`<td colspan="5" class="muted">Only the first 500 of ${d.total} places are listed: search for a smaller network</td>`] : []),
+  ].map((l, i, all) => `<tr>${i ? '' : `<td rowspan="${all.length}"><b>${esc(d.hostname)}</b><div class="ipvia" title="${esc(fmtDate(d.takenAt))}">backup from ${ago(d.takenAt)}</div></td>`}${l}</tr>`));
+  const can = me.role === 'admin' && alTargets().length;
+  $('#ipPlaces').innerHTML = `<div class="ip-head"><h3>Where it is configured</h3>${can ? `<button type="button" id="alOpen">Add a new IP next to it</button>` : ''}</div>`
+    + (rows.length ? `<div class="wrap gap"><table><thead><tr><th scope="col">Firewall</th><th scope="col">VDOM</th><th scope="col">Section</th><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">Match</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+      : `<p class="empty">${ipPlaces.devices.some((d) => d.total) ? 'Nothing matches the filters.' : `Not in the newest backup of any firewall${$('#ipBroader').checked ? '' : ' (try “Include broader networks”)'}.`}</p>`);
+  if (can) $('#alOpen').onclick = openAlongside;
 }
+
+// ----- a new IP next to it -----
+// The saved firewalls and VDOMs whose backup has an address object with exactly this IP.
+function alTargets() {
+  const out = new Map();
+  for (const d of ipPlaces?.devices || []) {
+    for (const x of d.places) {
+      if (d.firewallId && x.match === 'exact' && x.where[0] === 'firewall address' && /^(subnet|start-ip)/.test(x.key)) {
+        out.set(`${d.firewallId}|${x.vdom}`, { firewall: d.firewallId, vdom: x.vdom, hostname: d.hostname });
+      }
+    }
+  }
+  return [...out.values()];
+}
+const al = { oldIp: '', targets: [], plan: null, planned: null, autoName: '', busy: false };
+const alRequest = () => {
+  const f = $('#alForm');
+  return { oldIp: al.oldIp, newIp: f.newIp.value.trim(), name: f.name.value.trim(), comment: f.comment.value.trim(),
+    targets: [...$('#alTargets').querySelectorAll('input:checked')].map((i) => al.targets[i.value]).map(({ firewall, vdom }) => ({ firewall, vdom })) };
+};
+const alPicked = () => [...$('#alPlan').querySelectorAll('input:checked')];
+
+function openAlongside() {
+  Object.assign(al, { oldIp: ipPlaces.q, targets: alTargets(), plan: null, planned: null, autoName: '', busy: false });
+  $('#alForm').reset();
+  $('#alTitle').textContent = `Add a new IP next to ${al.oldIp}`;
+  $('#alTargets').innerHTML = al.targets.map((t, i) => `<label class="check"><input type="checkbox" value="${i}" checked> ${esc(t.hostname)} · ${esc(t.vdom)}</label>`).join('');
+  $('#alPlan').innerHTML = '';
+  $('#alMsg').textContent = '';
+  syncAlongside();
+  $('#alDlg').showModal();
+}
+
+// Only what was previewed can be sent; any change to the form asks for a new preview.
+function syncAlongside() {
+  const fresh = al.planned != null && al.planned === JSON.stringify(alRequest());
+  const n = fresh ? alPicked().length : 0;
+  const off = ipPlaces && !ipPlaces.canChange;
+  $('#alGo').disabled = !n || off || al.busy;
+  $('#alGo').textContent = n ? `Add to ${plural(n, 'place')}` : 'Add';
+  $('#alGo').title = off ? 'Changing firewalls is disabled on the server (ENABLE_PUSH=1)' : !fresh ? 'Preview first' : '';
+  if (al.plan && !fresh) {
+    al.plan = al.planned = null;
+    $('#alPlan').innerHTML = '';
+    $('#alMsg').textContent = '';
+  }
+}
+$('#alForm').addEventListener('input', (e) => {
+  const f = $('#alForm');
+  // The name follows the IP until it is typed by hand.
+  if (e.target === f.newIp && f.name.value === al.autoName) {
+    al.autoName = f.newIp.value.trim().replace(/\s*\/\s*|\s+/g, '_');
+    f.name.value = al.autoName;
+  }
+  syncAlongside();
+});
+
+const AL_FIELD = { srcaddr: 'source', dstaddr: 'destination' };
+function alPlaceText(x) {
+  if (x.type === 'addrgrp') return `<span class="tag">Group</span> <b>${esc(x.name)}</b>${x.policies ? ` <span class="muted">· ${x.policies.length ? `reaches ${x.policies.length === 1 ? 'policy' : 'policies'} ${x.policies.slice(0, 12).map(esc).join(', ')}${x.policies.length > 12 ? ` and ${x.policies.length - 12} more` : ''}` : 'used by no policy'}</span>` : ''}`;
+  if (x.type === 'policy') return `<span class="tag">Policy</span> <b>${esc(x.key)}</b> ${esc(x.name)} <span class="muted">· ${esc(x.action || '')} · ${x.srcintf.map(esc).join(', ')} → ${x.dstintf.map(esc).join(', ')} · ${x.fields.map((k) => AL_FIELD[k]).join(' and ')}${x.disabled ? ' · disabled' : ''}</span>${
+    x.negated.length ? ` <span class="pill warn">${x.negated.map((k) => AL_FIELD[k]).join(' and ')} negated: the new IP will be excluded</span>` : ''}`;
+  return esc(x.id);
+}
+const alHead = (r) => `<h3>${esc(r.firewall)} · ${esc(r.vdom)}</h3>`;
+
+function renderAlPlan(r) {
+  $('#alPlan').innerHTML = r.results.map((x, i) => `<section>${alHead(x)}${!x.ok ? `<div class="err">${esc(x.error)}</div>` : `
+    <div class="note">Old address: ${x.oldObjects.map(esc).join(', ')} · New address: ${esc(r.name)} ${x.create ? '(will be created)' : '(exists, used as it is)'}</div>
+    ${x.places.map((pl) => `<label class="alrow"><input type="checkbox" data-r="${i}" value="${esc(pl.id)}" ${pl.already ? 'disabled' : 'checked'}><span>${alPlaceText(pl)}${pl.already ? ' <span class="pill">Already has it</span>' : ''}</span></label>`).join('') || '<div class="note">No group or policy uses the old address.</div>'}
+    ${x.others.length ? `<div class="note">Also used here, not changed: ${x.others.map((o) => `${esc(o.what)} ${esc(o.key)}`).join(', ')}</div>` : ''}
+    ${x.unread.length ? `<div class="note">Could not be checked: ${x.unread.map(esc).join(', ')}</div>` : ''}`}</section>`).join('');
+}
+
+const AL_STATUS = { added: ['ok', 'Added'], already: ['', 'Already had it'], skipped: ['warn', 'Skipped'], failed: ['err', 'Failed'] };
+function renderAlResult(r) {
+  $('#alPlan').innerHTML = r.results.map((x) => `<section>${alHead(x)}${x.error ? `<div class="err">${esc(x.error)}</div>` : ''}${
+    x.created ? `<div class="note">Address ${esc(r.name)} created</div>` : ''}${(x.results || []).map((pl) => `<div class="alrow"><span>${alPlaceText(pl)} <span class="pill ${AL_STATUS[pl.status][0]}">${AL_STATUS[pl.status][1]}</span>${
+    pl.error ? ` <span class="err">${esc(pl.error)}</span>` : ''}</span></div>`).join('')}</section>`).join('');
+}
+
+// Runs one request with the form locked, so that what was asked and what is shown stay the same.
+async function alSend(btn, text, fn) {
+  al.busy = true;
+  const inputs = [...$('#alForm').querySelectorAll('input, button')].filter((x) => !x.disabled && x !== btn);
+  inputs.forEach((x) => { x.disabled = true; });
+  $('#alMsg').className = 'msg empty';
+  $('#alMsg').textContent = text;
+  await busy(btn, async () => {
+    try { await fn(); } catch (err) { setMsg($('#alMsg'), false, esc(err.message)); }
+  });
+  inputs.forEach((x) => { x.disabled = false; });
+  al.busy = false;
+  syncAlongside();
+}
+
+$('#alForm').onsubmit = (e) => {
+  e.preventDefault();
+  const body = alRequest();
+  if (!body.targets.length) return setMsg($('#alMsg'), false, 'Tick at least one firewall.');
+  return alSend($('#alPreview'), 'Reading the firewalls…', async () => {
+    al.plan = al.planned = null;
+    $('#alPlan').innerHTML = '';
+    const r = await api('POST', '/api/ip/alongside', { ...body, dryRun: true });
+    al.plan = r;
+    al.planned = JSON.stringify(body);
+    renderAlPlan(r);
+    setMsg($('#alMsg'), r.results.every((x) => x.ok), 'Nothing has been changed yet. Untick what should not get the new IP.');
+  });
+};
+
+$('#alGo').onclick = async (e) => {
+  const btn = e.currentTarget;
+  const picked = alPicked();
+  const targets = al.plan.results.map((x, i) => ({ firewall: x.firewallId, vdom: x.vdom, places: picked.filter((p) => Number(p.dataset.r) === i).map((p) => p.value) })).filter((t) => t.places.length);
+  const body = { ...JSON.parse(al.planned), targets };
+  if (!await ask({ title: `Add "${body.name}" to ${plural(picked.length, 'place')}?`, ok: 'Add',
+    body: `${body.newIp} gets the same access as ${body.oldIp} in the ticked groups and policies on ${plural(new Set(targets.map((t) => t.firewall)).size, 'firewall')}.\n\nThis changes the live configuration.` })) return;
+  await alSend(btn, 'Changing the firewalls…', async () => {
+    al.plan = al.planned = null; // a second round needs a new preview, whatever happens
+    const r = await api('POST', '/api/ip/alongside', body);
+    renderAlResult(r);
+    const all = r.results.flatMap((x) => x.results || []);
+    setMsg($('#alMsg'), r.results.every((x) => x.ok), `Added to ${all.filter((x) => x.status === 'added').length} of ${plural(picked.length, 'place')}. Take a new backup to see it in IP lookup.`);
+  });
+  $('#alCancel').textContent = 'Close';
+};
+$('#alCancel').onclick = () => $('#alDlg').close();
+$('#alDlg').oncancel = (e) => { if (al.busy) e.preventDefault(); };
+$('#alDlg').addEventListener('close', () => { $('#alCancel').textContent = 'Cancel'; });
+
 const IPF = ['ipfFw', 'ipfVdom', 'ipfField', 'ipfAction', 'ipfStatus', 'ipfMatch', 'ipfText', 'ipfWithPol'];
 function fillIpFilters() {
   const opts = (sel, vals) => { const cur = $(sel).value; $(sel).innerHTML = '<option value="">All</option>' + vals.map((v) => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join(''); };
-  opts('#ipfFw', [...new Set([...ipData.devices, ...(ipRoutes?.devices || [])].map((d) => d.hostname))].sort());
-  opts('#ipfVdom', [...new Set([...ipData.devices.flatMap((d) => [...d.objects.map((o) => o.vdom), ...d.policies.map((p) => p.vdom)]),
-    ...(ipRoutes?.devices || []).flatMap((d) => [...d.routes.map((x) => x.vdom), ...d.noRoute])])].sort());
-  $('#ipFilters').hidden = !ipData.devices.length && !ipRoutes?.devices.length;
+  const inPlaces = (ipPlaces?.devices || []).filter((d) => d.places.length);
+  opts('#ipfFw', [...new Set([...ipData.devices, ...inPlaces].map((d) => d.hostname))].sort());
+  opts('#ipfVdom', [...new Set([...inPlaces.flatMap((d) => d.places.map((x) => x.vdom)), ...ipData.devices.flatMap((d) => [...d.objects.map((o) => o.vdom), ...d.policies.map((p) => p.vdom)])])].sort());
+  $('#ipFilters').hidden = !ipData.devices.length && !inPlaces.length;
 }
 // Applies the filters to the loaded result (no new server query).
 function filterIp() {
@@ -4043,6 +4218,7 @@ function filterIp() {
   }).filter((d) => d.objects.length && (!f.ipfWithPol || d.policies.length));
 }
 function renderIpResults() {
+  renderIpPlaces();
   let r = ipData; const devs = filterIp();
   const isFeed = (o) => o.kind === 'external';
   const nObj = devs.reduce((n, d) => n + d.objects.filter((o) => !isFeed(o)).length, 0), nPol = devs.reduce((n, d) => n + d.policies.length, 0);
@@ -4055,14 +4231,13 @@ function renderIpResults() {
       r.devices.map((d) => `<tr><td><a href="#ipdev-${d.snapshotId}" data-ipdev="${d.snapshotId}"><b>${esc(d.hostname)}</b></a></td><td>${d.objects.filter((o) => !isFeed(o)).length}${
         d.objects.some(isFeed) ? ` <span class="tag">+${d.objects.filter(isFeed).length} in threat feeds</span>` : ''}</td><td><span class="pill ${d.policies.length ? 'ok' : ''}">${d.policies.length}</span></td><td>${ipList([...new Set([...d.objects.map((o) => o.vdom), ...d.policies.map((p) => p.vdom)])])}</td></tr>`).join('')
     }</tbody></table></div>`;
-    const f = Object.fromEntries(['ipfFw', 'ipfVdom'].map((id) => [id, $('#' + id).value.trim().toLowerCase()]));
-    $('#ipResults').innerHTML = renderIpRoutes(f) + (r.devices.length ? '<h3>Address objects and policies</h3>' : '') + summary + r.devices.map(renderIpDevice).join('');
+    $('#ipResults').innerHTML = (r.devices.length ? '<h3>Address objects and policies</h3>' : '') + summary + r.devices.map(renderIpDevice).join('');
     $('#ipResults').querySelectorAll('[data-ipdev]').forEach((a) => a.onclick = (e) => {
       e.preventDefault();
       const el = document.getElementById('ipdev-' + a.dataset.ipdev);
       el.open = true; el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' });
     });
-  if (!devs.length && r.totals.devices && !$('#ipResults').innerHTML.includes('Route used')) $('#ipResults').innerHTML = '<p class="empty">No results match the filters.</p>';
+  if (!devs.length && r.totals.devices) $('#ipResults').innerHTML = '<p class="empty">No results match the filters.</p>';
 }
 IPF.forEach((id) => $('#' + id).addEventListener(id === 'ipfText' ? 'input' : 'change', debounce(() => ipData && renderIpResults(), 150)));
 $('#ipfReset').onclick = () => { IPF.forEach((id) => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = false; else el.value = ''; }); ipData && renderIpResults(); };

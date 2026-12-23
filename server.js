@@ -10,7 +10,9 @@ const firewalls = require('./lib/firewalls');
 const { search } = require('./lib/search');
 const push = require('./lib/push');
 const { compare, CHECKS } = require('./lib/audit');
-const { auditFile, mitigationFor, policiesFor } = require('./lib/auditstore');
+const { auditFile, mitigationFor, policiesFor, findIp } = require('./lib/auditstore');
+const { parseNet } = require('./lib/ipplaces');
+const ipalongside = require('./lib/ipalongside');
 const compliance = require('./lib/compliance');
 const cve = require('./lib/cve');
 const threatfeeds = require('./lib/threatfeeds');
@@ -459,6 +461,35 @@ async function handle(req, res) {
     }
     devices.sort((a, b) => String(a.hostname).localeCompare(String(b.hostname)));
     return send(res, 200, { issues: threatfeeds.ISSUES, storing: !!feedstore, feedsHours: jobs.status().feedsHours, devices }, req);
+  }
+
+  // Every setting of the newest backup of each device that has an IP or network: ?q=&broader=1
+  if (m === 'GET' && p === '/api/ip/places') {
+    const q = url.searchParams.get('q') || '';
+    parseNet(q); // a typing mistake is one error, not one per firewall
+    const byHost = new Map((await firewalls.list()).map((f) => [f.host, f.id]));
+    const devices = await Promise.all([...backupsByDevice()].map(async ([device, [b]]) => {
+      const base = { file: b.file, takenAt: b.mtime, hostname: device, firewallId: byHost.get(b.host) || null };
+      try {
+        return { ...base, ...(await findIp(path.join(BACKUP_DIR, b.file), q, url.searchParams.get('broader') === '1')) };
+      } catch (err) {
+        return { ...base, places: [], total: 0, error: err.message };
+      }
+    }));
+    devices.sort((a, b) => String(a.hostname).localeCompare(String(b.hostname)));
+    return send(res, 200, { canChange: PUSH_ENABLED, devices }, req);
+  }
+
+  // Creates an address and adds it to the groups and policies that use an old one. Body:
+  // { oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] };
+  // dryRun only reads, and returns the places that can be picked.
+  if (m === 'POST' && p === '/api/ip/alongside') {
+    const b = await readJson(req);
+    if (!b.dryRun && !PUSH_ENABLED) return send(res, 403, { error: 'Changing firewalls is disabled. Start the server with ENABLE_PUSH=1 to enable it.' });
+    const targets = await pushTargets(b);
+    if (!targets) return send(res, 404, { error: 'Firewall not found' });
+    const wanted = new Map((Array.isArray(b.targets) ? b.targets : []).map((t) => [`${t?.firewall}|${t?.vdom || 'root'}`, Array.isArray(t?.places) ? t.places.map(String) : []]));
+    return send(res, 200, await ipalongside.run(targets.map((t) => ({ ...t, vdom: push.vdomName(t.vdom), places: [...new Set(wanted.get(`${t.fw.id}|${t.vdom}`) || [])] })), b, user.name));
   }
 
   if (p.startsWith('/api/inventory/') && !inventory) {
