@@ -418,7 +418,7 @@
   .banner { padding:10px 14px; border-radius:var(--radius-sm); border:1px solid var(--line-strong); background:var(--surface-2); font-size:13px; max-width:none; }
   .banner code { font-family:var(--mono); font-size:12.5px; }
   .push { display:grid; grid-template-columns:280px minmax(0, 1fr); gap:32px; align-items:start; }
-  .push fieldset { margin:0; padding:0; border:none; min-width:0; display:grid; gap:12px; align-content:start; }
+  .push fieldset { margin:0; padding:0; border:none; min-width:0; display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; align-content:start; }
   .push legend { padding:0; margin-bottom:12px; font-size:13px; font-weight:600; }
   .push .targets .devlist { max-height:min(340px, 50vh); border:1px solid var(--line); border-radius:var(--radius-sm); padding:4px; }
   .push .targets .dev { padding:0 6px; }
@@ -909,7 +909,7 @@
     <div class="page-head">
       <div>
         <h2 id="puTitle">Push configuration</h2>
-        <div class="sub">Create or update policies, their objects and administrators on one or more firewalls. Preview first, then push.</div>
+        <div class="sub">Create or update policies, their objects, external connectors and administrators on one or more firewalls. Preview first, then push.</div>
       </div>
     </div>
     <div class="push">
@@ -2997,7 +2997,7 @@ $('#invDetail').onclick = (e) => {
 
 // ---------- push configuration ----------
 // Form fields per object type, using the FortiOS field names. `when` shows a field only for
-// one value of another field; `chips` is a list of object names; `list` names a datalist.
+// one value (or a list of them) of another field; `chips` is a list of object names; `list` names a datalist.
 const NAME = { k: 'name', label: 'Name', req: true };
 const PUSH_FIELDS = {
   address: [
@@ -3058,6 +3058,20 @@ const PUSH_FIELDS = {
     { k: '_trust', section: 'Restrict login to trusted hosts' },
     { k: 'trusthost', label: 'Trusted Hosts', ph: '10.0.0.0/24, 192.168.1.10', hint: 'Up to 10, comma separated. Empty = from any address.' },
     { k: 'comments', label: 'Comments', area: true },
+  ],
+  feed: [
+    { k: 'name', label: 'Name', req: true, hint: 'With VDOMs, a name that starts with g- is global: one connector per firewall, usable in every VDOM. Any other name belongs to the ticked VDOMs.' },
+    { k: 'type', label: 'Type', opts: [['address', 'IP address'], ['domain', 'Domain name'], ['category', 'FortiGuard category'], ['malware', 'Malware hash'], ['mac-address', 'MAC address']] },
+    { k: 'category', label: 'Category number', req: true, ph: '192', num: true, when: ['type', ['category', 'domain']], hint: '192-221, not used by another connector. Web and DNS filter profiles refer to it by this number.' },
+    { k: 'resource', label: 'URL of the list', req: true, ph: 'https://feeds.example.com/block.txt' },
+    { k: 'refresh-rate', label: 'Refresh rate (minutes)', value: '5', num: true },
+    { k: 'server-identity-check', label: 'Certificate check', opts: [['full', 'Full: valid certificate for that host name'], ['basic', 'Basic: valid certificate'], ['none', 'None']] },
+    { k: '_auth', section: 'HTTP basic authentication' },
+    { k: 'username', label: 'Username', ph: 'Optional', hint: 'Empty on an update removes the login.' },
+    { k: 'password', label: 'Password', itype: 'password', raw: true, hint: 'Empty on an update keeps the current password.' },
+    { k: '_misc', section: 'Status' },
+    { k: 'comments', label: 'Comments', area: true, max: 255 },
+    { k: 'status', label: 'Enable this connector', check: true, checked: true },
   ],
   policy: [
     { k: 'name', label: 'Name', ph: 'Needed to detect an existing policy' },
@@ -3290,7 +3304,7 @@ const OBJ_ICONS = {
 };
 const OBJ_KIND = {
   Interface: 'interface', Zone: 'zone', Address: 'address', 'Address Group': 'group', 'Virtual IP': 'vip',
-  'Virtual IP Group': 'group', Service: 'service', 'Service Group': 'group',
+  'Virtual IP Group': 'group', 'External Connector': 'address', Service: 'service', 'Service Group': 'group',
   'Recurring Schedule': 'schedule', 'One-Time Schedule': 'schedule', 'Schedule Group': 'group',
   'Administrator Profile': 'profile', 'User Group': 'group',
 };
@@ -3331,7 +3345,7 @@ function fieldHtml(f, p = 'pu') {
   } else if (f.opts) {
     ctl = `<select id="${id}">${f.opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
   } else if (f.area) {
-    ctl = `<textarea id="${id}" rows="3" maxlength="1023" spellcheck="false"></textarea><span class="count" id="${id}-n">0/1023</span>`;
+    ctl = `<textarea id="${id}" rows="3" maxlength="${f.max || 1023}" spellcheck="false"></textarea><span class="count" id="${id}-n">0/${f.max || 1023}</span>`;
   } else {
     ctl = `<input type="${f.itype || 'text'}" id="${id}" value="${esc(f.value || '')}" ${f.list ? `list="pu-dl-${f.list}"` : ''}
       ${f.num ? 'inputmode="numeric"' : ''} placeholder="${esc(f.ph || '')}" autocomplete="${f.itype === 'password' ? 'new-password' : 'off'}" spellcheck="false">${
@@ -3370,7 +3384,7 @@ function applyWhen(root = $('#puForm'), type = pu.type, p = 'pu') {
   for (const f of PUSH_FIELDS[type] || []) {
     if (!f.when) continue;
     const [k, v] = f.when;
-    root.querySelector(`[data-k="${f.k}"]`).hidden = ctlVal(k, p) !== v;
+    root.querySelector(`[data-k="${f.k}"]`).hidden = ![].concat(v).includes(ctlVal(k, p));
   }
   if (p !== 'pu') return;
   // As in FortiOS: a deny policy logs violations (on / off), an accept policy picks what to log.
@@ -3442,6 +3456,7 @@ function existingRows() {
   return { targets, rows: [...rows.entries()].sort((a, b) => collator.compare(a[0], b[0])) };
 }
 
+const FEED_TYPE = Object.fromEntries(PUSH_FIELDS.feed.find((f) => f.k === 'type').opts);
 const exNone = '<span class="muted">—</span>';
 const exList = (list) => (list.length ? esc(list.join(', ')) : exNone);
 // Columns per type after the name: [header, cell html].
@@ -3470,6 +3485,12 @@ const EX_COLS = {
   schedule: [
     ['Days', (d) => (d.day.length === 7 ? 'Every day' : esc(d.day.map((x) => x[0].toUpperCase() + x.slice(1, 3)).join(' ')))],
     ['Start', (d) => esc(d.start)], ['Stop', (d) => esc(d.end)],
+  ],
+  feed: [
+    ['Type', (d) => esc(FEED_TYPE[d.type] || d.type) + (d.category ? ` <span class="muted">${esc(d.category)}</span>` : '')],
+    ['URL', (d) => (d.resource ? `<span class="mono">${esc(d.resource)}</span>` : exNone)],
+    ['Refresh', (d) => `${esc(d['refresh-rate'])} min`],
+    ['Status', (d) => (d.status ? 'Enabled' : '<span class="pill warn">Disabled</span>')],
   ],
   schedonce: [['Start', (d) => esc(d.start.replace('T', ' '))], ['End', (d) => esc(d.end.replace('T', ' '))]],
 };
@@ -3555,7 +3576,7 @@ async function deleteExisting(name, btn) {
     try {
       const { results } = await api('POST', '/api/push/delete', { targets: on, type: pu.type, name });
       const failed = results.filter((x) => !x.ok);
-      const where = pu.global.includes(pu.type) ? 'firewall' : 'VDOM';
+      const where = goesGlobal(pu.type, name) ? 'firewall' : 'VDOM';
       pushMsg(!failed.length, `Deleted “${esc(name)}” from ${results.length - failed.length} of ${plural(results.length, where)}.`
         + failed.map((x) => `<br><b>${esc(x.firewall)}</b>${pu.global.includes(pu.type) ? '' : ` (${esc(x.vdom)})`}: ${esc(x.error)}`).join(''));
     } catch (err) {
@@ -3830,7 +3851,7 @@ function formClick(e) {
   if (box) openPick(box);
 }
 const formCount = (e) => {
-  if (e.target.tagName === 'TEXTAREA') $(`#${e.target.id}-n`).textContent = `${e.target.value.length}/1023`;
+  if (e.target.tagName === 'TEXTAREA') $(`#${e.target.id}-n`).textContent = `${e.target.value.length}/${e.target.maxLength}`;
 };
 const onEnter = (form, fn) => form.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text') {
@@ -3878,11 +3899,13 @@ const pushRequest = () => ({
 });
 
 // ----- preview + push -----
+// Goes once to each firewall: a global type, or an external connector with a global name.
+const goesGlobal = (type, name) => pu.global.includes(type) || (type === 'feed' && /^g-/.test(name || ''));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // "3 firewalls", or "5 VDOMs on 3 firewalls" when some get more than one VDOM.
 function targetsText(targets) {
   const fw = new Set(targets.map((t) => t.firewall)).size;
-  if (pu.global.includes(pu.type)) return plural(fw, 'firewall');
+  if (goesGlobal(pu.type, ctlVal('name').trim())) return plural(fw, 'firewall');
   return targets.length === fw ? plural(fw, 'firewall') : `${plural(targets.length, 'VDOM')} on ${plural(fw, 'firewall')}`;
 }
 // Push needs a preview of exactly the current request; any change asks for a new preview.
@@ -3943,7 +3966,8 @@ function depsHtml(x, dryRun) {
 
 function renderPlan(r, dryRun) {
   const p = r.payload;
-  const req = (method, path) => `${method} /api/v2/cmdb/${path}?vdom=<vdom>`;
+  const scope = r.type === 'feed' && r.results.some((x) => x.vdom === 'global') ? 'global=1' : 'vdom=<vdom>';
+  const req = (method, path) => `${method} /api/v2/cmdb/${path}?${scope}`;
   const target = r.type === 'policy' ? `${p.path}/<id>` : `${p.path}/${encodeURIComponent(p.body.name)}`;
   // The password of an existing administrator has its own requests.
   const passwords = [...new Set(r.results.map((x) => x.password).filter(Boolean))].map((how) => (how === 'change'
@@ -3996,7 +4020,7 @@ $('#puGo').onclick = async (e) => {
   const btn = e.currentTarget;
   const body = pushRequest();
   const what = `${pu.types[body.type]}${body.data.name ? ` "${body.data.name}"` : ''}${body.objects.length ? ` and ${plural(body.objects.length, 'new object')}` : ''}`;
-  const vdoms = [...new Set(body.targets.map((t) => t.vdom))].join(', ');
+  const vdoms = body.type === 'feed' && goesGlobal('feed', body.data.name) ? 'global' : [...new Set(body.targets.map((t) => t.vdom))].join(', ');
   if (!await ask({ title: `Push ${what}?`, ok: 'Push',
     body: `To ${targetsText(body.targets)} (VDOM ${vdoms}).\n\nThis changes the live configuration.${pu.replaces ? `\n\nThe account is deleted and created again on ${plural(pu.replaces, 'firewall')}. Anyone logged in with it is logged out.` : ''}` })) return;
   return busy(btn, async () => {

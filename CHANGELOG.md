@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-23 — Push: external connectors
+
+- **Push** can create, edit and delete external connectors (threat feeds) on several firewalls
+  and VDOMs at once, with the same preview, live list and log as the other objects.
+- On a firewall with VDOMs, a name that starts with `g-` is pushed once, as a global connector.
+- The password is never read back, logged or shown. Empty on an update keeps the stored one.
+- IP address feeds can be picked as source, destination or group member under **Select Entries**.
+- `POST /api/push` and `POST /api/push/delete` take the type `feed`. The API admin needs
+  read-write access to Security Fabric.
+
 ## 2026-12-23 — Saved proxies
 
 - **Save this proxy** keeps a proxy with its login, to pick it under **Saved proxy** for other

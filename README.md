@@ -33,7 +33,7 @@ each firewall in turn:
 | *Are we affected by the latest FortiOS CVE?* | The **CVEs** tab lists the CVEs for each firewall's version, checks whether the affected feature is configured and shows the fixed version. CVEs in the CISA list of exploited vulnerabilities are flagged. |
 | *Can I show this to an auditor?* | **Compliance** maps the checks to CIS FortiGate and PCI DSS 4.0.1 controls and prints a PDF report with evidence, remediation and sign-off lines. |
 | *What do I fix first, and how?* | **Mitigation** ranks risky policies across the fleet and gives the checks before, GUI steps, CLI, how to verify and how to roll back. |
-| *I need the same change on 20 firewalls.* | **Push** creates addresses, services, schedules, groups, policies and administrators on many firewalls and VDOMs at once. It always previews first and logs every push with the user who made it. |
+| *I need the same change on 20 firewalls.* | **Push** creates addresses, services, schedules, groups, external connectors, policies and administrators on many firewalls and VDOMs at once. It always previews first and logs every push with the user who made it. |
 | *Are our threat feeds actually working?* | **Threat feeds** shows which feeds fail to download, are not used by any policy or are fetched insecurely. |
 
 It is also designed to be easy to trust:
@@ -463,7 +463,7 @@ the firewall is removed from Ravelin, and every attempt is also in `data/push-lo
 Creates or updates configuration on one or more firewalls through the REST API:
 **Policy**, **Address** (subnet, IP range or FQDN), **Address group**, **Service**
 (TCP/UDP/SCTP ports, ICMP or IP protocol), **Service group**, **Recurring schedule**,
-**One-time schedule** and **Administrator**.
+**One-time schedule**, **External connector** (threat feeds) and **Administrator**.
 
 The form follows the FortiOS editor: one row per setting, ACCEPT / DENY buttons, switches,
 and entry boxes that open a **Select Entries** panel.
@@ -507,8 +507,29 @@ and entry boxes that open a **Select Entries** panel.
 - Every push (per firewall, with the payload and result) is appended to
   `data/push-log.jsonl` and shown under **Recent pushes**.
 - Pushing needs `ENABLE_PUSH=1` and an API admin profile with read-write access to
-  Firewall configuration (and to System, for administrators). Changes reach the inventory
+  Firewall configuration (and to System for administrators, Security Fabric for external connectors). Changes reach the inventory
   with the next backup.
+
+**External connectors** are the threat feeds under Security Fabric > External Connectors: lists of
+IP addresses, domain names, FortiGuard categories, malware hashes or MAC addresses that the
+firewall downloads from a URL. (SDN connectors such as AWS or Azure are not covered.)
+
+- The tab lists what the ticked firewalls and VDOMs have, read live, to edit or delete, like the
+  other objects. An update leaves alone the settings that are not in the form (source IP,
+  interface, user agent).
+- On a firewall with VDOMs, a name that starts with `g-` is a **global** connector: it is pushed
+  once and every VDOM can use it. FortiOS requires that prefix for global feeds and refuses it
+  inside a VDOM. Feeds per VDOM need FortiOS 7.0 or newer.
+- Domain and category feeds need a category number (192-221) that no other connector uses.
+- **Certificate check** starts at **Full** for a new connector. Choose Basic or None if the list
+  is on a server whose certificate the firewall does not trust.
+- The password is never read back, logged or shown in the preview. Empty on an update keeps the
+  stored one; an empty username removes the login. A password inside the URL is not accepted;
+  a connector that has one asks for the password when it is edited.
+- Connectors that receive their entries through the API (`update-method push`) and other types
+  are listed but cannot be edited.
+- IP address feeds are offered under **Select Entries** as source, destination or group member.
+- The API admin needs read-write access to Security Fabric.
 
 **Administrators** are global: each ticked firewall gets the account once, and the ticked
 VDOMs become the VDOMs it may access (not sent for `super_admin` profiles).
@@ -563,7 +584,7 @@ lib/policies.js      policies of a backup with their status (Policies tab)
 lib/ipplaces.js      every setting of a backup that has an IP (IP lookup)
 lib/ipalongside.js   adds a new address wherever an old one is used
 lib/mitigation.js    fix steps and priority of each risky policy (Mitigation tab)
-lib/push.js          creating / updating objects, policies and administrators on firewalls
+lib/push.js          creating / updating objects, external connectors, policies and administrators on firewalls
 lib/fgtparse.js      FortiOS config parser
 lib/extract.js       extracts inventory records from a parsed config
 lib/inventory.js     PostgreSQL ingest + queries
@@ -626,9 +647,9 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/ip/places?q=&broader=1`                | Every setting of the newest backup per device that has an IP or network |
 | POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
-| POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }` (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
+| POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }` (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `feed`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
 | POST   | `/api/push/validate`                         | Check one object definition (`{ type, data }`) without touching a firewall |
-| POST   | `/api/push/delete`                           | Delete an entry (administrator, address, group, service, schedule) from firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, name }` (or `firewalls: [ids]` for root) |
+| POST   | `/api/push/delete`                           | Delete an entry (administrator, address, group, service, schedule, external connector) from firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, name }` (or `firewalls: [ids]` for root) |
 | GET    | `/api/firewalls/:id/existing?type=&vdom=`    | What the firewall (VDOM) has of a type today, read live |
 | GET    | `/api/push/history?limit=`                   | Recent pushes, newest first          |
 | POST   | `/api/firewalls/:id/routes`                  | Read the routing table of every VDOM and store it |
