@@ -7,6 +7,7 @@ const zlib = require('node:zlib');
 const { testConnection } = require('./lib/fortigate');
 const jobs = require('./lib/jobs');
 const firewalls = require('./lib/firewalls');
+const proxies = require('./lib/proxies');
 const { search } = require('./lib/search');
 const push = require('./lib/push');
 const { compare, CHECKS } = require('./lib/audit');
@@ -41,14 +42,14 @@ for (const dir of [DATA_DIR, BACKUP_DIR]) {
 // API keys and proxy passwords never leave the server, not even masked.
 const publicView = ({ apiKey, apiKeyLast4, proxyPassword, ...fw }) => fw;
 
-function validateInput(b) {
+async function validateInput(b) {
   const host = String(b.host || '').trim();
   const apiKey = String(b.apiKey || '').trim();
   const port = Number(b.port) || 443;
   if (!/^[a-zA-Z0-9.\-:\[\]]+$/.test(host)) throw new Error('Invalid IP / hostname');
   if (!apiKey) throw new Error('API key is required');
   if (port < 1 || port > 65535) throw new Error('Invalid port');
-  return { name: String(b.name || '').trim(), host, port, apiKey, verifyTls: !!b.verifyTls, ...firewalls.parseProxy(b) };
+  return { name: String(b.name || '').trim(), host, port, apiKey, verifyTls: !!b.verifyTls, ...await proxies.resolve(b) };
 }
 
 // Identifies the device a backup belongs to (hostname from its .meta.json sidecar, else the
@@ -249,14 +250,28 @@ async function handle(req, res) {
   }
 
   if (m === 'POST' && p === '/api/firewalls') {
-    const fw = { id: crypto.randomUUID(), ...validateInput(await readJson(req)) };
+    const body = await readJson(req);
+    const fw = { id: crypto.randomUUID(), ...await validateInput(body) };
     if (!fw.name) {
       try {
         fw.name = (await testConnection(fw)).hostname;
       } catch {}
       if (!fw.name) Object.assign(fw, { name: fw.host, autoName: true });
     }
-    return send(res, 201, publicView(await firewalls.add(fw)));
+    const added = await firewalls.add(fw);
+    if (body.saveProxy) await proxies.save(fw);
+    return send(res, 201, publicView(added));
+  }
+
+  // Proxies saved for reuse, without their passwords.
+  if (m === 'GET' && p === '/api/proxies') {
+    return send(res, 200, await proxies.list());
+  }
+
+  match = p.match(/^\/api\/proxies\/([\w-]+)$/);
+  if (m === 'DELETE' && match) {
+    await proxies.remove(match[1]);
+    return send(res, 200, { ok: true });
   }
 
   if (m === 'GET' && p === '/api/categories') {
@@ -265,7 +280,7 @@ async function handle(req, res) {
 
   // Test credentials before saving them.
   if (m === 'POST' && p === '/api/test') {
-    return send(res, 200, await testConnection(validateInput(await readJson(req))));
+    return send(res, 200, await testConnection(await validateInput(await readJson(req))));
   }
 
   if (m === 'GET' && p === '/api/backups') {
@@ -691,8 +706,12 @@ async function handle(req, res) {
 
     if (m === 'PATCH' && !action) {
       const body = await readJson(req);
-      if (body.categories === undefined && body.proxy === undefined) throw new Error('Nothing to change: send categories or proxy');
-      if (body.proxy !== undefined) Object.assign(fw, await firewalls.setProxy(fw, body));
+      const newProxy = body.proxy !== undefined || !!body.savedProxy;
+      if (body.categories === undefined && !newProxy) throw new Error('Nothing to change: send categories, proxy or savedProxy');
+      if (newProxy) {
+        Object.assign(fw, await firewalls.setProxy(fw, await proxies.resolve(body)));
+        if (body.saveProxy) await proxies.save(fw);
+      }
       if (body.categories !== undefined) fw.categories = await firewalls.setCategories(id, body.categories);
       return send(res, 200, publicView(fw));
     }
@@ -718,6 +737,7 @@ async function handle(req, res) {
 
 firewalls
   .init()
+  .then(() => proxies.init())
   .then(() => auth.init())
   .then(() =>
     http

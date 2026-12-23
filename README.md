@@ -196,6 +196,12 @@ feeds and pushes. If the proxy fails, the action fails with the proxy's error; i
 back to a direct connection. The proxy must allow `CONNECT` to the firewall's HTTPS port (many
 allow only 443), and the API admin's trusted hosts must include the address the proxy connects from.
 
+Tick **Save this proxy** to reuse it: it is then offered under **Saved proxy** when adding a
+firewall and in the **Proxy** dialog, without typing its address or login again. To save the proxy
+a firewall already has, open its **Proxy** dialog, tick the box and save; the password is not needed
+again. Each firewall gets its own copy: removing a saved proxy, or saving it again with a new
+password, does not change the firewalls already set up with it.
+
 ### Backups
 - **Search configs**: searches inside the backup files as you type.
   - Literal by default. Every character, including `" / * $ \ # [ ]` and spaces,
@@ -563,12 +569,14 @@ lib/extract.js       extracts inventory records from a parsed config
 lib/inventory.js     PostgreSQL ingest + queries
 lib/search.js        full-text search inside backup files
 lib/firewalls.js     saved firewalls (database or JSON file)
+lib/proxies.js       proxies saved for reuse (database or data/proxies.json)
 lib/secrets.js       API key encryption (AES-256-GCM)
 lib/db.js            shared PostgreSQL pool + schema setup
 scripts/ingest.js    CLI: load backup files into the database
 db/schema.sql        database schema
 data/master.key      master key for API key encryption (generated at first start)
 data/firewalls.json  saved firewalls when running without a database
+data/proxies.json    saved proxies when running without a database
 data/push-log.jsonl  log of every config push
 data/cve-cache.json  CVE list downloaded from NVD
 data/audit-cache/    audit result of each backup (safe to delete: it is worked out again)
@@ -591,7 +599,9 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | DELETE | `/api/users/:name`                           | Delete an account (admin)            |
 | GET    | `/api/firewalls`                             | List firewalls (without API keys)    |
 | POST   | `/api/firewalls`                             | Add a firewall                       |
-| PATCH  | `/api/firewalls/:id`                         | Replace a firewall's categories: `{ categories: ["Name", "Another name"] }`, or its proxy: `{ proxy: "http://10.0.0.1:8080", proxyUser, proxyPassword }` (`proxy: ""` = direct) |
+| PATCH  | `/api/firewalls/:id`                         | Replace a firewall's categories: `{ categories: ["Name", "Another name"] }`, or its proxy: `{ proxy: "http://10.0.0.1:8080", proxyUser, proxyPassword }` (`proxy: ""` = direct) or `{ savedProxy: id }`. `saveProxy: true` also saves the proxy for reuse |
+| GET    | `/api/proxies`                               | Saved proxies, without passwords (admin) |
+| DELETE | `/api/proxies/:id`                           | Remove a saved proxy (admin); firewalls that use it keep it |
 | DELETE | `/api/firewalls/:id`                         | Remove a firewall                    |
 | GET    | `/api/categories`                            | Names of the categories in use |
 | POST   | `/api/firewalls/:id/test`                    | Test the connection                  |
@@ -665,7 +675,7 @@ Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servic
   the browser, not even masked.
   Each encrypted key is bound to its firewall's id, so it cannot be copied onto
   another record.
-- **Proxy passwords** are encrypted the same way and never sent to the browser. A proxy only
+- **Proxy passwords**, also those of saved proxies, are encrypted the same way and never sent to the browser. A proxy only
   relays the encrypted connection, but with **Verify TLS cert** off it could pose as the
   firewall and read the API key: turn it on, or use only proxies you trust. The login to the
   proxy itself is sent to it unencrypted (HTTP Basic).

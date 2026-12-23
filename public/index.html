@@ -215,6 +215,10 @@
   .addrow { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px 12px; }
   .addrow .hint { grid-area:2 / 1 / auto / -1; color:var(--muted); font-size:13px; }
   @media (max-width:600px) { .addrow { grid-template-columns:minmax(0, 1fr); row-gap:12px; } .addrow .hint { grid-area:auto; margin-top:-6px; } }
+  .savedproxy { display:flex; gap:8px; align-items:flex-end; }
+  .savedproxy label { flex:0 1 420px; min-width:0; }
+  .savedproxy select { width:100%; }
+  .savedproxy button { flex:none; }
   /* firewall categories: tags on a firewall, toggle buttons that filter a list */
   .cats { display:inline-flex; flex-wrap:wrap; gap:4px; vertical-align:middle; }
   .cats .tag { max-width:220px; overflow:hidden; text-overflow:ellipsis; }
@@ -767,12 +771,17 @@
         <label>API key<input type="password" name="apiKey" required autocomplete="off"></label>
       </div>
       <label class="check"><input type="checkbox" name="verifyTls"> Verify TLS cert</label>
-      <div class="addrow">
+      <div class="savedproxy" data-saved-proxy hidden>
+        <label>Saved proxy<select name="savedProxy"></select></label>
+        <button type="button" data-forget-proxy hidden>Remove from list</button>
+      </div>
+      <div class="addrow" data-proxy-fields>
         <label>Proxy (optional)<input type="text" name="proxy" inputmode="url" placeholder="http://10.0.0.1:8080" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="addProxyHint"></label>
         <div class="hint" id="addProxyHint">Leave empty to connect directly.</div>
         <label data-proxy-auth hidden>Proxy username<input type="text" name="proxyUser" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
         <label data-proxy-auth hidden>Proxy password<input type="password" name="proxyPassword" autocomplete="new-password"></label>
       </div>
+      <label class="check" data-proxy-auth hidden><input type="checkbox" name="saveProxy"> Save this proxy to reuse it on other firewalls</label>
       <div class="formbtns">
         <button type="button" id="testBtn">Test</button>
         <button type="submit" class="primary">Save</button>
@@ -1250,9 +1259,14 @@
   <h2 id="proxyTitle">Proxy</h2>
   <p id="proxyFor"></p>
   <form class="stack" id="proxyForm">
-    <label>Proxy<input type="text" name="proxy" inputmode="url" autofocus placeholder="http://10.0.0.1:8080" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="proxyFor"></label>
+    <div class="savedproxy" data-saved-proxy hidden>
+      <label>Saved proxy<select name="savedProxy"></select></label>
+      <button type="button" data-forget-proxy hidden>Remove from list</button>
+    </div>
+    <label data-proxy-fields>Proxy<input type="text" name="proxy" inputmode="url" autofocus placeholder="http://10.0.0.1:8080" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="proxyFor"></label>
     <label data-proxy-auth hidden>Proxy username<input type="text" name="proxyUser" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
     <label data-proxy-auth hidden>Proxy password<input type="password" name="proxyPassword" autocomplete="new-password"></label>
+    <label class="check" data-proxy-auth hidden><input type="checkbox" name="saveProxy"> Save this proxy to reuse it on other firewalls</label>
     <div class="msg" id="proxyMsg" role="alert"></div>
     <div class="formbtns">
       <button type="button" id="proxyCancel">Cancel</button>
@@ -1345,11 +1359,32 @@ async function api(method, url, body, signal) {
   return data;
 }
 
-// Proxy fields of the add form and the proxy dialog. The login fields only show with a proxy.
-const proxyData = (f) => f.proxy.value.trim()
-  ? { proxy: f.proxy.value, proxyUser: f.proxyUser.value, proxyPassword: f.proxyPassword.value || undefined }
-  : { proxy: '' };
-const showProxyAuth = (f) => { for (const l of f.querySelectorAll('[data-proxy-auth]')) l.hidden = !f.proxy.value.trim(); };
+// Proxy fields of the add form and the proxy dialog. The login fields only show with a proxy,
+// and none of them when a saved proxy is chosen.
+const proxyData = (f) => f.savedProxy.value ? { savedProxy: f.savedProxy.value }
+  : f.proxy.value.trim()
+    ? { proxy: f.proxy.value, proxyUser: f.proxyUser.value, proxyPassword: f.proxyPassword.value || undefined, saveProxy: f.saveProxy.checked }
+    : { proxy: '' };
+const showProxyFields = (f) => {
+  const saved = !!f.savedProxy.value;
+  f.querySelector('[data-forget-proxy]').hidden = !saved;
+  f.querySelector('[data-proxy-fields]').hidden = saved;
+  for (const l of f.querySelectorAll('[data-proxy-auth]')) l.hidden = saved || !f.proxy.value.trim();
+};
+
+// Saved proxies, offered in both forms (admins only). A choice that still exists is kept.
+async function loadProxies() {
+  if (me.role !== 'admin') return;
+  const list = await api('GET', '/api/proxies');
+  for (const f of [$('#addForm'), $('#proxyForm')]) {
+    const chosen = f.savedProxy.value;
+    f.savedProxy.innerHTML = '<option value="">None: use the fields below</option>' + list.map((p) =>
+      `<option value="${esc(p.id)}">${esc(p.proxy.replace('http://', ''))}${p.proxyUser ? ` (${esc(p.proxyUser)}${p.hasPassword ? '' : ', no password'})` : ''}</option>`).join('');
+    f.savedProxy.value = list.some((p) => p.id === chosen) ? chosen : '';
+    f.querySelector('[data-saved-proxy]').hidden = !list.length;
+    showProxyFields(f);
+  }
+}
 
 const formData = () => {
   const f = $('#addForm');
@@ -1630,7 +1665,7 @@ $('#addForm').onsubmit = async (e) => {
   try {
     const fw = await api('POST', '/api/firewalls', formData());
     e.target.reset();
-    showProxyAuth(e.target);
+    showProxyFields(e.target);
     setMsg($('#addMsg'), true, fw.autoName
       ? `Saved as ${esc(fw.host)} — firewall not reachable, the name will be set from its hostname on the next Test or Backup.`
       : `Saved as <b>${esc(fw.name)}</b>.`);
@@ -1638,7 +1673,20 @@ $('#addForm').onsubmit = async (e) => {
   } catch (err) { setMsg($('#addMsg'), false, esc(err.message)); }
 };
 
-$('#addForm').proxy.oninput = () => showProxyAuth($('#addForm'));
+for (const [f, msg] of [[$('#addForm'), $('#addMsg')], [$('#proxyForm'), $('#proxyMsg')]]) {
+  f.proxy.oninput = f.savedProxy.onchange = () => showProxyFields(f);
+  f.querySelector('[data-forget-proxy]').onclick = async (e) => {
+    const btn = e.currentTarget;
+    const name = f.savedProxy.selectedOptions[0].textContent;
+    if (!await ask({ title: `Remove ${name}?`, body: 'It is no longer offered here. Firewalls that already use it keep working.', ok: 'Remove', danger: true })) return;
+    busy(btn, async () => {
+      try {
+        await api('DELETE', `/api/proxies/${encodeURIComponent(f.savedProxy.value)}`);
+        await loadProxies();
+      } catch (err) { setMsg(msg, false, esc(err.message)); }
+    });
+  };
+}
 
 const fws = { list: [] };
 const bk = { list: [] };
@@ -1741,12 +1789,11 @@ function openProxyDlg(id) {
   form.proxy.value = f.proxy;
   form.proxyUser.value = f.proxyUser;
   form.proxyPassword.placeholder = f.proxyHasPassword ? 'Saved: leave empty to keep it' : '';
-  showProxyAuth(form);
+  showProxyFields(form);
   $('#proxyFor').textContent = `Everything sent to ${f.name} goes through this proxy. Leave it empty to connect directly.`;
   $('#proxyMsg').textContent = '';
   $('#proxyDlg').showModal();
 }
-$('#proxyForm').proxy.oninput = () => showProxyAuth($('#proxyForm'));
 $('#proxyCancel').onclick = () => $('#proxyDlg').close();
 $('#proxyForm').onsubmit = (e) => {
   e.preventDefault();
@@ -1757,6 +1804,7 @@ $('#proxyForm').onsubmit = (e) => {
       const f = fws.list.find((x) => x.id === id);
       if (f) Object.assign(f, saved);
       $('#proxyDlg').close();
+      loadProxies().catch(() => {}); // the firewall itself is saved
       const row = document.querySelector(`#fwBody tr[data-id="${CSS.escape(id)}"]`);
       if (!row) return;
       row.querySelector('.fwname').innerHTML = fwNameCell(saved);
@@ -1805,6 +1853,7 @@ async function loadFirewalls() {
   renderPushTargets();
   renderDevices();
   renderAuto();
+  loadProxies().catch((err) => setMsg($('#addMsg'), false, esc(err.message)));
 }
 
 const every = (h) => h >= 24 && h % 24 === 0 ? (h === 24 ? 'daily' : `every ${h / 24} days`) : h === 1 ? 'hourly' : `every ${h} h`;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Saved proxies
+
+- **Save this proxy** keeps a proxy with its login, to pick it under **Saved proxy** for other
+  firewalls instead of typing it again. Each firewall gets its own copy.
+- New: `GET /api/proxies` and `DELETE /api/proxies/:id`. `POST /api/firewalls` and
+  `PATCH /api/firewalls/:id` take `savedProxy` and `saveProxy`, `POST /api/test` takes
+  `savedProxy`. Existing databases get the new table on the next start.
+
 ## 2026-12-23 — IP lookup: where an IP is configured, and a new IP next to it
 
 - **IP lookup** lists every setting that has the IP in the newest backup of each firewall

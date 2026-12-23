@@ -22,6 +22,15 @@ ALTER TABLE firewalls ADD COLUMN IF NOT EXISTS proxy text NOT NULL DEFAULT '';
 ALTER TABLE firewalls ADD COLUMN IF NOT EXISTS proxy_user text NOT NULL DEFAULT '';
 ALTER TABLE firewalls ADD COLUMN IF NOT EXISTS proxy_pass_enc text;
 
+-- Proxies saved to be reused when setting up other firewalls (which get a copy).
+CREATE TABLE IF NOT EXISTS saved_proxies (
+  id             uuid PRIMARY KEY,               -- the password is encrypted for this id
+  proxy          text NOT NULL,
+  proxy_user     text NOT NULL DEFAULT '',
+  proxy_pass_enc text,
+  UNIQUE (proxy, proxy_user)
+);
+
 -- Login accounts for the web UI. Only a scrypt hash of each password is kept.
 CREATE TABLE IF NOT EXISTS users (
   name                text PRIMARY KEY,                -- lower case
