@@ -10,7 +10,7 @@ const firewalls = require('./lib/firewalls');
 const { search } = require('./lib/search');
 const push = require('./lib/push');
 const { compare, CHECKS } = require('./lib/audit');
-const { auditFile, mitigationFor } = require('./lib/auditstore');
+const { auditFile, mitigationFor, policiesFor } = require('./lib/auditstore');
 const compliance = require('./lib/compliance');
 const cve = require('./lib/cve');
 const threatfeeds = require('./lib/threatfeeds');
@@ -20,6 +20,8 @@ const inventory = process.env.DATABASE_URL ? require('./lib/inventory') : null;
 const iplookup = process.env.DATABASE_URL ? require('./lib/iplookup') : null;
 const routes = process.env.DATABASE_URL ? require('./lib/routes') : null;
 const feedstore = process.env.DATABASE_URL ? require('./lib/feedstore') : null;
+const usage = process.env.DATABASE_URL ? require('./lib/usage') : null;
+const policydelete = process.env.DATABASE_URL ? require('./lib/policydelete') : null;
 
 const PORT = Number(process.env.PORT) || 5555;
 const BIND = process.env.BIND || '0.0.0.0';
@@ -236,8 +238,8 @@ async function handle(req, res) {
     return authResult(r, r.user || { ok: true });
   }
 
-  if (m === 'GET' && (p === '/' || p === '/report')) {
-    return sendPage(res, p === '/' ? 'index.html' : 'report.html');
+  if (m === 'GET' && (p === '/' || p === '/report' || p === '/deletions')) {
+    return sendPage(res, { '/': 'index.html', '/report': 'report.html', '/deletions': 'deletions.html' }[p]);
   }
 
   if (m === 'GET' && p === '/api/firewalls') {
@@ -360,6 +362,58 @@ async function handle(req, res) {
     }
     devices.sort((a, b) => String(a.hostname).localeCompare(String(b.hostname)));
     return send(res, 200, { devices }, req);
+  }
+
+  // Every firewall policy of the newest backup of each device, with its status and (with the
+  // inventory database) when it was last used.
+  if (m === 'GET' && p === '/api/policies') {
+    const byHost = new Map((await firewalls.list()).map((f) => [f.host, f.id]));
+    const stored = usage ? await usage.latest() : new Map();
+    const deleted = policydelete ? await policydelete.deletedAt() : new Map();
+    const auto = jobs.status();
+    const devices = [];
+    for (const [device, all] of backupsByDevice()) {
+      const b = all[0];
+      const base = { file: b.file, takenAt: b.mtime, hostname: device };
+      try {
+        const { multiVdom, policies } = await policiesFor(path.join(BACKUP_DIR, b.file));
+        const id = byHost.get(b.host);
+        const use = stored.get(id);
+        devices.push({
+          ...base, multiVdom, firewallId: id || null,
+          usage: { checkedAt: use?.checkedAt || null, errors: use?.errors || [], error: auto.usage[id]?.error || null, inList: !!id },
+          // Those deleted since this backup are left out.
+          policies: policies.filter((pol) => !(deleted.get(`${id}/${pol.vdom}/${pol.id}/${pol.uuid || ''}`) > b.mtime)).map((pol) => {
+            const { uuid } = pol;
+            const u = use?.policies.get(`${pol.vdom}/${pol.id}`);
+            // The policy was replaced by another one with the same ID after this backup.
+            if (!u || (uuid && u.uuid && uuid !== u.uuid)) return { ...pol, usage: null };
+            return { ...pol, usage: { lastUsed: u.lastUsed, hits: u.hits, watchedSince: u.watchedSince, checkedAt: u.checkedAt } };
+          }),
+        });
+      } catch (err) {
+        devices.push({ ...base, error: err.message });
+      }
+    }
+    devices.sort((a, b) => String(a.hostname).localeCompare(String(b.hostname)));
+    return send(res, 200, { storing: !!usage, canDelete: PUSH_ENABLED && !!policydelete, usageHours: auto.usageHours, devices }, req);
+  }
+
+  // Documentation of the policies deleted here (?batch= for one deletion).
+  if (m === 'GET' && p === '/api/policies/deletions') {
+    if (!policydelete) return send(res, 503, { error: 'Deletions are documented in the inventory database: set DATABASE_URL' });
+    return send(res, 200, { deletions: await policydelete.list({ batch: url.searchParams.get('batch') }), generatedAt: new Date() }, req);
+  }
+
+  // Body: { firewall: id, category: disabled|expired|unused, days, reason, ticket, batch, policies: [{ vdom, id, uuid }] }.
+  // Backs the firewall up, checks each policy again, documents it and deletes it.
+  if (m === 'POST' && p === '/api/policies/delete') {
+    if (!policydelete) return send(res, 503, { error: 'Deletions are documented in the inventory database: set DATABASE_URL' });
+    if (!PUSH_ENABLED) return send(res, 403, { error: 'Changing firewalls is disabled. Start the server with ENABLE_PUSH=1 to enable it.' });
+    const b = await readJson(req);
+    const fw = await firewalls.get(String(b.firewall || ''));
+    if (!fw) return send(res, 404, { error: 'Firewall not found' });
+    return send(res, 200, await policydelete.remove(fw, b, user.name));
   }
 
   // Known CVEs of the FortiOS version in the newest backup of each device, and whether the
@@ -646,7 +700,8 @@ firewalls
         const a = jobs.status();
         console.log(`Automatic backups: ${a.backupHours ? `every ${a.backupHours} h` : 'off'}, `
           + `routing tables: ${a.routesHours ? `every ${a.routesHours} h` : 'off (needs DATABASE_URL)'}, `
-          + `threat feeds: ${a.feedsHours ? `every ${a.feedsHours} h` : feedstore ? 'off' : 'off (needs DATABASE_URL)'}`);
+          + `threat feeds: ${a.feedsHours ? `every ${a.feedsHours} h` : feedstore ? 'off' : 'off (needs DATABASE_URL)'}, `
+          + `policy usage: ${a.usageHours ? `every ${a.usageHours} h` : usage ? 'off' : 'off (needs DATABASE_URL)'}`);
       })
   )
   .catch((err) => {

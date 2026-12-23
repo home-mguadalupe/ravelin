@@ -151,6 +151,7 @@ existing databases pick up new tables automatically.
 | `AUTO_ROUTES_HOURS` | `1`    | Refresh every firewall's routing table this often (`0` = off; needs `DATABASE_URL`) |
 | `ROUTES_KEEP_DAYS`  | `30`   | Hourly routing tables older than this are deleted (the one each inventory snapshot shows is kept) |
 | `AUTO_FEEDS_HOURS`  | `1`    | Store every firewall's threat feed status and entries this often (`0` = off; needs `DATABASE_URL`) |
+| `AUTO_USAGE_HOURS`  | `1`    | Store when each firewall policy was last used this often (`0` = off; needs `DATABASE_URL`) |
 | `FEEDS_KEEP_DAYS`   | `30`   | Threat feed statuses older than this are deleted (entries are only kept for the newest pull) |
 | `CVE_REFRESH_HOURS` | `24`   | The CVE list is downloaded from NVD again when older than this (`0` = only with **Update CVE list**) |
 | `NVD_API_KEY`       | *(unset)* | Optional NVD API key; without one NVD allows 5 requests per 30 seconds, which is enough |
@@ -394,6 +395,48 @@ undo it. With the inventory database, a policy links to its row in Inventory.
 | Any-to-any, service `ALL`, inbound from any source | Replace the wildcard with specific objects | Can break traffic |
 | Shadowed policy | Disable it if not needed (low impact), or move it above the broader policy (can break traffic) | |
 
+### Policies
+Separates the firewall policies by status, from each firewall's newest backup. It opens on the
+**Disabled** ones; **Expired schedule**, **Enabled** and **All** are one click away. A summary counts them per
+firewall: click a row to show only that firewall. Works without the inventory database; with
+it, the policy ID links to its row in Inventory.
+
+**Expired schedule** lists the policies whose one-time schedule has ended, or whose schedule
+group holds only ended ones. They match no traffic even when they are still enabled, so such a
+policy also counts under Enabled. The end is read in the firewall's own time zone; when the
+backup has only a time zone number (old FortiOS versions), the server's time zone is used.
+
+**Unused** (needs the inventory database) lists the enabled policies without traffic for the
+number of days you set, 90 by default. A backup does not hold this, so Ravelin asks each
+firewall every `AUTO_USAGE_HOURS` when its policies were last used and stores the newest use it
+has ever seen. The firewall itself forgets it when it restarts or its counters are cleared.
+
+- **No use seen yet**: no traffic so far, but Ravelin has not watched the policy for that many
+  days. It moves to Unused when it has. The clock starts when Ravelin first sees the policy.
+- A policy replaced by another one with the same ID starts again (they are told apart by UUID).
+- Traffic between the last read and a restart of the firewall is missed, so a long time with
+  Ravelin stopped makes the list less certain.
+- The API admin profile needs read access to **Firewall** policies.
+
+#### Deleting policies
+Admins can tick policies under **Disabled**, **Expired schedule** or **Unused** and delete them.
+It needs the inventory database, `ENABLE_PUSH=1` and an API admin profile with read-write
+access to **Firewall** policies.
+
+1. Tick the policies, choose **Delete**, and write the reason (required) and a ticket number.
+2. Per firewall, Ravelin takes a fresh backup, reads the usage again and checks that each policy
+   is still disabled, expired or unused. One that is not, or was replaced, is skipped. If the
+   backup fails, nothing is deleted.
+3. Each policy is documented in the database, then deleted, then looked up on the firewall to
+   confirm that it is gone.
+
+If in doubt, disable a policy first (in the FortiGate GUI) and delete it some weeks later.
+
+**Deleted policies**, below the list, keeps the documentation: who, when, why, the ticket, the
+policy's settings and last use, the backup taken before, and the CLI commands that restore it in
+its old position. **Document** opens it as a page to print or save as PDF. The records stay when
+the firewall is removed from Ravelin, and every attempt is also in `data/push-log.jsonl`.
+
 ### Push
 Creates or updates configuration on one or more firewalls through the REST API:
 **Policy**, **Address** (subnet, IP range or FQDN), **Address group**, **Service**
@@ -456,6 +499,16 @@ VDOMs become the VDOMs it may access (not sent for `super_admin` profiles).
 - Local user, or a match on a remote user group (optionally all its users). The password is
   typed twice; empty on an update keeps the current one, and a firewall where the account
   does not exist yet refuses the push rather than create it without one.
+- FortiOS refuses (HTTP 403) a password in a normal update of an existing account. There are
+  two ways to change it:
+  - With the **current password**, Ravelin uses the password request of FortiOS. It goes first;
+    if it is refused, nothing else is changed.
+  - Without it, tick **delete the account and create it again**. The settings are updated first,
+    then its open sessions are closed (FortiOS does not delete an administrator who is logged in;
+    the preview says how many there are), and the account is deleted and created with the new password and the settings it had (trusted
+    hosts, VDOMs, two-factor, SSH keys). GUI dashboards are lost. The only `super_admin` account
+    is never replaced, and a password that breaks the firewall's password policy is refused
+    before anything is deleted. If creating it fails, the error says that the account is gone.
 - Trusted hosts: up to 10. Setting any replaces the whole list on an update.
 - The password is never written to `data/push-log.jsonl` or shown in the preview.
 - **Delete** removes the account from every ticked firewall that has it, after a
@@ -482,6 +535,9 @@ lib/threatfeeds.js   threat feeds in a backup, where they are used, live status 
 lib/feedstore.js     threat feed status and entries: pull from firewalls, store, history
 lib/compliance.js    CIS / PCI DSS control mappings and scoring (Compliance tab)
 public/report.html   printable compliance report (/report)
+lib/usage.js         when each policy was last used: pull + storage
+lib/policydelete.js  deletes policies and documents each one
+lib/policies.js      policies of a backup with their status (Policies tab)
 lib/mitigation.js    fix steps and priority of each risky policy (Mitigation tab)
 lib/push.js          creating / updating objects, policies and administrators on firewalls
 lib/fgtparse.js      FortiOS config parser
@@ -535,6 +591,9 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | POST   | `/api/firewalls/:id/threatfeeds`             | Live status of each threat feed of that firewall's newest backup (last download, error, entries); stored when the database is configured |
 | GET    | `/api/compliance?framework=&file=`           | Compliance with `cis` (default) or `pci` of the newest backup per device (or one file): score, counts and every control's status with its evidence |
 | GET    | `/report?framework=&file=`                   | Printable compliance report (HTML, save as PDF from the browser) |
+| GET    | `/api/policies`                              | Every firewall policy of the newest backup per device, with its status, when its schedule ends and when it was last used |
+| POST   | `/api/policies/delete`                       | Back up, check, document and delete policies of one firewall (admin, `ENABLE_PUSH=1`) |
+| GET    | `/api/policies/deletions`                    | Documentation of the deleted policies (`?batch=` for one deletion) |
 | GET    | `/api/mitigation`                            | Risky policies of the newest backup per device and how to fix each one |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
 | POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }` (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |

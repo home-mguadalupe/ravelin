@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deleted firewall policies</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c8102e' d='M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='m8.5 12 2.5 2.5 4.5-5'/%3E%3C/svg%3E">
+<style>
+  /* A report is printed on paper, so it stays light on screen too. */
+  :root {
+    color-scheme: light;
+    --fg:#18212b; --muted:#56606b; --line:#dfe4ea; --soft:#f4f6f9; --accent:#1b1b19;
+    --ok:#17733a; --ok-soft:#e4f3e9; --warn:#9a6700; --warn-soft:#fbf1dc; --err:#b42318; --err-soft:#fdecea; --info:#1d4ed8; --info-soft:#e8effd;
+    --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e9edf1; color:var(--fg); font:13px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bar { position:sticky; top:0; z-index:1; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:10px 16px; background:#131920; color:#f5f7fa; }
+  .bar button { height:34px; padding:0 14px; border-radius:6px; border:1px solid #fff; background:#fff; color:#18212b; font:inherit; font-weight:600; cursor:pointer; }
+  .bar button:focus-visible { outline:2px solid #6aa8ff; outline-offset:2px; }
+  .bar span { color:#b6c0ca; font-size:12.5px; }
+  .page { max-width:960px; margin:20px auto; padding:40px 44px; background:#fff; box-shadow:0 1px 3px rgb(16 24 40 / .12); }
+  h1 { margin:0 0 4px; font-size:24px; letter-spacing:-.01em; }
+  h2 { margin:28px 0 10px; font-size:17px; }
+  h3 { margin:22px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .sub { color:var(--muted); }
+  .meta { display:grid; grid-template-columns:max-content 1fr; gap:4px 18px; margin:18px 0; }
+  .meta dt { color:var(--muted); } .meta dd { margin:0; }
+  .note { padding:10px 12px; border-left:3px solid var(--warn); background:var(--warn-soft); font-size:12.5px; margin:14px 0; }
+  table { width:100%; border-collapse:collapse; margin:6px 0 10px; }
+  th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { font-size:11.5px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); font-weight:600; background:var(--soft); }
+  td.n, th.n { text-align:center; font-variant-numeric:tabular-nums; }
+  .mono { font-family:var(--mono); font-size:12px; }
+  .st { display:inline-block; min-width:56px; padding:0 7px; border-radius:999px; font-size:11px; font-weight:600; line-height:19px; text-align:center; white-space:nowrap; }
+  .st-fail { background:var(--err-soft); color:var(--err); }
+  .st-review { background:var(--warn-soft); color:var(--warn); }
+  .st-pass { background:var(--ok-soft); color:var(--ok); }
+  .st-manual { background:var(--info-soft); color:var(--info); }
+  .st-na { background:var(--soft); color:var(--muted); }
+  .sev { font-size:11px; font-weight:600; text-transform:capitalize; }
+  .sev-critical, .sev-high { color:var(--err); } .sev-medium { color:var(--warn); } .sev-low { color:var(--info); } .sev-info { color:var(--muted); }
+  .ev { margin:0; padding-left:16px; font-size:12px; }
+  .ev li { margin:1px 0; }
+  .score { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .kpis { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-end; margin:10px 0 4px; }
+  .kpis div { display:grid; } .kpis span { color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; }
+  .box { display:inline-block; width:12px; height:12px; border:1.5px solid var(--fg); border-radius:2px; vertical-align:-2px; }
+  .sign { display:grid; grid-template-columns:1fr 1fr 1fr; gap:24px; margin-top:28px; }
+  .sign div { border-top:1px solid var(--fg); padding-top:4px; color:var(--muted); font-size:11.5px; }
+  .device { break-before:page; }
+  tr, li, .fix { break-inside:avoid; }
+  .fix { padding:8px 0; border-bottom:1px solid var(--line); }
+  .fix code { font-family:var(--mono); font-size:11.5px; background:var(--soft); padding:1px 4px; border-radius:3px; }
+  .err { color:var(--err); }
+  .pol { padding:14px 0 6px; border-top:1px solid var(--line); }
+  .pol h3 { margin:0 0 6px; font-size:14px; text-transform:none; letter-spacing:0; color:var(--fg); break-after:avoid; }
+  .pol .meta { margin:8px 0; }
+  pre { margin:4px 0 10px; padding:10px 12px; background:var(--soft); font:11.5px/1.5 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; }
+  footer { margin-top:30px; color:var(--muted); font-size:11px; }
+  @media (max-width: 700px) {
+    .page { margin:0; padding:20px 16px; box-shadow:none; }
+    .sign { grid-template-columns:1fr; }
+    .wrap { overflow-x:auto; }
+  }
+  @page { size:A4; margin:16mm 14mm; }
+  @media print {
+    body { background:#fff; font-size:11.5px; }
+    .bar { display:none; }
+    .page { margin:0; padding:0; max-width:none; box-shadow:none; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+</style>
+</head>
+<body>
+<div class="bar"><span id="barInfo">Loading…</span><button type="button" id="printBtn">Print / Save as PDF</button></div>
+<main class="page" id="report"><p class="sub">Loading document…</p></main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const fmt = (d) => new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+$('#printBtn').onclick = () => window.print();
+const STATUS = { deleted: ['pass', 'Deleted'], failed: ['fail', 'Not deleted'], unknown: ['review', 'Not confirmed'], pending: ['review', 'Interrupted'] };
+const WHY = {
+  disabled: () => 'The policy was disabled.',
+  expired: (d) => `Its schedule "${d.policy.schedule}" ended ${fmt(d.policy.scheduleEnd)}.`,
+  unused: (d) => `No use for at least ${d.idleDays} days.`,
+};
+
+const batch = new URLSearchParams(location.search).get('batch');
+fetch(`/api/policies/deletions${batch ? `?batch=${encodeURIComponent(batch)}` : ''}`).then(async (res) => {
+  if (res.status === 401) return location.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+  const r = await res.json();
+  if (!res.ok) throw new Error(r.error || res.statusText);
+  render(r);
+}).catch((err) => {
+  $('#report').innerHTML = `<p class="err">Could not build the document: ${esc(err.message)}</p>`;
+  $('#barInfo').textContent = 'Error';
+});
+
+function usageText(u) {
+  if (!u) return 'Not known';
+  return `${u.lastUsed ? `Last used ${fmt(u.lastUsed)}` : `No use seen since ${fmt(u.watchedSince)}, when Ravelin started watching it`} (read ${fmt(u.checkedAt)})`;
+}
+
+function policy(d) {
+  const p = d.policy;
+  const [cls, label] = STATUS[d.status] || STATUS.unknown;
+  const list = (v) => esc((v || []).join(', ') || '-');
+  return `<div class="pol"><h3>${esc(d.firewall)} · VDOM ${esc(d.vdom)} · policy #${esc(d.policyId)} ${esc(d.name || '(no name)')} <span class="st st-${cls}">${label}</span></h3>
+    ${d.error ? `<p class="err">${esc(d.error)}</p>` : ''}
+    ${d.status === 'pending' ? '<p class="err">The server stopped before the outcome was known: check on the firewall.</p>' : ''}
+    <dl class="meta">
+      <dt>Why it qualified</dt><dd>${esc((WHY[d.category] || (() => d.category))(d))}</dd>
+      <dt>Usage</dt><dd>${esc(usageText(d.usage))}</dd>
+      <dt>Status / schedule</dt><dd>${p.enabled ? 'Enabled' : 'Disabled'} · ${esc(p.schedule)}</dd>
+      <dt>Traffic</dt><dd>${list(p.srcintf)} → ${list(p.dstintf)} · ${list(p.srcaddr)} → ${list(p.dstaddr)} · ${list(p.service)} · ${esc(p.action)}</dd>
+      ${p.comments ? `<dt>Comments</dt><dd>${esc(p.comments)}</dd>` : ''}
+      <dt>UUID</dt><dd class="mono">${esc(d.uuid || '-')}</dd>
+      <dt>Backup before</dt><dd class="mono">${esc(d.backupFile)}</dd>
+    </dl>
+    <div class="sub">To restore it, paste this in the CLI of the firewall:</div>
+    <pre>${esc(d.restoreCli)}</pre></div>`;
+}
+
+function render(r) {
+  // Oldest batch last; inside a batch in the order of deletion, which is also the order to restore.
+  const batches = new Map();
+  for (const d of r.deletions) batches.set(d.batch, [d, ...(batches.get(d.batch) || [])]);
+  const n = r.deletions.filter((d) => d.status === 'deleted').length;
+  const title = `${n} deleted ${n === 1 ? 'policy' : 'policies'}`;
+  document.title = `Deleted firewall policies · ${title}`;
+  $('#barInfo').textContent = title;
+  $('#report').innerHTML = `<h1>Deleted firewall policies</h1>
+    <p class="sub">${title} · generated ${fmt(r.generatedAt)}</p>
+    ${r.deletions.length ? '<div class="note">Restore several policies of one deletion in the order shown, so that each gets its old position back. A restore command refers to the next policy that stayed: if that one is gone too, leave its "move" line out and place the policy by hand. Objects the policy uses must still exist.</div>' : '<p>No policies have been deleted yet.</p>'}
+    ${[...batches.values()].map((g) => `<h2>${fmt(g[0].at)}</h2>
+      <dl class="meta">
+        <dt>Deleted by</dt><dd>${esc(g[0].by)}</dd>
+        <dt>Reason</dt><dd style="white-space:pre-line">${esc(g[0].reason)}</dd>
+        <dt>Ticket / change</dt><dd>${esc(g[0].ticket || '-')}</dd>
+        <dt>Policies</dt><dd>${g.length}</dd>
+      </dl>${g.map(policy).join('')}`).join('')}
+    <footer>Generated by Ravelin on ${fmt(r.generatedAt)}.</footer>`;
+}
+</script>
+</body>
+</html>

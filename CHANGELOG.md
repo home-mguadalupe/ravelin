@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-22 — Policies tab: disabled and schedule-expired policies on their own
+
+- New **Policies** tab under Assess that separates disabled from enabled firewall policies,
+  with counts per firewall, a firewall filter and search.
+- **Expired schedule** in the same tab lists policies whose one-time schedule has ended.
+- **Unused** lists enabled policies without traffic for a number of days you choose. When each
+  policy was last used is read from the firewalls every hour (`AUTO_USAGE_HOURS`) and stored in
+  the database, because a firewall forgets it when it restarts. Existing databases get the new
+  tables on the next start.
+- Admins can delete disabled, expired and unused policies there (needs `ENABLE_PUSH=1`). The
+  firewall is backed up first, each policy is checked again, and who, when, why and the commands
+  to restore it are kept in the database. `/deletions` shows that as a document to print.
+- New: `GET /api/policies`, `POST /api/policies/delete` and `GET /api/policies/deletions`.
+
+## 2026-12-22 — Push: no false error when the firewall does not answer
+
+- A firewall can apply a change without answering, which was shown as failed after 20 seconds.
+  Ravelin now reads the entry back: with the pushed settings in place the push counts as done,
+  otherwise the error says what is missing. The change is never sent twice.
+
+## 2026-12-22 — Push: change the password of an existing administrator
+
+- FortiOS refuses the password in a normal update (HTTP 403). With the current password, it is
+  now changed through its own request. Without it, Ravelin can delete the account and create it
+  again with the settings it had, after closing its open sessions.
+
 ## 2026-12-22 — Proxy per firewall
 
 - A firewall can be reached through an HTTP proxy, with an optional username and password. Set

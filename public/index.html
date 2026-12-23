@@ -209,7 +209,12 @@
   }
   a.pill:hover { text-decoration:underline; }
   .fwname { min-width:150px; }
-  #addProxyHint { margin-top:10px; color:var(--muted); font-size:13px; }
+  /* add firewall: connection fields, then the proxy on a row of its own, then the buttons */
+  #addForm { grid-template-columns:minmax(0, 1fr); gap:14px; max-width:760px; }
+  #addForm .check { justify-self:start; }
+  .addrow { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px 12px; }
+  .addrow .hint { grid-area:2 / 1 / auto / -1; color:var(--muted); font-size:13px; }
+  @media (max-width:600px) { .addrow { grid-template-columns:minmax(0, 1fr); row-gap:12px; } .addrow .hint { grid-area:auto; margin-top:-6px; } }
   /* firewall categories: tags on a firewall, toggle buttons that filter a list */
   .cats { display:inline-flex; flex-wrap:wrap; gap:4px; vertical-align:middle; }
   .cats .tag { max-width:220px; overflow:hidden; text-overflow:ellipsis; }
@@ -608,6 +613,37 @@
   .tfcard .issue { display:grid; gap:1px; }
   .tfcard .sample { margin:4px 0 0; padding:6px 10px; max-height:160px; overflow:auto; font:12px/1.5 var(--mono); background:var(--surface-2); border-radius:var(--radius-sm); white-space:pre-wrap; }
   .tfcard td { vertical-align:top; }
+  /* policies: the lists as underlined tabs, then a bar with the count and the delete button */
+  #polStatus { flex-wrap:nowrap; gap:20px; overflow-x:auto; scrollbar-width:thin; margin:0 0 16px; border-bottom:1px solid var(--line); }
+  #polStatus button { flex:none; height:38px; padding:0 2px; border:none; border-bottom:2px solid transparent; border-radius:0; background:none; font-size:13.5px; color:var(--muted); }
+  #polStatus button:hover { color:var(--fg); }
+  #polStatus button:focus-visible { outline-offset:-2px; }
+  #polStatus button[aria-pressed="true"] { border-bottom-color:var(--fg); color:var(--fg); }
+  #polStatus .n { padding:1px 7px; border-radius:999px; background:var(--surface-2); font-size:12px; font-variant-numeric:tabular-nums; }
+  #polBar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; min-height:44px; padding:6px 0; background:var(--bg); }
+  #polBar > div:first-child { flex:1 1 320px; min-width:0; }
+  #polBar .msg { margin:0; }
+  #polBar .msg.empty { color:var(--fg); }
+  #polUsage, #polDelNote { font-size:12.5px; }
+  #polUsage:empty, #polDelNote:empty, #polDelMsg:empty { display:none; }
+  /* with policies ticked, the button stays in reach while scrolling a long list */
+  #polBar.picking { position:sticky; top:0; z-index:2; border-bottom:1px solid var(--line); }
+  #polActions { display:flex; gap:8px; }
+  #polActions[hidden] { display:none; }
+  #polTable td { vertical-align:middle; }
+  #polTable .pick-col { width:28px; padding-right:0; }
+  #polTable .pick-col input { display:block; }
+  #polTable tr:has([data-pick]) { cursor:pointer; }
+  #polTable tbody tr:hover { background:var(--surface-2); }
+  #polTable tbody tr:has([data-pick]:checked) { background:var(--accent-soft); }
+  #polTable .fixed, #polLog td:first-child { white-space:nowrap; }
+  #polTable .ell, #polLog .ell { display:block; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .wrap:has(> #polSum[hidden]) { display:none; }
+  #polTable .fixed small { display:block; font-size:12px; }
+  #polTable .note { min-width:140px; max-width:320px; overflow-wrap:anywhere; }
+  dialog.confirm textarea { width:100%; min-height:76px; padding:6px 9px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--surface); color:var(--fg); font:inherit; font-size:13.5px; resize:vertical; }
+  #polDelDlg { width:min(560px, calc(100vw - 32px)); }
+  #polDelList { list-style:none; margin:0; padding:8px 10px; max-height:180px; overflow-y:auto; border:1px solid var(--line); border-radius:var(--radius-sm); font-size:13px; }
   .mitcols { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px 20px; margin-top:6px; }
   .mitcols > div { min-width:0; }
   .mitcols h4 { margin:0 0 4px; font-size:12.5px; }
@@ -658,6 +694,7 @@
     <a href="#feeds" data-view="feeds">Threat feeds<span class="count" id="tfCount" hidden></span></a>
     <a href="#compliance" data-view="compliance">Compliance</a>
     <a href="#mitigation" data-view="mitigation">Mitigation<span class="count" id="mitCount" hidden></span></a>
+    <a href="#policies" data-view="policies">Policies<span class="count" id="polCount" title="Disabled policies and policies with an expired schedule" hidden></span></a>
     <h3 class="admin-only">Administration</h3>
     <a href="#push" data-view="push" class="admin-only">Push</a>
     <a href="#users" data-view="users" class="admin-only">Users</a>
@@ -707,20 +744,24 @@
       <h2 id="addTitle">Add firewall</h2>
       <button type="button" id="addClose">Close</button>
     </div>
-    <form id="addForm">
-      <label>IP / Hostname<input type="text" name="host" required placeholder="192.168.1.99" autocomplete="off" spellcheck="false"></label>
-      <label>HTTPS port<input type="number" name="port" value="443" min="1" max="65535" inputmode="numeric"></label>
-      <label>API key<input type="password" name="apiKey" required autocomplete="off"></label>
+    <form id="addForm" aria-labelledby="addTitle">
+      <div class="addrow">
+        <label>IP / Hostname<input type="text" name="host" required placeholder="192.168.1.99" autocomplete="off" spellcheck="false"></label>
+        <label>HTTPS port<input type="number" name="port" value="443" min="1" max="65535" inputmode="numeric"></label>
+        <label>API key<input type="password" name="apiKey" required autocomplete="off"></label>
+      </div>
       <label class="check"><input type="checkbox" name="verifyTls"> Verify TLS cert</label>
-      <label>Proxy (optional)<input type="text" name="proxy" inputmode="url" placeholder="http://10.0.0.1:8080" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="addProxyHint"></label>
-      <label data-proxy-auth hidden>Proxy username<input type="text" name="proxyUser" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
-      <label data-proxy-auth hidden>Proxy password<input type="password" name="proxyPassword" autocomplete="new-password"></label>
+      <div class="addrow">
+        <label>Proxy (optional)<input type="text" name="proxy" inputmode="url" placeholder="http://10.0.0.1:8080" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="addProxyHint"></label>
+        <div class="hint" id="addProxyHint">Leave empty to connect directly.</div>
+        <label data-proxy-auth hidden>Proxy username<input type="text" name="proxyUser" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+        <label data-proxy-auth hidden>Proxy password<input type="password" name="proxyPassword" autocomplete="new-password"></label>
+      </div>
       <div class="formbtns">
         <button type="button" id="testBtn">Test</button>
         <button type="submit" class="primary">Save</button>
       </div>
     </form>
-    <div class="sub" id="addProxyHint">Leave the proxy empty to connect directly. With one, everything sent to this firewall goes through it.</div>
     <div class="msg" id="addMsg" role="status" aria-live="polite"></div>
   </section>
 
@@ -1058,6 +1099,54 @@
   </section>
 </div>
 
+<div class="view" data-view="policies" hidden>
+  <section aria-labelledby="polTitle">
+    <div class="page-head">
+      <div>
+        <h2 id="polTitle">Policies</h2>
+        <div class="sub">Policies that are disabled, whose schedule has expired or that carry no traffic, from the newest backup of each firewall.</div>
+      </div>
+    </div>
+    <div class="wrap gap"><table class="secsum" id="polSum" hidden>
+      <thead><tr><th scope="col">Firewall</th><th scope="col" class="n">Disabled</th><th scope="col" class="n" title="Policies whose schedule has ended, whether enabled or disabled">Expired schedule</th><th scope="col" class="n" data-usage>Unused</th><th scope="col" class="n" title="Not disabled, expired schedules included">Enabled</th><th scope="col" class="n">Total</th><th scope="col">Backup</th></tr></thead>
+      <tbody id="polSumBody"></tbody>
+    </table></div>
+    <div class="catbar" id="polStatus" role="group" aria-label="Policy status"></div>
+    <div class="toolbar">
+      <label id="polDevLabel">Firewall<select id="polDev"><option value="">All firewalls</option></select></label>
+      <label id="polDaysLabel">Unused for (days)<input type="number" id="polDays" min="1" max="3650" step="1" value="90" inputmode="numeric" list="polDaysList"></label>
+      <datalist id="polDaysList"><option value="30"></option><option value="60"></option><option value="90"></option><option value="180"></option><option value="365"></option></datalist>
+      <label class="grow searchbox">Search<input type="search" id="polQ" placeholder="Policy ID, name, interface, object, comment…" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="msg" id="polDelMsg" role="status" aria-live="polite"></div>
+    <div id="polBar">
+      <div>
+        <div id="polMsg" class="msg empty" role="status" aria-live="polite"></div>
+        <div id="polUsage" class="muted"></div>
+        <div id="polDelNote" class="muted"></div>
+      </div>
+      <div id="polActions" hidden>
+        <button type="button" class="ghost" id="polPickNone" hidden>Clear selection</button>
+        <button type="button" class="danger" id="polDelBtn" disabled>Delete selected</button>
+      </div>
+    </div>
+    <div class="wrap"><table id="polTable" aria-labelledby="polTitle" hidden><thead></thead><tbody></tbody></table></div>
+  </section>
+  <section aria-labelledby="polLogTitle" id="polLogSec" hidden>
+    <div class="page-head">
+      <div>
+        <h2 id="polLogTitle">Deleted policies</h2>
+        <div class="sub">Who deleted what and why. The document has the evidence and the commands to restore each policy.</div>
+      </div>
+      <a href="/deletions" target="_blank" rel="noopener">Full document</a>
+    </div>
+    <div class="wrap"><table aria-labelledby="polLogTitle">
+      <thead><tr><th scope="col">When</th><th scope="col">By</th><th scope="col">Firewall</th><th scope="col">Policies</th><th scope="col">Reason</th><th scope="col">Ticket</th><th scope="col">Result</th><th scope="col"><span class="sr-only">Document</span></th></tr></thead>
+      <tbody id="polLog"></tbody>
+    </table></div>
+  </section>
+</div>
+
 <div class="view" data-view="iplookup" hidden>
   <section aria-labelledby="ipTitle">
     <h2 id="ipTitle">IP / network lookup</h2>
@@ -1151,6 +1240,20 @@
     <div class="formbtns">
       <button type="button" id="proxyCancel">Cancel</button>
       <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="confirm" id="polDelDlg" aria-labelledby="polDelTitle" aria-describedby="polDelText">
+  <h2 id="polDelTitle"></h2>
+  <p id="polDelText">This changes the live configuration. Each firewall is backed up first and every policy is checked again: one that no longer qualifies is skipped. How to restore them is kept in the document.</p>
+  <form class="stack" id="polDelForm">
+    <ul id="polDelList" tabindex="0" aria-label="Policies to delete"></ul>
+    <label>Reason<textarea name="reason" required maxlength="1000" autofocus placeholder="Why they can go, and who agreed"></textarea></label>
+    <label>Ticket / change number (optional)<input type="text" name="ticket" maxlength="100" autocomplete="off"></label>
+    <div class="msg" id="polDelDlgMsg" role="alert"></div>
+    <div class="formbtns">
+      <button type="button" id="polDelCancel">Cancel</button>
+      <button type="submit" class="danger-solid" id="polDelOk">Delete</button>
     </div>
   </form>
 </dialog>
@@ -1259,7 +1362,7 @@ function ask({ title, body = '', ok = 'Confirm', danger = false }) {
 
 // Re-rendering with innerHTML drops keyboard focus; put it back on the element with the
 // same data-* identity so keyboard and screen reader users keep their place.
-const FOCUS_KEYS = ['key', 'col', 'dev', 'toggle', 'sec', 'cat'];
+const FOCUS_KEYS = ['key', 'col', 'dev', 'toggle', 'sec', 'cat', 'st', 'file'];
 function keepFocus(el, render) {
   const a = document.activeElement;
   const k = el.contains(a) && FOCUS_KEYS.find((k) => a.dataset[k] != null);
@@ -1297,7 +1400,7 @@ syncThemeBtn();
 // ---------- routing ----------
 // The hash holds the view plus its state, e.g. #inventory?dev=2&sec=vips&q=10.1
 // so links can be shared and the back button works.
-const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'security', 'cves', 'feeds', 'compliance', 'mitigation', 'push', 'users'];
+const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'security', 'cves', 'feeds', 'compliance', 'mitigation', 'policies', 'push', 'users'];
 const ADMIN_VIEWS = ['push', 'users'];
 const route = () => {
   const [view, qs] = location.hash.slice(1).split('?');
@@ -1339,6 +1442,7 @@ function showView() {
   if (view === 'feeds') applyTfState(params);
   if (view === 'compliance') applyCompState(params);
   if (view === 'mitigation') applyMitState(params);
+  if (view === 'policies') applyPolState(params);
 }
 window.addEventListener('popstate', showView);
 
@@ -1355,7 +1459,7 @@ window.addEventListener('hashchange', showView);
 // "/" focuses the search box of the current view, Esc clears it.
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    const box = { backups: '#srQ', inventory: '#invSearch', iplookup: '#ipQ', security: '#secQ', cves: '#cveQ', feeds: '#tfQ', compliance: '#compQ', mitigation: '#mitQ' }[route().view];
+    const box = { backups: '#srQ', inventory: '#invSearch', iplookup: '#ipQ', security: '#secQ', cves: '#cveQ', feeds: '#tfQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
     if (box) { e.preventDefault(); $(box).focus(); $(box).select(); }
   }
   if (e.key === 'Escape' && e.target.type === 'search' && e.target.value) {
@@ -2861,6 +2965,9 @@ const PUSH_FIELDS = {
     { k: 'password', label: 'Password', itype: 'password', raw: true,
       hint: 'At least 8 characters. Empty on an update keeps the current password; not used when all users of a remote group match.' },
     { k: 'password2', label: 'Confirm Password', itype: 'password', raw: true, confirm: 'password' },
+    { k: 'old-password', label: 'Current Password', itype: 'password', raw: true,
+      hint: 'Only to change the password of an account that already exists: FortiOS asks for the current one.' },
+    { k: 'replace', label: 'I do not have the current password: delete the account and create it again', check: true },
     { k: 'accprofile', label: 'Administrator Profile', req: true, chips: 'accprofiles', single: true },
     { k: 'force-password-change', label: 'Force password change at next login', check: true, when: ['kind', 'local'] },
     { k: '_trust', section: 'Restrict login to trusted hosts' },
@@ -3733,10 +3840,11 @@ function resultCell(r, dryRun, type) {
   if (dryRun) {
     const [cls, text] = PLAN_LABEL[r.action];
     const id = type === 'policy' && r.existing != null ? ` (policy ${esc(r.existing)})` : '';
-    return `<span class="pill ${cls}">${text}</span>${id}${r.action === 'conflict' ? ' <span class="muted">· tick “Update … if it exists” to overwrite, or rename it</span>' : ''}`;
+    const pass = r.password === 'replace' ? ' <span class="pill err">Deletes the account and creates it again</span>' + (r.sessions ? ` <span class="muted">· closes ${plural(r.sessions, 'open session')}</span>` : '') : r.password === 'change' ? ' <span class="muted">· and change its password</span>' : '';
+    return `<span class="pill ${cls}">${text}</span>${id}${pass}${r.action === 'conflict' ? ' <span class="muted">· tick “Update … if it exists” to overwrite, or rename it</span>' : ''}`;
   }
   const id = type === 'policy' && r.key != null ? ` · policy ID <b>${esc(r.key)}</b>` : '';
-  return `<span class="pill ok">${r.action === 'update' ? 'Updated' : 'Created'}</span>${id}${r.moved ? ` · ${esc(r.moved)}` : ''}`;
+  return `<span class="pill ok">${r.action === 'update' ? 'Updated' : 'Created'}</span>${id}${r.moved ? ` · ${esc(r.moved)}` : ''}${r.note ? ` · <span class="muted">${esc(r.note)}</span>` : ''}`;
 }
 
 // The objects created (or found) on a target before the main one.
@@ -3752,6 +3860,10 @@ function renderPlan(r, dryRun) {
   const p = r.payload;
   const req = (method, path) => `${method} /api/v2/cmdb/${path}?vdom=<vdom>`;
   const target = r.type === 'policy' ? `${p.path}/<id>` : `${p.path}/${encodeURIComponent(p.body.name)}`;
+  // The password of an existing administrator has its own requests.
+  const passwords = [...new Set(r.results.map((x) => x.password).filter(Boolean))].map((how) => (how === 'change'
+    ? '\n\nexisting account: the password is not in the PUT, but goes first in\nPOST /api/v2/monitor/system/change-password/select'
+    : `\n\nexisting account: the password is not in the PUT. After it:\nPOST /api/v2/monitor/system/disconnect-admins/select    (if it is logged in)\n${req('DELETE', target)}\n${req('POST', p.path)}    (with the settings it had)`)).join('');
   $('#puPlan').hidden = false;
   $('#puPlan').classList.remove('loading');
   $('#puPlan').innerHTML = `
@@ -3763,7 +3875,7 @@ function renderPlan(r, dryRun) {
     <details ${dryRun ? 'open' : ''}><summary class="muted">API request</summary>
 <pre class="payload">${esc((r.objects || []).map((o) => `${req('POST', o.payload.path)}    (where missing)\n\n${JSON.stringify(o.payload.body, null, 2)}\n\n`).join('')
   + `${req('POST', p.path)}    (new)\n${req('PUT', target)}    (existing${$('#puAppend').checked ? ', with the members it already has' : ''})\n\n${JSON.stringify(p.body, null, 2)}`
-  + (p.before != null ? `\n\nthen: PUT /api/v2/cmdb/firewall/policy/<id>?vdom=<vdom>&action=move&before=${p.before}` : ''))}</pre>
+  + (p.before != null ? `\n\nthen: PUT /api/v2/cmdb/firewall/policy/<id>?vdom=<vdom>&action=move&before=${p.before}` : '') + passwords)}</pre>
     </details>`;
 }
 
@@ -3783,6 +3895,7 @@ $('#puPreview').onclick = (e) => busy(e.target, async () => {
     renderPlan(r, true);
     const ready = r.results.filter((x) => x.ok && x.action !== 'conflict').length;
     pu.planned = ready ? JSON.stringify(body) : null;
+    pu.replaces = r.results.filter((x) => x.password === 'replace').length;
     pushMsg(ready === r.results.length, ready === r.results.length
       ? `Ready to push to ${targetsText(body.targets)}. Nothing has been changed yet.`
       : `${ready} of ${r.results.length} firewall/VDOM targets are ready; see below. ${ready ? 'Pushing now will fail on the others.' : ''}`);
@@ -3800,7 +3913,7 @@ $('#puGo').onclick = async (e) => {
   const what = `${pu.types[body.type]}${body.data.name ? ` "${body.data.name}"` : ''}${body.objects.length ? ` and ${plural(body.objects.length, 'new object')}` : ''}`;
   const vdoms = [...new Set(body.targets.map((t) => t.vdom))].join(', ');
   if (!await ask({ title: `Push ${what}?`, ok: 'Push',
-    body: `To ${targetsText(body.targets)} (VDOM ${vdoms}).\n\nThis changes the live configuration.` })) return;
+    body: `To ${targetsText(body.targets)} (VDOM ${vdoms}).\n\nThis changes the live configuration.${pu.replaces ? `\n\nThe account is deleted and created again on ${plural(pu.replaces, 'firewall')}. Anyone logged in with it is logged out.` : ''}` })) return;
   return busy(btn, async () => {
     $('#puMsg').className = 'msg'; $('#puMsg').textContent = 'Pushing…';
     try {
@@ -3811,6 +3924,7 @@ $('#puGo').onclick = async (e) => {
         + ' Take a new backup to see the change in the inventory.');
       // Secrets do not stay in the page after a push.
       if (ok === r.results.length) document.querySelectorAll('#puForm input[type=password]').forEach((i) => { i.value = ''; });
+      if (ok === r.results.length && $('#pu-replace')) $('#pu-replace').checked = false;
       // What was new now exists on the firewalls.
       if (ok === r.results.length) {
         pu.newObjs = [];
@@ -4721,6 +4835,307 @@ async function applyMitState(p) {
 ['mitDev', 'mitCheck', 'mitEffort'].forEach((id) => $('#' + id).addEventListener('change', () => { syncMitHash(); renderMitigation(); }));
 $('#mitQ').addEventListener('input', debounce(() => { syncMitHash(); renderMitigation(); }, 150));
 
+// ---------- policies (split by status) ----------
+const POL_MAX_ROWS = 1000;
+// A policy with an expired schedule matches no traffic, although it can still be enabled.
+const polExpired = (p) => p.scheduleEnd != null && p.scheduleEnd < Date.now();
+// Days without use, counted up to the last time the firewall was asked: if that stopped, policies
+// must not seem to age. Without any use seen, it is how long the policy has been watched.
+const polIdleDays = (p) => (new Date(p.usage.checkedAt) - new Date(p.usage.lastUsed || p.usage.watchedSince)) / 864e5;
+// Disabled and expired policies carry no traffic anyway and have their own lists.
+const polLive = (p) => p.enabled && !polExpired(p) && !!p.usage;
+const POL_DAYS = 90;
+const polDays = () => { const n = Math.floor(Number($('#polDays').value)); return n >= 1 && n <= 3650 ? n : POL_DAYS; };
+const polUnused = (p) => polLive(p) && polIdleDays(p) >= polDays();
+// [value in the URL, button, filter, wording in messages, needs usage data]
+const POL_STATUS = [
+  ['', 'Disabled', (p) => !p.enabled, 'disabled '],
+  ['expired', 'Expired schedule', polExpired, 'schedule-expired '],
+  ['unused', 'Unused', polUnused, 'unused ', true],
+  ['early', 'No use seen yet', (p) => polLive(p) && !p.usage.lastUsed && !polUnused(p), 'not yet used ', true],
+  ['enabled', 'Enabled', (p) => p.enabled, 'enabled '],
+  ['all', 'All', () => true, ''],
+];
+const pol = { data: null, status: '', picked: new Set(), deleting: false };
+// Lists whose policies can be deleted -> the category the server checks and documents.
+const POL_DELETE = { '': 'disabled', expired: 'expired', unused: 'unused' };
+const polStatuses = () => POL_STATUS.filter(([, , , , usage]) => !usage || pol.data.storing);
+
+async function loadPolicies() {
+  const data = await api('GET', '/api/policies');
+  for (const d of data.devices) {
+    for (const p of d.policies || []) {
+      p.hostname = d.hostname;
+      p.fwId = d.firewallId;
+      p.key = `${d.file}|${p.vdom}|${p.id}`;
+      p.text = [`#${p.id}`, p.name, p.vdom, p.hostname, p.action, p.schedule, p.comments, ...p.srcintf, ...p.dstintf, ...p.srcaddr, ...p.dstaddr, ...p.service]
+        .filter(Boolean).join('\n').toLowerCase();
+    }
+  }
+  pol.data = data;
+  const off = data.devices.reduce((n, d) => n + (d.policies || []).filter((p) => !p.enabled || polExpired(p)).length, 0);
+  $('#polCount').hidden = !off;
+  $('#polCount').textContent = off;
+}
+
+const syncPolHash = () => setHash('policies', [['st', pol.status], ['days', polDays() === POL_DAYS ? '' : polDays()], ['fw', $('#polDev').value], ['q', $('#polQ').value.trim()]], false);
+
+function renderPolSummary() {
+  keepFocus($('#polSumBody'), () => {
+    $('#polSumBody').innerHTML = pol.data.devices.map((d) => {
+      const fw = `<td class="fwname"><b>${esc(d.hostname)}</b></td>`;
+      const taken = `<td class="num" title="${esc(d.file)}">${ago(d.takenAt)}</td>`;
+      if (d.error) return `<tr>${fw}<td colspan="${pol.data.storing ? 5 : 4}" class="err">Could not read: ${esc(d.error)}</td>${taken}</tr>`;
+      const cell = (v) => `<td class="n${v ? '' : ' zero'}">${v}</td>`;
+      const off = d.policies.filter((p) => !p.enabled).length;
+      return `<tr data-file="${esc(d.file)}" aria-selected="${$('#polDev').value === d.file}" tabindex="0">${fw}${cell(off)}${cell(d.policies.filter(polExpired).length)}${pol.data.storing ? cell(d.policies.filter(polUnused).length) : ''}${cell(d.policies.length - off)}${cell(d.policies.length)}${taken}</tr>`;
+    }).join('');
+  });
+  $('#polSum').hidden = pol.data.devices.length < 2 && !pol.data.devices.some((d) => d.error);
+}
+
+// How fresh the usage data is, and what could not be read.
+function polUsageNote(devices) {
+  if (!pol.data.storing) return 'Unused policies need the inventory database (DATABASE_URL).';
+  const notes = [];
+  if (pol.status === 'unused' && devices.some((d) => d.policies.some(polUnused))) notes.push('Check with the owner before removing one: some policies are only needed now and then.');
+  if (pol.status === 'early') notes.push(`Nothing seen so far, but watched for less than ${plural(polDays(), 'day')}: too early to call them unused.`);
+  if (!pol.data.usageHours) notes.push('Reading the usage is off (AUTO_USAGE_HOURS=0).');
+  for (const d of devices) {
+    const { checkedAt, errors, error, inList } = d.usage;
+    if (!inList) notes.push(`${d.hostname}: not in the firewall list, so its usage cannot be read.`);
+    else if (error) notes.push(`${d.hostname}: usage not read: ${error}${checkedAt ? ` (last read ${ago(checkedAt)})` : ''}.`);
+    else if (!checkedAt) notes.push(`${d.hostname}: usage not read yet.`);
+    else if (Date.now() - new Date(checkedAt) > 864e5) notes.push(`${d.hostname}: usage last read ${ago(checkedAt)}.`);
+    if (errors.length) notes.push(`${d.hostname}: usage not read for ${errors.map((e) => `${e.vdom} (${e.error})`).join(', ')}.`);
+  }
+  return notes.join(' ');
+}
+
+function renderPolicies() {
+  document.querySelectorAll('.view[data-view="policies"] [data-usage]').forEach((el) => { el.hidden = !pol.data.storing; });
+  // With one firewall, its totals are the numbers on the tabs and there is nothing to choose.
+  $('#polDevLabel').hidden = pol.data.devices.length < 2;
+  $('#polDaysLabel').hidden = !['unused', 'early'].includes(pol.status);
+  renderPolSummary();
+  const fw = $('#polDev').value;
+  const q = $('#polQ').value.trim().toLowerCase();
+  const devices = pol.data.devices.filter((d) => !d.error && (!fw || d.file === fw));
+  const all = devices.flatMap((d) => d.policies);
+  const [, , match, kind] = POL_STATUS.find(([k]) => k === pol.status);
+  const ofStatus = all.filter(match);
+  const shown = ofStatus.filter((p) => !q || p.text.includes(q));
+
+  $('#polStatus').hidden = !pol.data.devices.length;
+  keepFocus($('#polStatus'), () => {
+    $('#polStatus').innerHTML = polStatuses().map(([k, l, fn]) =>
+      `<button type="button" data-st="${k}" aria-pressed="${k === pol.status}">${l} <span class="n">${all.filter(fn).length}</span></button>`).join('');
+  });
+
+  const msg = $('#polMsg');
+  msg.className = 'msg empty';
+  msg.textContent = !pol.data.devices.length ? 'No backups yet: back up a firewall first.'
+    : !devices.length ? 'The backups could not be read.'
+    : !ofStatus.length ? `No ${kind}policies in ${fw ? 'this backup' : 'these backups'}.`
+    : !shown.length ? `None of the ${ofStatus.length} ${kind}policies match the search.`
+    : `${shown.length}${q ? ` of ${ofStatus.length}` : ''} ${kind}polic${(q ? ofStatus : shown).length === 1 ? 'y' : 'ies'}`
+      + (shown.length > POL_MAX_ROWS ? `. Showing the first ${POL_MAX_ROWS}: pick a firewall or search to reach the rest.` : '');
+
+  // An empty Unused list says where the policies without traffic are for now.
+  const early = pol.status === 'unused' ? all.filter(POL_STATUS.find(([k]) => k === 'early')[2]) : [];
+  if (early.length && !ofStatus.length) {
+    const since = Math.min(...early.map((p) => new Date(p.usage.watchedSince)));
+    msg.innerHTML = `Nothing to list yet: usage has been recorded since ${esc(fmtShort(since))}, which is less than ${plural(polDays(), 'day')}.
+      ${early.length === 1 ? '1 policy has' : `${early.length} policies have`} had no traffic so far. <button type="button" class="small" data-st="early">Show ${early.length === 1 ? 'it' : 'them'}</button>`;
+  }
+  $('#polUsage').textContent = polUsageNote(devices);
+
+  const id = (p) => {
+    const dev = inv.devices.find((d) => d.hostname === p.hostname);
+    return dev ? `<a href="#inventory?dev=${dev.id}&sec=policies&vdom=${encodeURIComponent(p.vdom)}&q=${encodeURIComponent(p.name || p.id)}" title="Open in Inventory">#${esc(p.id)}</a>` : `#${esc(p.id)}`;
+  };
+  // Only what is on screen can be ticked, so nothing out of sight gets deleted.
+  const canPick = me.role === 'admin' && pol.data.storing && pol.status in POL_DELETE;
+  const pickable = canPick ? shown.slice(0, POL_MAX_ROWS).filter((p) => p.fwId) : [];
+  const onScreen = new Set(pickable.map((p) => p.key));
+  for (const k of pol.picked) if (!onScreen.has(k)) pol.picked.delete(k);
+  syncPolPicked(pickable);
+  const cols = [
+    canPick && ['pick', (p) => (p.fwId ? `<input type="checkbox" data-pick="${esc(p.key)}"${pol.picked.has(p.key) ? ' checked' : ''} aria-label="Select policy ${esc(p.id)}${p.name ? ` ${esc(p.name)}` : ''} on ${esc(p.hostname)}">` : '')],
+    devices.length > 1 && ['Firewall', (p) => `<b>${esc(p.hostname)}</b>`],
+    devices.some((d) => d.multiVdom) && ['VDOM', (p) => esc(p.vdom)],
+    ['ID', id],
+    ['Name', (p) => esc(p.name || '')],
+    ['all', 'expired'].includes(pol.status) && ['Status', (p) => (p.enabled ? '<span class="ok">enabled</span>' : '<span class="empty">disabled</span>')],
+    ['Schedule', (p) => esc(p.schedule) + (polExpired(p) ? `<small class="down">expired ${esc(fmtShort(p.scheduleEnd))}</small>` : '')],
+    pol.data.storing && ['Last used', (p) => (!p.usage ? '<span class="empty">not read</span>'
+      : p.usage.lastUsed ? `<span title="${esc(fmtShort(p.usage.lastUsed))}">${esc(ago(p.usage.lastUsed))}</span>`
+      : `<span class="empty">not since ${esc(new Date(p.usage.watchedSince).toLocaleDateString(undefined, { dateStyle: 'short' }))}</span>`)],
+    ['From', (p) => tags(p.srcintf)],
+    ['To', (p) => tags(p.dstintf)],
+    ['Source', (p) => names(p.srcaddr)],
+    ['Destination', (p) => names(p.dstaddr)],
+    ['Service', (p) => names(p.service)],
+    ['Action', (p) => `<span class="${p.action === 'accept' ? 'ok' : 'down'}">${esc(p.action)}</span>`],
+    ['Comments', (p) => esc(p.comments || '')],
+  ].filter(Boolean)
+    // Names and comments often are not set at all: no empty columns then.
+    .filter(([h]) => (h !== 'Name' || shown.some((p) => p.name)) && (h !== 'Comments' || shown.some((p) => p.comments)));
+  const cls = (h) => (h === 'pick' ? ' class="pick-col"' : ['Name', 'Comments'].includes(h) ? ' class="note"' : ['VDOM', 'ID', 'Status', 'Schedule', 'Last used', 'Action'].includes(h) ? ' class="fixed"' : '');
+  $('#polTable').hidden = !shown.length;
+  $('#polTable thead').innerHTML = `<tr>${cols.map(([h]) => (h === 'pick' ? '<th scope="col" class="pick-col"><input type="checkbox" id="polPickAll" aria-label="Select all policies in this list"></th>' : `<th scope="col">${h}</th>`)).join('')}</tr>`;
+  if (canPick) syncPolPicked(pickable);
+  $('#polTable tbody').innerHTML = shown.slice(0, POL_MAX_ROWS).map((p) => `<tr>${cols.map(([h, fn]) => `<td${cls(h)}>${fn(p)}</td>`).join('')}</tr>`).join('');
+}
+
+// ----- deleting -----
+let polPickable = [];
+function syncPolPicked(list = polPickable) {
+  polPickable = list;
+  const n = pol.picked.size;
+  $('#polActions').hidden = !list.length;
+  $('#polBar').classList.toggle('picking', n > 0);
+  $('#polPickNone').hidden = !n;
+  $('#polDelBtn').className = n && pol.data.canDelete ? 'danger-solid' : 'danger';
+  $('#polDelBtn').disabled = !n || !pol.data.canDelete || pol.deleting;
+  $('#polDelBtn').textContent = !n ? 'Delete selected' : n === 1 ? 'Delete 1 policy' : `Delete ${n} policies`;
+  $('#polDelNote').textContent = pol.data.canDelete || !list.length ? '' : 'Deleting is off on this server: restart it with ENABLE_PUSH=1 to allow changes to the firewalls.';
+  const box = $('#polPickAll');
+  if (box) { box.checked = n > 0 && n === list.length; box.indeterminate = n > 0 && n < list.length; }
+}
+$('#polTable').onchange = (e) => {
+  if (e.target.id === 'polPickAll') {
+    pol.picked = new Set(e.target.checked ? polPickable.map((p) => p.key) : []);
+    $('#polTable').querySelectorAll('[data-pick]').forEach((c) => { c.checked = e.target.checked; });
+  } else if (e.target.dataset.pick) {
+    e.target.checked ? pol.picked.add(e.target.dataset.pick) : pol.picked.delete(e.target.dataset.pick);
+  } else return;
+  syncPolPicked();
+};
+
+// A click anywhere on a row ticks it, except on a link or while selecting text.
+$('#polTable').onclick = (e) => {
+  if (e.target.closest('a, input') || getSelection().toString()) return;
+  e.target.closest('tbody tr')?.querySelector('[data-pick]')?.click();
+};
+$('#polPickNone').onclick = () => {
+  pol.picked.clear();
+  $('#polTable').querySelectorAll('[data-pick]').forEach((c) => { c.checked = false; });
+  syncPolPicked();
+  $('#polPickAll')?.focus();
+};
+
+let polDel = null; // what the open dialog is about; does not change while it is open
+$('#polDelBtn').onclick = () => {
+  const list = polPickable.filter((p) => pol.picked.has(p.key));
+  if (!list.length) return;
+  polDel = { list, category: POL_DELETE[pol.status], days: polDays() };
+  $('#polDelTitle').textContent = `Delete ${list.length === 1 ? '1 policy' : `${list.length} policies`}?`;
+  $('#polDelList').innerHTML = list.map((p) => `<li><b>${esc(p.hostname)}</b>${p.vdom === 'root' ? '' : ` · ${esc(p.vdom)}`} · #${esc(p.id)} ${esc(p.name || '(no name)')}</li>`).join('');
+  $('#polDelForm').reset();
+  $('#polDelDlgMsg').textContent = '';
+  $('#polDelDlg').showModal();
+};
+$('#polDelCancel').onclick = () => $('#polDelDlg').close();
+// Closing it halfway would hide a deletion that goes on.
+$('#polDelDlg').oncancel = (e) => { if (pol.deleting) e.preventDefault(); };
+$('#polDelForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (pol.deleting) return;
+  const f = e.target;
+  const reason = f.reason.value.trim();
+  if (!reason) return setMsg($('#polDelDlgMsg'), false, 'Write down why these policies are deleted.');
+  const { list, category, days } = polDel;
+  pol.deleting = true;
+  $('#polDelCancel').disabled = true;
+  const done = [];
+  let batch;
+  await busy($('#polDelOk'), async () => {
+    for (const fwId of new Set(list.map((p) => p.fwId))) {
+      const mine = list.filter((p) => p.fwId === fwId);
+      $('#polDelDlgMsg').className = 'msg empty';
+      $('#polDelDlgMsg').textContent = `${mine[0].hostname}: backing up, checking and deleting…`;
+      try {
+        const r = await api('POST', '/api/policies/delete', { firewall: fwId, category, days, reason, ticket: f.ticket.value, batch, policies: mine.map(({ vdom, id, uuid }) => ({ vdom, id, uuid })) });
+        batch = r.batch;
+        done.push(...r.results.map((x) => ({ ...x, hostname: mine[0].hostname })));
+      } catch (err) {
+        done.push({ hostname: mine[0].hostname, status: 'failed', error: err.message });
+      }
+    }
+  });
+  pol.deleting = false;
+  $('#polDelCancel').disabled = false;
+  $('#polDelDlg').close();
+  pol.picked.clear();
+  const ok = done.filter((x) => x.status === 'deleted').length;
+  const documented = done.some((x) => x.id && x.status !== 'skipped');
+  setMsg($('#polDelMsg'), ok === list.length, `Deleted ${ok} of ${list.length === 1 ? '1 policy' : `${list.length} policies`}.${
+    documented ? ` <a href="/deletions?batch=${encodeURIComponent(batch)}" target="_blank" rel="noopener">Open the document</a>` : ''}${
+    done.filter((x) => x.status !== 'deleted').map((x) => `<br><b>${esc(x.hostname)}</b>${x.id ? ` ${esc(x.vdom)} #${esc(x.id)}` : ''}${x.status === 'skipped' ? ' skipped' : ''}: ${esc(x.error)}`).join('')}`);
+  await applyPolState(route().view === 'policies' ? route().params : new URLSearchParams());
+};
+
+// One row per deletion and firewall; the document has the details.
+async function loadPolLog() {
+  let list = [];
+  if (pol.data?.storing) try { list = (await api('GET', '/api/policies/deletions')).deletions; } catch { return; }
+  const groups = Map.groupBy ? Map.groupBy(list, (d) => `${d.batch}|${d.firewallId}`)
+    : list.reduce((m, d) => m.set(`${d.batch}|${d.firewallId}`, [...(m.get(`${d.batch}|${d.firewallId}`) || []), d]), new Map());
+  $('#polLogSec').hidden = !list.length;
+  $('#polLog').innerHTML = [...groups.values()].slice(0, 50).map((g) => {
+    const d = g[0];
+    const ok = g.filter((x) => x.status === 'deleted').length;
+    return `<tr><td><span title="${esc(fmtDate(d.at))}">${ago(d.at)}</span></td><td>${esc(d.by)}</td><td><b>${esc(d.firewall)}</b></td>
+      <td>${names(g.map((x) => `${x.vdom === 'root' ? '' : `${x.vdom} `}#${x.policyId}${x.name ? ` ${x.name}` : ''}`).reverse())}</td><td>${esc(d.reason)}</td><td>${esc(d.ticket)}</td>
+      <td><span class="pill ${ok === g.length ? 'ok' : 'err'}">${ok === g.length ? 'Deleted' : `${ok} of ${g.length} deleted`}</span></td>
+      <td><a href="/deletions?batch=${encodeURIComponent(d.batch)}" target="_blank" rel="noopener">Document</a></td></tr>`;
+  }).join('');
+}
+
+// Read again on every visit, so a new backup shows up (the server keeps the parsed lists).
+async function applyPolState(p) {
+  if (!pol.data) {
+    $('#polMsg').className = 'msg empty';
+    $('#polMsg').textContent = 'Reading backups…';
+  }
+  try {
+    await loadPolicies();
+  } catch (err) {
+    setMsg($('#polMsg'), false, esc(err.message));
+    return;
+  }
+  if (route().view !== 'policies') return;
+  $('#polDev').innerHTML = '<option value="">All firewalls</option>' + pol.data.devices.filter((d) => !d.error).map((d) => `<option value="${esc(d.file)}">${esc(d.hostname)}</option>`).join('');
+  $('#polDev').value = pol.data.devices.some((d) => !d.error && d.file === p.get('fw')) ? p.get('fw') : '';
+  $('#polDays').value = p.get('days') || POL_DAYS;
+  $('#polDays').value = polDays();
+  pol.status = polStatuses().some(([k]) => k === p.get('st')) ? p.get('st') : '';
+  $('#polQ').value = p.get('q') || '';
+  renderPolicies();
+  loadPolLog();
+}
+
+const polChanged = () => { if (pol.data) { syncPolHash(); renderPolicies(); } };
+$('#polStatus').onclick = $('#polMsg').onclick = (e) => {
+  const btn = e.target.closest('button[data-st]');
+  if (!btn) return;
+  pol.status = btn.dataset.st;
+  polChanged();
+};
+const pickPolFw = (tr) => { $('#polDev').value = $('#polDev').value === tr.dataset.file ? '' : tr.dataset.file; polChanged(); };
+$('#polSumBody').onclick = (e) => { const tr = e.target.closest('tr[data-file]'); if (tr) pickPolFw(tr); };
+$('#polSumBody').onkeydown = (e) => {
+  if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('tr[data-file]')) return;
+  e.preventDefault();
+  pickPolFw(e.target);
+};
+$('#polDev').onchange = polChanged;
+$('#polDays').oninput = debounce(polChanged, 250);
+// An empty or impossible number goes back to the default that is being used.
+$('#polDays').onchange = () => { $('#polDays').value = polDays(); polChanged(); };
+$('#polQ').oninput = debounce(polChanged, 150);
+
 // ---------- overview ----------
 // One screen that answers "is everything OK?": what needs attention, one row per firewall,
 // and the latest changes. Every number links to the tab that explains it. It only combines
@@ -4735,6 +5150,7 @@ async function applyOverview() {
   const soft = (p) => p.catch(() => null);
   let fwList;
   mit.data = null;
+  loadPolicies().catch(() => {}); // only for the count in the menu
   const rest = Promise.all([soft(api('GET', '/api/auto')), soft(loadAudit(true)), soft(loadCompliance(compFwkId, true)), soft(loadMitigation()), soft(api('GET', '/api/cves?cached=1'))]);
   try { fwList = await api('GET', '/api/firewalls'); } catch (err) {
     if (seq === ovSeq) setMsg($('#ovMsg'), false, esc(err.message));

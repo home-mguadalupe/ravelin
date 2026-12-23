@@ -385,6 +385,57 @@ CREATE INDEX IF NOT EXISTS feed_entries_feed_idx ON feed_entries (pull_id, vdom,
 CREATE INDEX IF NOT EXISTS feed_entries_subnet_gist ON feed_entries USING gist (subnet inet_ops);
 CREATE INDEX IF NOT EXISTS feed_entries_range_idx ON feed_entries (start_ip, end_ip) WHERE start_ip IS NOT NULL;
 
+-- When each firewall policy was last used, pulled live from the device: one row per policy.
+-- The device forgets this when it restarts, so last_used is the newest use ever seen here.
+CREATE TABLE IF NOT EXISTS policy_usage (
+  device_id     int NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  vdom          text NOT NULL,
+  policyid      int NOT NULL,
+  uuid          text,                                -- another UUID = another policy with the same ID
+  last_used     timestamptz,                         -- null: no use seen since watched_since
+  hit_count     numeric NOT NULL,                    -- since the device's counters last started
+  bytes         numeric NOT NULL,                    -- likewise
+  watched_since timestamptz NOT NULL DEFAULT now(),  -- first pull that had this policy
+  checked_at    timestamptz NOT NULL DEFAULT now(),  -- last pull that had it
+  PRIMARY KEY (device_id, vdom, policyid)
+);
+-- Newest pull of each device; errors: [{vdom, error}] for VDOMs that could not be read.
+CREATE TABLE IF NOT EXISTS policy_usage_pulls (
+  device_id   int PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+  firewall_id text NOT NULL,
+  errors      jsonb NOT NULL DEFAULT '[]',
+  taken_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- Documentation of every policy deleted from the Policies tab. Not tied to the firewall's
+-- other rows, so it stays when the firewall is removed.
+CREATE TABLE IF NOT EXISTS policy_deletions (
+  id          serial PRIMARY KEY,
+  batch       uuid NOT NULL,                       -- policies deleted together
+  at          timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz,
+  by_user     text NOT NULL,
+  reason      text NOT NULL,
+  ticket      text NOT NULL DEFAULT '',
+  category    text NOT NULL,                       -- disabled, expired or unused
+  idle_days   int,                                 -- unused: the days without use asked for
+  firewall_id text NOT NULL,
+  firewall    text NOT NULL,
+  host        text NOT NULL,
+  vdom        text NOT NULL,
+  policyid    int NOT NULL,
+  uuid        text,
+  name        text,
+  policy      jsonb NOT NULL,                      -- main settings, as on the Policies tab
+  usage       jsonb,                               -- last use etc. at that moment
+  backup_file text NOT NULL,                       -- full backup taken just before
+  restore_cli text NOT NULL,
+  -- pending: the server stopped before the outcome was known
+  status      text NOT NULL DEFAULT 'pending',     -- pending, deleted, failed or unknown
+  error       text
+);
+CREATE INDEX IF NOT EXISTS policy_deletions_batch_idx ON policy_deletions (batch);
+
 DROP VIEW IF EXISTS latest_feed_pulls;
 CREATE VIEW latest_feed_pulls AS
 SELECT DISTINCT ON (device_id) * FROM feed_pulls ORDER BY device_id, taken_at DESC;
