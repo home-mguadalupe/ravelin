@@ -34,8 +34,8 @@ for (const dir of [DATA_DIR, BACKUP_DIR]) {
   fs.chmodSync(dir, 0o700);
 }
 
-// API keys never leave the server, not even masked.
-const publicView = ({ apiKey, apiKeyLast4, ...fw }) => fw;
+// API keys and proxy passwords never leave the server, not even masked.
+const publicView = ({ apiKey, apiKeyLast4, proxyPassword, ...fw }) => fw;
 
 function validateInput(b) {
   const host = String(b.host || '').trim();
@@ -44,7 +44,7 @@ function validateInput(b) {
   if (!/^[a-zA-Z0-9.\-:\[\]]+$/.test(host)) throw new Error('Invalid IP / hostname');
   if (!apiKey) throw new Error('API key is required');
   if (port < 1 || port > 65535) throw new Error('Invalid port');
-  return { name: String(b.name || '').trim(), host, port, apiKey, verifyTls: !!b.verifyTls };
+  return { name: String(b.name || '').trim(), host, port, apiKey, verifyTls: !!b.verifyTls, ...firewalls.parseProxy(b) };
 }
 
 // Identifies the device a backup belongs to (hostname from its .meta.json sidecar, else the
@@ -605,8 +605,11 @@ async function handle(req, res) {
     if (!fw) return send(res, 404, { error: 'Firewall not found' });
 
     if (m === 'PATCH' && !action) {
-      const { categories } = await readJson(req);
-      return send(res, 200, publicView({ ...fw, categories: await firewalls.setCategories(id, categories) }));
+      const body = await readJson(req);
+      if (body.categories === undefined && body.proxy === undefined) throw new Error('Nothing to change: send categories or proxy');
+      if (body.proxy !== undefined) Object.assign(fw, await firewalls.setProxy(fw, body));
+      if (body.categories !== undefined) fw.categories = await firewalls.setCategories(id, body.categories);
+      return send(res, 200, publicView(fw));
     }
 
     if (m === 'DELETE' && !action) {

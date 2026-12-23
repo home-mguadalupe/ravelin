@@ -209,6 +209,7 @@
   }
   a.pill:hover { text-decoration:underline; }
   .fwname { min-width:150px; }
+  #addProxyHint { margin-top:10px; color:var(--muted); font-size:13px; }
   /* firewall categories: tags on a firewall, toggle buttons that filter a list */
   .cats { display:inline-flex; flex-wrap:wrap; gap:4px; vertical-align:middle; }
   .cats .tag { max-width:220px; overflow:hidden; text-overflow:ellipsis; }
@@ -711,11 +712,15 @@
       <label>HTTPS port<input type="number" name="port" value="443" min="1" max="65535" inputmode="numeric"></label>
       <label>API key<input type="password" name="apiKey" required autocomplete="off"></label>
       <label class="check"><input type="checkbox" name="verifyTls"> Verify TLS cert</label>
+      <label>Proxy (optional)<input type="text" name="proxy" inputmode="url" placeholder="http://10.0.0.1:8080" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="addProxyHint"></label>
+      <label data-proxy-auth hidden>Proxy username<input type="text" name="proxyUser" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label data-proxy-auth hidden>Proxy password<input type="password" name="proxyPassword" autocomplete="new-password"></label>
       <div class="formbtns">
         <button type="button" id="testBtn">Test</button>
         <button type="submit" class="primary">Save</button>
       </div>
     </form>
+    <div class="sub" id="addProxyHint">Leave the proxy empty to connect directly. With one, everything sent to this firewall goes through it.</div>
     <div class="msg" id="addMsg" role="status" aria-live="polite"></div>
   </section>
 
@@ -1135,6 +1140,20 @@
     </div>
   </form>
 </dialog>
+<dialog class="confirm" id="proxyDlg" aria-labelledby="proxyTitle" closedby="any">
+  <h2 id="proxyTitle">Proxy</h2>
+  <p id="proxyFor"></p>
+  <form class="stack" id="proxyForm">
+    <label>Proxy<input type="text" name="proxy" inputmode="url" autofocus placeholder="http://10.0.0.1:8080" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="proxyFor"></label>
+    <label data-proxy-auth hidden>Proxy username<input type="text" name="proxyUser" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+    <label data-proxy-auth hidden>Proxy password<input type="password" name="proxyPassword" autocomplete="new-password"></label>
+    <div class="msg" id="proxyMsg" role="alert"></div>
+    <div class="formbtns">
+      <button type="button" id="proxyCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
 <dialog class="confirm" id="confirmDlg" aria-labelledby="cfTitle" aria-describedby="cfBody" closedby="any">
   <h2 id="cfTitle"></h2>
   <p id="cfBody"></p>
@@ -1187,11 +1206,17 @@ async function api(method, url, body, signal) {
   return data;
 }
 
+// Proxy fields of the add form and the proxy dialog. The login fields only show with a proxy.
+const proxyData = (f) => f.proxy.value.trim()
+  ? { proxy: f.proxy.value, proxyUser: f.proxyUser.value, proxyPassword: f.proxyPassword.value || undefined }
+  : { proxy: '' };
+const showProxyAuth = (f) => { for (const l of f.querySelectorAll('[data-proxy-auth]')) l.hidden = !f.proxy.value.trim(); };
+
 const formData = () => {
   const f = $('#addForm');
   return {
     host: f.host.value, port: f.port.value,
-    apiKey: f.apiKey.value, verifyTls: f.verifyTls.checked,
+    apiKey: f.apiKey.value, verifyTls: f.verifyTls.checked, ...proxyData(f),
   };
 };
 
@@ -1465,12 +1490,15 @@ $('#addForm').onsubmit = async (e) => {
   try {
     const fw = await api('POST', '/api/firewalls', formData());
     e.target.reset();
+    showProxyAuth(e.target);
     setMsg($('#addMsg'), true, fw.autoName
       ? `Saved as ${esc(fw.host)} — firewall not reachable, the name will be set from its hostname on the next Test or Backup.`
       : `Saved as <b>${esc(fw.name)}</b>.`);
     loadFirewalls();
   } catch (err) { setMsg($('#addMsg'), false, esc(err.message)); }
 };
+
+$('#addForm').proxy.oninput = () => showProxyAuth($('#addForm'));
 
 const fws = { list: [] };
 const bk = { list: [] };
@@ -1560,6 +1588,45 @@ $('#catForm').onsubmit = (e) => {
   });
 };
 
+// ----- proxy -----
+const fwNameCell = (f) => `<b>${esc(f.name)}</b><span class="mono">${esc(f.host)}:${esc(f.port)}</span>`
+  + (f.proxy ? `<span class="cats"><span class="tag" title="${esc(f.proxy)}">via ${esc(f.proxy.replace('http://', ''))}</span></span>` : '');
+
+let proxyId = '';
+function openProxyDlg(id) {
+  const f = fws.list.find((x) => x.id === id);
+  const form = $('#proxyForm');
+  proxyId = id;
+  form.reset();
+  form.proxy.value = f.proxy;
+  form.proxyUser.value = f.proxyUser;
+  form.proxyPassword.placeholder = f.proxyHasPassword ? 'Saved: leave empty to keep it' : '';
+  showProxyAuth(form);
+  $('#proxyFor').textContent = `Everything sent to ${f.name} goes through this proxy. Leave it empty to connect directly.`;
+  $('#proxyMsg').textContent = '';
+  $('#proxyDlg').showModal();
+}
+$('#proxyForm').proxy.oninput = () => showProxyAuth($('#proxyForm'));
+$('#proxyCancel').onclick = () => $('#proxyDlg').close();
+$('#proxyForm').onsubmit = (e) => {
+  e.preventDefault();
+  const id = proxyId;
+  busy(e.submitter || $('#proxyForm button[type=submit]'), async () => {
+    try {
+      const saved = await api('PATCH', `/api/firewalls/${encodeURIComponent(id)}`, proxyData($('#proxyForm')));
+      const f = fws.list.find((x) => x.id === id);
+      if (f) Object.assign(f, saved);
+      $('#proxyDlg').close();
+      const row = document.querySelector(`#fwBody tr[data-id="${CSS.escape(id)}"]`);
+      if (!row) return;
+      row.querySelector('.fwname').innerHTML = fwNameCell(saved);
+      const status = row.querySelector('.status');
+      delete status.dataset.auto;
+      setMsg(status, true, `Saved: ${saved.proxy ? 'connects through the proxy' : 'connects directly'}. Click Test to check it.`);
+    } catch (err) { setMsg($('#proxyMsg'), false, esc(err.message)); }
+  });
+};
+
 // Hides the rows that don't match, so their status messages survive.
 function filterFirewalls() {
   renderCatBar('fwCats', fws.list);
@@ -1581,12 +1648,13 @@ async function loadFirewalls() {
   if (!list.length && me.role === 'admin') toggleAdd(true);
   $('#fwBody').innerHTML = list.length ? list.map((f) => `
     <tr data-id="${esc(f.id)}">
-      <td class="fwname"><b>${esc(f.name)}</b><span class="mono">${esc(f.host)}:${esc(f.port)}</span></td>
+      <td class="fwname">${fwNameCell(f)}</td>
       <td class="catcell">${catTags(f)}</td>
       <td class="last"></td>
       <td class="status" role="status" aria-live="polite"></td>
       <td class="actions admin-only">
         <button class="small" data-act="categories" aria-label="Categories of ${esc(f.name)}">Categories</button>
+        <button class="small" data-act="proxy" aria-label="Proxy of ${esc(f.name)}">Proxy</button>
         <button class="small" data-act="test" aria-label="Test ${esc(f.name)}">Test</button>
         <button class="small" data-act="backup" aria-label="Back up ${esc(f.name)}">${SVG.download}Backup</button>
         <button class="small ghost icon-btn danger" data-act="delete" aria-label="Delete ${esc(f.name)}" title="Delete">${SVG.trash}</button>
@@ -1687,6 +1755,7 @@ async function fwAction(btn, refresh = true) {
 $('#fwBody').onclick = (e) => {
   const btn = e.target.closest('button[data-act]');
   if (btn?.dataset.act === 'categories') openCatDlg(btn.closest('tr').dataset.id).catch((err) => setMsg(btn.closest('tr').querySelector('.status'), false, esc(err.message)));
+  else if (btn?.dataset.act === 'proxy') openProxyDlg(btn.closest('tr').dataset.id);
   else if (btn) fwAction(btn);
 };
 

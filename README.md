@@ -106,7 +106,8 @@ Behind a proxy, put it in `.env` with the scheme, e.g.
 `HTTPS_PROXY=http://10.0.0.1:8080` (and `HTTP_PROXY`, `NO_PROXY`), so `npm ci` can
 reach the registry during the build. If the proxy or firewall inspects TLS, copy its CA
 certificate (PEM) into `certs/` as a `.crt` file; the image trusts it for the build and
-at runtime.
+at runtime. These variables are only for the build: to reach a *firewall* through a proxy, set
+it on that firewall (see [Firewalls](#firewalls)).
 
 To load existing backup files from inside the container:
 
@@ -185,6 +186,14 @@ one has it. Names that differ only in upper / lower case are the same category. 
 above the list filter it by category (with several pressed, firewalls with any of them are
 shown), and **Back up all** then backs up only the firewalls shown. The same buttons are on
 the Overview, in the Inventory's firewall filter and in the Push targets.
+
+**Proxy** sets an HTTP proxy for one firewall, e.g. `http://10.0.0.1:8080`, with an optional
+username and password. It can also be filled in when adding the firewall. Empty means a direct
+connection, so some firewalls can use a proxy (each its own, if needed) and others none.
+Everything sent to that firewall goes through its proxy: tests, backups, routing tables, threat
+feeds and pushes. If the proxy fails, the action fails with the proxy's error; it never falls
+back to a direct connection. The proxy must allow `CONNECT` to the firewall's HTTPS port (many
+allow only 443), and the API admin's trusted hosts must include the address the proxy connects from.
 
 ### Backups
 - **Search configs**: searches inside the backup files as you type.
@@ -508,7 +517,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | DELETE | `/api/users/:name`                           | Delete an account (admin)            |
 | GET    | `/api/firewalls`                             | List firewalls (without API keys)    |
 | POST   | `/api/firewalls`                             | Add a firewall                       |
-| PATCH  | `/api/firewalls/:id`                         | Replace a firewall's categories: `{ categories: ["Name", "Another name"] }` |
+| PATCH  | `/api/firewalls/:id`                         | Replace a firewall's categories: `{ categories: ["Name", "Another name"] }`, or its proxy: `{ proxy: "http://10.0.0.1:8080", proxyUser, proxyPassword }` (`proxy: ""` = direct) |
 | DELETE | `/api/firewalls/:id`                         | Remove a firewall                    |
 | GET    | `/api/categories`                            | Names of the categories in use |
 | POST   | `/api/firewalls/:id/test`                    | Test the connection                  |
@@ -577,6 +586,10 @@ Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servic
   the browser, not even masked.
   Each encrypted key is bound to its firewall's id, so it cannot be copied onto
   another record.
+- **Proxy passwords** are encrypted the same way and never sent to the browser. A proxy only
+  relays the encrypted connection, but with **Verify TLS cert** off it could pose as the
+  firewall and read the API key: turn it on, or use only proxies you trust. The login to the
+  proxy itself is sent to it unencrypted (HTTP Basic).
 - **The master key is never stored in the database.** It comes from `FGT_MASTER_KEY`
   or from `data/master.key`, which is generated (mode `0600`) on first start. A
   database dump alone does not reveal any API key.

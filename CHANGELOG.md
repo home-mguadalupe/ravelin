@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 — Proxy per firewall
+
+- A firewall can be reached through an HTTP proxy, with an optional username and password. Set
+  it when adding the firewall or with **Proxy** in its row; empty means a direct connection, and
+  each firewall can have a different one. Existing firewalls stay direct.
+- `POST /api/firewalls`, `POST /api/test` and `PATCH /api/firewalls/:id` take `proxy`,
+  `proxyUser` and `proxyPassword`. Existing databases get the new columns on the next start.
+
 ## 2026-12-22 — Firewall categories
 
 - Firewalls can be labelled with one or more categories, which you name yourself. Set them
