@@ -273,7 +273,7 @@ by **AND** or **OR**, as you choose:
 |-------|--------|
 | Source or destination | `10.1.2.3`, `10.1.2.0/24`, `10.1.2.0 255.255.255.0`, `10.1.2.10-10.1.2.20` |
 | Source, Destination | the same, only in that side of a policy |
-| Destination port | `443`, `8000-8100`, `tcp/443`, `udp/53`: policies with a service that includes the port, directly, through service groups or with `ALL` |
+| Destination port | `443`, `8000-8100`, `tcp/443`, `udp/53`: policies with a service that includes the port, directly, through service groups or with `ALL`. Choose **TCP**, **UDP** or either next to the ports |
 
 - **Search in** chooses the firewalls to search, with a checkbox for each one; click a name for only that
   one, or filter the list by text or category. It starts with all of them, and is kept in the address

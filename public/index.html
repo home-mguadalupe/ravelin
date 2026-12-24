@@ -868,6 +868,8 @@
   .qrow input[type=search] { font-family:var(--mono); font-size:13px; word-spacing:0; }
   .qrow input[type=search]::placeholder { font-family:var(--sans); }
   .qrow .neg:has(option[value=not]:checked) { background:var(--accent-soft); border-color:var(--fg); font-weight:600; }
+  .qval { display:flex; gap:8px; min-width:0; }
+  .qrow .proto { flex:none; width:130px; }
   .qrow .where { font-size:13.5px; color:var(--muted); }
   .qrow:first-child .join, .qrow:not(:first-child) .where { display:none; }
   .join { display:grid; grid-template-columns:1fr 1fr; height:32px; margin:0; padding:0; min-width:0; border:1px solid var(--line-strong); border-radius:var(--radius-sm); overflow:hidden; }
@@ -898,7 +900,7 @@
     .qrow { grid-template-columns:minmax(0, 1fr) 78px 32px; padding-block:6px; }
     .qrow .where, .qrow .join { grid-column:1 / -1; }
     .qrow .join { width:120px; }
-    .qrow input[type=search] { grid-column:1 / -1; grid-row:3; }
+    .qrow .qval { grid-column:1 / -1; grid-row:3; }
   }
   .ipsort { width:100%; height:auto; min-height:0; justify-content:flex-start; gap:4px; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; }
   .ipsort:hover, th[aria-sort="ascending"] .ipsort, th[aria-sort="descending"] .ipsort { color:var(--fg); }
@@ -5584,7 +5586,7 @@ const IP_FIELDS = {
   any: { label: 'Source or destination', text: 'source or destination', hint: 'IPs, networks or ranges: 10.1.2.3, 10.1.2.0/24' },
   src: { label: 'Source', text: 'source', hint: 'IPs, networks or ranges: 10.1.2.3, 10.5.0.0/16' },
   dst: { label: 'Destination', text: 'destination', hint: 'IPs, networks or ranges: 172.16.0.10-172.16.0.20' },
-  port: { label: 'Destination port', text: 'port', hint: 'Ports: 443, tcp/8000-8100, udp/53' },
+  port: { label: 'Destination port', text: 'port', hint: 'Ports: 21, 443, 8000-8100' },
 };
 const IP_START = ['src', 'dst', 'port'].map((field) => ({ join: 'and', not: false, field, value: '' }));
 const MAX_IP_ROWS = 20;
@@ -5593,6 +5595,15 @@ const IP_CHECKS = { broader: '#ipBroader', any: '#ipAny', all: '#ipAll', nogroup
 const IP_FILTERS = { vdom: '#ipfVdom', action: '#ipfAction', status: '#ipfStatus', match: '#ipfMatch', text: '#ipfText', skipsvc: '#ipSkipSvc' };
 let ipDone = '';  // the search on screen
 let ipRowId = 0;
+// The protocol of a port condition is in each of its ports: "tcp/21, tcp/8000-8100". The form shows
+// it once when all have the same; a port typed with its own keeps it.
+const portList = (text) => text.replace(/\s*([-/:])\s*/g, '$1').split(/[\s,;]+/).filter(Boolean);
+const withProto = (text, proto) => (proto ? portList(text).map((p) => (/^[a-z]+[/:]/i.test(p) ? p : `${proto}/${p}`)).join(', ') : text);
+function splitProto(text) {
+  const list = portList(text).map((p) => /^(tcp|udp)[/:](.+)$/i.exec(p));
+  const proto = list[0]?.[1].toLowerCase();
+  return proto && list.every((m) => m?.[1].toLowerCase() === proto) ? { proto, text: list.map((m) => m[2]).join(', ') } : { proto: '', text };
+}
 
 // The firewalls to search in: name in lower case -> name, or null for all of them, also those
 // added later. By hostname, which backups and the inventory database have in common.
@@ -5679,14 +5690,20 @@ function addIpRow({ join, not, field, value }) {
       `<label><input type="radio" name="ipJoin${id}" value="${j}" ${j === join ? 'checked' : ''}>${j.toUpperCase()}</label>`).join('')}</div>
     <select aria-label="Field">${Object.entries(IP_FIELDS).map(([k, f]) => `<option value="${k}" ${k === field ? 'selected' : ''}>${f.label}</option>`).join('')}</select>
     <select class="neg" aria-label="Is or is not"><option value="">is</option><option value="not" ${not ? 'selected' : ''}>is not</option></select>
-    <input type="search" aria-label="Values, separated by commas" autocomplete="off" spellcheck="false">
+    <div class="qval"><select class="proto" aria-label="Protocol"><option value="">TCP or UDP</option><option value="tcp">TCP</option><option value="udp">UDP</option></select>
+      <input type="search" aria-label="Values, separated by commas" autocomplete="off" spellcheck="false"></div>
     <button type="button" class="ghost icon-btn" data-iprm aria-label="Remove condition" title="Remove condition"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
-  el.querySelector('input[type=search]').value = value;
+  const { proto, text } = field === 'port' ? splitProto(value) : { proto: '', text: value };
+  el.querySelector('.proto').value = proto;
+  el.querySelector('input[type=search]').value = text;
   $('#ipRows').append(el);
   return el;
 }
-const ipRows = () => [...$('#ipRows').children].map((el) => ({ join: el.querySelector('.join input:checked').value, not: !!el.querySelector('.neg').value,
-  field: el.querySelector('select').value, value: el.querySelector('input[type=search]').value.trim() }));
+const ipRows = () => [...$('#ipRows').children].map((el) => {
+  const field = el.querySelector('select').value, text = el.querySelector('input[type=search]').value.trim();
+  return { join: el.querySelector('.join input:checked').value, not: !!el.querySelector('.neg').value,
+    field, value: field === 'port' ? withProto(text, el.querySelector('.proto').value) : text };
+});
 function setIpRows(rows) {
   $('#ipRows').innerHTML = '';
   rows.forEach(addIpRow);
@@ -5718,6 +5735,7 @@ function syncIpRows() {
   const els = [...$('#ipRows').children];
   for (const el of els) {
     el.querySelector('input[type=search]').placeholder = IP_FIELDS[el.querySelector('select').value].hint;
+    el.querySelector('.proto').hidden = el.querySelector('select').value !== 'port';
     el.querySelector('[data-iprm]').disabled = els.length === 1;
   }
   $('#ipAdd').disabled = els.length >= MAX_IP_ROWS;
