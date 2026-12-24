@@ -852,6 +852,15 @@
   tr.m-broader { opacity:.75; }
   .ipvia { color:var(--muted); font-size:12px; }
   .gap { margin-bottom:16px; }
+  .ip-crit { flex:1 1 100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px 12px; }
+  .ip-crit label { min-width:0; }
+  .ip-crit input { width:100%; }
+  .saved { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 14px; font-size:13px; }
+  .saved .item { display:inline-flex; align-items:center; max-width:100%; border:1px solid var(--line-strong); border-radius:var(--radius-sm); }
+  .saved .item a { padding:4px 2px 4px 9px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .saved .item button { height:28px; min-height:0; width:28px; padding:0; border:0; }
+  .saved > button { height:30px; padding:0 10px; font-size:13px; }
+  .ip-help { flex:1 1 100%; margin:0; color:var(--muted); font-size:12.5px; }
   .ip-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:16px 0 6px; }
   .ip-head h3 { margin:0; font-size:13px; font-weight:600; }
   #ipPlaces td { vertical-align:top; }
@@ -1162,11 +1171,12 @@
         <select id="invVdom" aria-label="VDOM" title="VDOM"></select>
         <div class="searchbox">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <input type="search" id="invSearch" placeholder="Search name, IP, interface, comment…" aria-label="Search inventory" autocomplete="off" spellcheck="false">
+          <input type="search" id="invSearch" placeholder="Search name, IP, interface, comment… (several with commas)" aria-label="Search inventory" autocomplete="off" spellcheck="false">
           <span class="hint" id="invHits" role="status" aria-live="polite"><kbd>/</kbd> to focus</span>
         </div>
         <button type="button" class="ghost" id="invClear" hidden>Clear filters</button>
       </div>
+      <div class="saved" data-saved="inventory" role="group" aria-label="Saved searches"></div>
       <div id="invWrap" tabindex="-1" aria-labelledby="secTitle">
         <table id="invTable"><caption class="sr-only" id="invCaption"></caption><thead></thead><tbody></tbody></table>
       </div>
@@ -1532,13 +1542,21 @@
   <section aria-labelledby="ipTitle">
     <h2 id="ipTitle">IP / network lookup</h2>
     <form class="toolbar" role="search" id="ipForm">
-      <label class="grow searchbox">IP or network
-        <input type="search" id="ipQ" placeholder="10.1.2.3  ·  10.1.2.0/24  ·  10.1.2.0 255.255.255.0" autocomplete="off" spellcheck="false">
+      <label class="grow">IPs or networks, as source or destination
+        <input type="search" id="ipQ" placeholder="10.1.2.3, 10.1.2.0/24, 10.1.2.10-10.1.2.20" autocomplete="off" spellcheck="false" aria-describedby="ipHelp">
       </label>
+      <div class="ip-crit">
+        <label>Source IPs<input type="search" id="ipSrc" placeholder="10.1.2.3, 10.5.0.0/16" autocomplete="off" spellcheck="false" aria-describedby="ipHelp"></label>
+        <label>Destination IPs<input type="search" id="ipDst" placeholder="172.16.0.10, 172.16.0.11" autocomplete="off" spellcheck="false" aria-describedby="ipHelp"></label>
+        <label>Destination ports<input type="search" id="ipPort" placeholder="443, tcp/8000-8100, udp/53" autocomplete="off" spellcheck="false" aria-describedby="ipHelp"></label>
+      </div>
+      <p class="ip-help" id="ipHelp">Separate several values with commas, or paste a list. A policy has to match every field you fill in, with any of its values.</p>
       <label class="check" title="Also list objects that contain it, e.g. 10.0.0.0/8 for 10.1.2.3"><input type="checkbox" id="ipBroader"> Include broader networks</label>
+      <label class="check" title="Also list the address “all” (0.0.0.0/0), and the policies using it"><input type="checkbox" id="ipAny"> Include address all</label>
       <label class="check" title="Search every snapshot, not only the latest per device"><input type="checkbox" id="ipAll"> All snapshots</label>
       <button type="submit" class="primary">Search</button>
     </form>
+    <div class="saved" data-saved="iplookup" role="group" aria-label="Saved searches"></div>
     <div id="ipMsg" class="msg empty" role="status" aria-live="polite"></div>
     <div class="toolbar" id="ipFilters" hidden>
       <label>Firewall<select id="ipfFw"><option value="">All</option></select></label>
@@ -1625,6 +1643,18 @@
     <div class="msg" id="catMsg" role="alert"></div>
     <div class="formbtns">
       <button type="button" id="catCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="confirm" id="ssDlg" aria-labelledby="ssTitle" closedby="any">
+  <h2 id="ssTitle">Save this search</h2>
+  <p>Only you see your saved searches.</p>
+  <form class="stack" id="ssForm">
+    <label>Name<input name="name" type="text" required maxlength="80" autocomplete="off"></label>
+    <div class="msg" id="ssMsg" role="alert"></div>
+    <div class="formbtns">
+      <button type="button" id="ssCancel">Cancel</button>
       <button type="submit" class="primary">Save</button>
     </div>
   </form>
@@ -3006,10 +3036,13 @@ function renderInventory() {
   const cols = invCols().filter(([h]) => !inv.hidden?.has(h));
   const vdom = $('#invVdom').value;
   const q = $('#invSearch').value.trim().toLowerCase();
-  let rows = inv.rows.filter((r) => (!vdom || r.vdom === vdom || r.vdoms?.includes(vdom)) && (!q || r._text.includes(q)));
+  // "10.1.2.3, 10.1.2.4": rows with any of them.
+  // Unless something has the whole text, commas included.
+  const qs = inv.rows.some((r) => q && r._text.includes(q)) ? [q] : [...new Set(q.split(',').map((x) => x.trim()).filter(Boolean))];
+  let rows = inv.rows.filter((r) => (!vdom || r.vdom === vdom || r.vdoms?.includes(vdom)) && (!qs.length || qs.some((x) => r._text.includes(x))));
   // Unsorted, an object named exactly like the search comes first ("all" before "all-users").
   if (q && !inv.sort) {
-    const exact = (r) => String(r.name ?? '').toLowerCase() === q || r.uuid === q;
+    const exact = (r) => qs.includes(String(r.name ?? '').toLowerCase()) || qs.includes(r.uuid);
     rows = [...rows.filter(exact), ...rows.filter((r) => !exact(r))];
   }
 
@@ -3063,7 +3096,8 @@ function renderInventory() {
       rows.length} rows — search or pick a VDOM to narrow down.</td></tr>` : '')
       : `<tr><td colspan="${cols.length}" class="emptystate">${empty}</td></tr>`;
   });
-  if (q) markText($('#invTable tbody'), q);
+  // Longest first: a term inside another one is already marked.
+  for (const x of qs.sort((a, b) => b.length - a.length)) markText($('#invTable tbody'), x);
   renderDetail();
   setHash('inventory', invParams(), false);
 }
@@ -3241,7 +3275,7 @@ async function gotoObject({ goto, snap, vdom, id, q }) {
 function markText(el, q) {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const nodes = [];
-  while (walker.nextNode()) if (walker.currentNode.nodeValue.toLowerCase().includes(q)) nodes.push(walker.currentNode);
+  while (walker.nextNode()) if (walker.currentNode.nodeValue.toLowerCase().includes(q) && !walker.currentNode.parentElement.closest('mark')) nodes.push(walker.currentNode);
   for (const node of nodes) {
     const text = node.nodeValue, lower = text.toLowerCase();
     const frag = document.createDocumentFragment();
@@ -5370,21 +5404,110 @@ async function loadPushHistory() {
 }
 
 
+// ---------- saved searches ----------
+const saved = { list: [], view: '', params: '' };
+// What is saved: the view's state. A snapshot id changes when its backup is loaded again.
+const SAVED_PARAMS = { iplookup: () => ipParams(), inventory: () => { const p = invParams(); p.delete('snap'); return p; } };
+function renderSaved() {
+  document.querySelectorAll('[data-saved]').forEach((el) => {
+    const mine = saved.list.filter((s) => s.view === el.dataset.saved);
+    el.innerHTML = (mine.length ? '<span class="muted">Saved:</span>' : '') + mine.map((s) => `<span class="item"><a href="#${esc(s.view)}?${esc(s.params)}" title="${esc(s.name)}">${esc(s.name)}</a><button type="button" class="ghost" data-ssdel="${esc(s.id)}" aria-label="Delete saved search ${esc(s.name)}" title="Delete">×</button></span>`).join('')
+      + '<button type="button" data-sssave>Save this search</button>';
+  });
+}
+async function loadSaved() {
+  try { saved.list = await api('GET', '/api/searches'); } catch (err) { console.error(err); }
+  renderSaved();
+}
+document.querySelectorAll('[data-saved]').forEach((el) => {
+  el.onclick = async (e) => {
+    const link = e.target.closest('a');
+    // Already at this address, but the form may have been edited since.
+    if (link && link.getAttribute('href') === location.hash) { e.preventDefault(); return showView(); }
+    const del = e.target.closest('[data-ssdel]');
+    if (del) {
+      const s = saved.list.find((x) => x.id === del.dataset.ssdel);
+      if (!await ask({ title: `Delete the saved search "${s.name}"?`, ok: 'Delete', danger: true })) return;
+      try {
+        await api('DELETE', `/api/searches/${s.id}`);
+        saved.list = saved.list.filter((x) => x !== s);
+      } catch (err) { await ask({ title: 'Could not delete it', body: err.message, ok: 'OK' }); }
+      return renderSaved();
+    }
+    if (!e.target.closest('[data-sssave]')) return;
+    const params = SAVED_PARAMS[el.dataset.saved]();
+    for (const [k, v] of [...params]) if (!v) params.delete(k);
+    saved.view = el.dataset.saved;
+    saved.params = String(params);
+    $('#ssForm').reset();
+    $('#ssMsg').className = 'msg'; $('#ssMsg').textContent = '';
+    if (saved.view === 'iplookup' && !Object.keys(IP_FIELDS).some((k) => params.get(k))) {
+      $('#ipMsg').className = 'msg err'; $('#ipMsg').textContent = 'Fill in an IP or a port first.';
+      return $('#ipQ').focus();
+    }
+    $('#ssDlg').showModal();
+  };
+});
+$('#ssCancel').onclick = () => $('#ssDlg').close();
+$('#ssForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $('#ssForm').elements.name.value.trim().replace(/\s+/g, ' ');
+  const btn = $('#ssForm button[type=submit]');
+  if (saved.list.some((s) => s.view === saved.view && s.name === name) && btn.dataset.replace !== name) {
+    btn.dataset.replace = name;
+    return setMsg($('#ssMsg'), false, `"${esc(name)}" already exists. Save again to replace it.`);
+  }
+  try {
+    saved.list = await api('POST', '/api/searches', { view: saved.view, name, params: saved.params });
+    renderSaved();
+    $('#ssDlg').close();
+  } catch (err) { setMsg($('#ssMsg'), false, esc(err.message)); }
+};
+$('#ssDlg').addEventListener('close', () => { delete $('#ssForm button[type=submit]').dataset.replace; });
+
 // ---------- IP lookup ----------
 const ipList = (a) => (a || []).map((x) => `<span class="tag">${esc(x)}</span>`).join(' ');
+const IP_FIELDS = { q: '#ipQ', src: '#ipSrc', dst: '#ipDst', port: '#ipPort' };
+const IP_CHECKS = { broader: '#ipBroader', any: '#ipAny', all: '#ipAll' };
+let ipDone = '';  // the search on screen
+const ipParams = () => new URLSearchParams([
+  ...Object.entries(IP_FIELDS).map(([k, sel]) => [k, $(sel).value.trim()]),
+  ...Object.entries(IP_CHECKS).map(([k, sel]) => [k, $(sel).checked ? '1' : '']),
+]);
 function applyIpState(params) {
-  const q = params.get('q') || '';
-  $('#ipBroader').checked = params.get('broader') === '1';
-  $('#ipAll').checked = params.get('all') === '1';
-  if (q && q !== $('#ipQ').dataset.done) { $('#ipQ').value = q; runIpLookup(); }
+  if (!Object.keys(IP_FIELDS).some((k) => params.get(k))) return;
+  for (const [k, sel] of Object.entries(IP_FIELDS)) $(sel).value = params.get(k) || '';
+  for (const [k, sel] of Object.entries(IP_CHECKS)) $(sel).checked = params.get(k) === '1';
+  if (String(ipParams()) !== ipDone) runIpLookup();
 }
+// "all" is the broadest network of them.
+$('#ipAny').onchange = () => { if ($('#ipAny').checked) $('#ipBroader').checked = true; };
+$('#ipBroader').onchange = () => { if (!$('#ipBroader').checked) $('#ipAny').checked = false; };
+// A pasted column of values: a one-line field would join its lines into one word.
+for (const sel of [...Object.values(IP_FIELDS), '#invSearch']) {
+  $(sel).addEventListener('paste', (e) => {
+    const lines = (e.clipboardData?.getData('text') || '').split(/[\r\n]+/).map((x) => x.trim()).filter(Boolean);
+    if (lines.length < 2) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setRangeText(lines.join(', '), el.selectionStart, el.selectionEnd, 'end');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+const IP_CRIT = { any: '', src: 'source ', dst: 'destination ', port: 'port ' };
+const shortList = (l) => l.length > 4 ? `${l.slice(0, 3).join(', ')} and ${l.length - 3} more` : l.join(', ');
+const ipQueryText = (c) => Object.entries(IP_CRIT).filter(([k]) => c[k].length).map(([k, t]) => `${t}<b>${esc(shortList(c[k]))}</b>`).join(' · ');
+const ipHasIps = (r) => r.criteria.any.length + r.criteria.src.length + r.criteria.dst.length > 0;
+const ipManyTerms = (r) => Object.values(r.criteria).flat().length > 1;
+const ipHits = (x) => ipManyTerms(ipData) && x.hits?.length ? `<div class="ipvia">for ${esc(shortList(x.hits))}</div>` : '';
+
 let ipCtl;
 async function runIpLookup() {
-  const q = $('#ipQ').value.trim();
-  const params = new URLSearchParams({ q, broader: $('#ipBroader').checked ? '1' : '', all: $('#ipAll').checked ? '1' : '' });
+  const params = ipParams();
   setHash('iplookup', params, true);
-  if (!q) return;
-  $('#ipQ').dataset.done = q;
+  if (!Object.keys(IP_FIELDS).some((k) => params.get(k))) return;
+  const done = ipDone = String(params);
   ipCtl?.abort(); ipCtl = new AbortController();
   $('#ipMsg').className = 'msg empty'; $('#ipMsg').textContent = 'Searching…';
   $('#ipResults').innerHTML = '';
@@ -5393,22 +5516,17 @@ async function runIpLookup() {
   $('#ipFilters').hidden = true;
   const { signal } = ipCtl;
   // Read from the backups, so it also works without the inventory database.
-  const places = api('GET', `/api/ip/places?${params}`, null, signal).then((d) => {
+  const places = !['q', 'src', 'dst'].some((k) => params.get(k)) ? null : api('GET', `/api/ip/places?${params}`, null, signal).then((d) => {
     if (signal.aborted) return;
-    ipPlaces = { ...d, q };
-    if (ipData?.q === q) fillIpFilters();
+    ipPlaces = { ...d, done };
+    if (ipData?.done === done) fillIpFilters();
     renderIpPlaces();
   }).catch((err) => {
     if (err.name !== 'AbortError') $('#ipPlaces').innerHTML = `<div class="msg err">Where it is configured: ${esc(err.message)}</div>`;
   });
   try {
     const r = await api('GET', `/api/inventory/iplookup?${params}`, null, signal);
-    const t = r.totals;
-    $('#ipMsg').className = 'msg ' + (r.devices.length ? 'ok' : '');
-    $('#ipMsg').innerHTML = r.devices.length
-      ? `<b>${esc(r.query)}</b>: ${t.objects} address objects${t.feedEntries ? `, ${t.feedEntries} threat feed entries` : ''}, ${t.policies} policies on ${t.devices} firewalls — click a firewall to see its objects and policies${r.broader ? ' (including broader networks)' : ''}${r.truncated ? ' — object list truncated' : ''}.`
-      : `<b>${esc(r.query)}</b> is not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}.`;
-    ipData = { ...r, q }; fillIpFilters(); renderIpResults();
+    ipData = { ...r, done }; fillIpFilters(); renderIpResults();
   } catch (err) {
     if (err.name === 'AbortError') return;
     await places;
@@ -5427,7 +5545,7 @@ function renderIpPlaces() {
     places: d.places.filter((x) => (!vdom || x.vdom.toLowerCase() === vdom || x.vdom === 'global') && (!match || x.match === match)) }));
   const rows = devs.flatMap((d) => [
     ...d.places.map((x) => `<td>${esc(x.vdom)}</td><td>${x.where.map(esc).join(' <span class="muted">›</span> ')}</td><td class="mono">${esc(x.key)}</td>
-      <td class="mono val">${esc(x.value)}</td><td><span class="pill m-${esc(x.match)}">${esc(x.match)}</span></td>`),
+      <td class="mono val">${esc(x.value)}${ipPlaces.ips.length === 1 ? '' : `<div class="ipvia">for ${esc(shortList(x.hits))}</div>`}</td><td><span class="pill m-${esc(x.match)}">${esc(x.match)}</span></td>`),
     ...(d.error ? [`<td colspan="5" class="err">The backup could not be read: ${esc(d.error)}</td>`] : []),
     ...(d.total > ipPlaces.devices.find((o) => o.file === d.file).places.length ? [`<td colspan="5" class="muted">Only the first 500 of ${d.total} places are listed: search for a smaller network</td>`] : []),
   ].map((l, i, all) => `<tr>${i ? '' : `<td rowspan="${all.length}"><b>${esc(d.hostname)}</b><div class="ipvia" title="${esc(fmtDate(d.takenAt))}">backup from ${ago(d.takenAt)}</div></td>`}${l}</tr>`));
@@ -5442,7 +5560,9 @@ function renderIpPlaces() {
 // The saved firewalls and VDOMs whose backup has an address object with exactly this IP.
 function alTargets() {
   const out = new Map();
-  for (const d of ipPlaces?.devices || []) {
+  // Only for a search of one address.
+  if (ipPlaces?.ips.length !== 1) return [];
+  for (const d of ipPlaces.devices) {
     for (const x of d.places) {
       if (d.firewallId && x.match === 'exact' && x.where[0] === 'firewall address' && /^(subnet|start-ip)/.test(x.key)) {
         out.set(`${d.firewallId}|${x.vdom}`, { firewall: d.firewallId, vdom: x.vdom, hostname: d.hostname });
@@ -5460,7 +5580,7 @@ const alRequest = () => {
 const alPicked = () => [...$('#alPlan').querySelectorAll('input:checked')];
 
 function openAlongside() {
-  Object.assign(al, { oldIp: ipPlaces.q, targets: alTargets(), plan: null, planned: null, autoName: '', busy: false });
+  Object.assign(al, { oldIp: ipPlaces.ips[0], targets: alTargets(), plan: null, planned: null, autoName: '', busy: false });
   $('#alForm').reset();
   $('#alTitle').textContent = `Add a new IP next to ${al.oldIp}`;
   $('#alTargets').innerHTML = al.targets.map((t, i) => `<label class="check"><input type="checkbox" value="${i}" checked> ${esc(t.hostname)} · ${esc(t.vdom)}</label>`).join('');
@@ -5584,12 +5704,13 @@ function filterIp() {
     const objects = d.objects.filter((o) => (!f.ipfVdom || o.vdom.toLowerCase() === f.ipfVdom || o.vdom === 'global') && (!f.ipfMatch || o.match === f.ipfMatch));
     const names = new Set(objects.map((o) => o.vdom + '|' + o.name));
     const has = (p, m) => names.has(p.vdom + '|' + m.origin) || names.has('global|' + m.origin);
+    const byPort = !ipHasIps(ipData); // no addresses to go by
     const policies = d.policies.filter((p) => !f.ipfVdom || p.vdom.toLowerCase() === f.ipfVdom)
-      .map((p) => ({ ...p, matches: p.matches.filter((m) => has(p, m) && (!f.ipfField || m.field === f.ipfField)) }))
-      .filter((p) => p.matches.length && (!f.ipfAction || p.action === f.ipfAction) && (!f.ipfStatus || (p.status || 'enable') === f.ipfStatus)
+      .map((p) => ({ ...p, matches: p.matches.filter((m) => m.field === 'service' || (has(p, m) && (!f.ipfField || m.field === f.ipfField))) }))
+      .filter((p) => (byPort || p.matches.some((m) => m.field !== 'service')) && (!f.ipfAction || p.action === f.ipfAction) && (!f.ipfStatus || (p.status || 'enable') === f.ipfStatus)
         && (!f.ipfText || JSON.stringify([p.ref_id, p.policy_name, p.comments, p.srcintf, p.dstintf, p.srcaddr, p.dstaddr, p.service, p.matches]).toLowerCase().includes(f.ipfText)));
     return { ...d, objects, policies };
-  }).filter((d) => d.objects.length && (!f.ipfWithPol || d.policies.length));
+  }).filter((d) => (d.objects.length || d.policies.length) && (!f.ipfWithPol || d.policies.length));
 }
 function renderIpResults() {
   renderIpPlaces();
@@ -5599,13 +5720,19 @@ function renderIpResults() {
   const nFeed = devs.reduce((n, d) => n + d.objects.filter(isFeed).length, 0);
   const totFeed = r.totals.feedEntries || 0;
   const filtered = devs.length !== r.devices.length || nObj !== r.totals.objects || nFeed !== totFeed || nPol !== r.totals.policies;
-  if (r.devices.length) $('#ipMsg').innerHTML = `<b>${esc(r.query)}</b>: ${nObj} address objects${totFeed ? `, ${nFeed} threat feed entries` : ''}, ${nPol} policies on ${devs.length} firewalls${filtered ? ` (filtered from ${r.totals.objects}${totFeed ? ` / ${totFeed}` : ''} / ${r.totals.policies} / ${r.totals.devices})` : ''}${r.broader ? ' · including broader networks' : ''} — click a firewall to see its objects and policies.`;
+  const found = [ipHasIps(r) && `${nObj} address objects`, totFeed && `${nFeed} threat feed entries`, `${nPol} policies`].filter(Boolean).join(', ');
+  const narrowed = r.criteria.src.length || r.criteria.dst.length || r.criteria.port.length;
+  $('#ipMsg').className = 'msg ' + (r.devices.length ? 'ok' : '');
+  $('#ipMsg').innerHTML = !r.devices.length
+    ? `${ipQueryText(r.criteria)}: ${ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy has a service with it'}.`
+    : `${ipQueryText(r.criteria)}: ${found} on ${devs.length} firewalls${filtered ? ` (filtered from ${r.totals.objects}${totFeed ? ` / ${totFeed}` : ''} / ${r.totals.policies} / ${r.totals.devices})` : ''}${r.broader ? ' · including broader networks' : ''}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
+      narrowed && ipHasIps(r) && !r.totals.policies && !$('#ipAny').checked ? '. No policy matches every field: tick “Include address all” to add broader networks and “all”' : ' — click a firewall to see its objects and policies'}.`;
   r = { ...r, devices: devs };
     const summary = !r.devices.length ? '' : `<div class="wrap gap"><table><thead><tr><th scope="col">Firewall</th><th scope="col">Address objects</th><th scope="col">Policies</th><th scope="col">VDOMs</th></tr></thead><tbody>${
       r.devices.map((d) => `<tr><td><a href="#ipdev-${d.snapshotId}" data-ipdev="${d.snapshotId}"><b>${esc(d.hostname)}</b></a></td><td>${d.objects.filter((o) => !isFeed(o)).length}${
         d.objects.some(isFeed) ? ` <span class="tag">+${d.objects.filter(isFeed).length} in threat feeds</span>` : ''}</td><td><span class="pill ${d.policies.length ? 'ok' : ''}">${d.policies.length}</span></td><td>${ipList([...new Set([...d.objects.map((o) => o.vdom), ...d.policies.map((p) => p.vdom)])])}</td></tr>`).join('')
     }</tbody></table></div>`;
-    $('#ipResults').innerHTML = (r.devices.length ? '<h3>Address objects and policies</h3>' : '') + summary + r.devices.map(renderIpDevice).join('');
+    $('#ipResults').innerHTML = (r.devices.length ? `<h3>${ipHasIps(r) ? 'Address objects and policies' : 'Policies'}</h3>` : '') + summary + r.devices.map(renderIpDevice).join('');
     $('#ipResults').querySelectorAll('[data-ipdev]').forEach((a) => a.onclick = (e) => {
       e.preventDefault();
       const el = document.getElementById('ipdev-' + a.dataset.ipdev);
@@ -5620,21 +5747,21 @@ function renderIpDevice(d) {
   const addrs = d.objects.filter((o) => o.kind !== 'external');
   const feedHits = d.objects.filter((o) => o.kind === 'external');
     const sec = (title, n, head, rows) => !n ? '' : `<h3>${title} (${n})</h3><div class="wrap"><table><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-  const how = (p) => p.matches.map((m) => `<div><span class="tag">${esc(m.field)}</span> ${esc(m.origin)}${m.via.length ? ` <span class="ipvia">via ${m.via.map(esc).join(' › ')}</span>` : ''}</div>`).join('');
+  const how = (p) => p.matches.map((m) => `<div><span class="tag">${esc(m.field)}</span>${p.negated?.includes(m.field) ? ' <span class="pill warn" title="The policy applies to everything except what this field lists">negated</span>' : ''} ${esc(m.origin)}${m.via.length ? ` <span class="ipvia">via ${m.via.map(esc).join(' › ')}</span>` : ''}${ipHits(m)}</div>`).join('');
   return `<details class="ipdev" id="ipdev-${d.snapshotId}"><summary>${esc(d.hostname)} <span class="pill">${esc(d.model || '')}</span>
       <span class="pill">${addrs.length} objects</span>${feedHits.length ? `<span class="pill warn">${feedHits.length} in threat feeds</span>` : ''}<span class="pill ${pols.length ? 'ok' : ''}">${pols.length} policies</span>
       <span class="sub mono">${esc(d.backupFile)} · ${fmtShort(d.takenAt)}</span></summary><div>
     ${sec('Address objects', addrs.length, ['VDOM', 'Name', 'Type', 'Value', 'Match', 'Comment'], addrs.map((o) =>
-      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><b>${esc(o.name)}</b></td><td><span class="tag">${esc(o.type || '')}</span></td><td class="mono">${esc(o.value)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td>${esc(o.comment || '')}</td></tr>`).join(''))}
+      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><b>${esc(o.name)}</b></td><td><span class="tag">${esc(o.type || '')}</span></td><td class="mono">${esc(o.value)}${ipHits(o)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td>${esc(o.comment || '')}</td></tr>`).join(''))}
     ${sec('Threat feed entries', feedHits.length, ['Scope', 'Feed', 'Entry', 'Match', 'List from'], feedHits.map((o) =>
-      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><a href="#inventory?snap=${d.snapshotId}&sec=feeds&q=${encodeURIComponent(o.name)}" title="Open in Inventory"><b>${esc(o.name)}</b></a></td><td class="mono">${esc(o.value)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td title="${esc(fmtDate(o.pulled_at))}">${ago(o.pulled_at)}</td></tr>`).join(''))}
+      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><a href="#inventory?snap=${d.snapshotId}&sec=feeds&q=${encodeURIComponent(o.name)}" title="Open in Inventory"><b>${esc(o.name)}</b></a></td><td class="mono">${esc(o.value)}${ipHits(o)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td title="${esc(fmtDate(o.pulled_at))}">${ago(o.pulled_at)}</td></tr>`).join(''))}
     ${sec('Firewall policies', pols.length, ['VDOM', 'ID', 'Name', 'Action', 'From → To', 'Source', 'Destination', 'Service', 'Matched by'], pols.map((p) =>
       `<tr${p.status === 'disable' ? ' class="off" title="disabled"' : ''}><td>${esc(p.vdom)}</td><td class="mono"><b>${esc(p.ref_id)}</b>${p.status === 'disable' ? ' <span class="tag">disabled</span>' : ''}</td><td>${esc(p.policy_name || '')}${p.comments ? `<div class="ipvia">${esc(p.comments)}</div>` : ''}</td>
         <td><span class="pill ${p.action === 'accept' ? 'ok' : ''}">${esc(p.action || '')}</span>${p.nat ? ' <span class="tag">NAT</span>' : ''}</td>
         <td>${ipList(p.srcintf)} → ${ipList(p.dstintf)}</td><td>${ipList(p.srcaddr)}</td><td>${ipList(p.dstaddr)}</td><td>${ipList(p.service)}</td><td>${how(p)}</td></tr>`).join(''))}
   </div></details>`;
 }
-$('#ipForm').onsubmit = (e) => { e.preventDefault(); $('#ipQ').dataset.done = ''; runIpLookup(); };
+$('#ipForm').onsubmit = (e) => { e.preventDefault(); runIpLookup(); };
 
 
 // ---------- security audit ----------
@@ -6946,6 +7073,7 @@ $('#ovReload').onclick = (e) => busy(e.target, applyOverview);
 // it decides which views and controls there are.
 loadMe().then(() => {
   showView();
+  loadSaved();
   loadFirewalls();
   if (me.role === 'admin') loadPushStatus();
   // Views that show the inventory or the backups need a second pass; Overview loads its own data.

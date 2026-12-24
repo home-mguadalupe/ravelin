@@ -241,7 +241,8 @@ password, does not change the firewalls already set up with it.
   (which follows the list filter, e.g. filter "HQ" then tick All). Each firewall's
   latest snapshot is used, a **Firewall** column is added, and the VDOM filter
   lists the VDOMs of all selected firewalls.
-- Filter by VDOM and search: matches are highlighted and counted.
+- Filter by VDOM and search: matches are highlighted and counted. Separate several terms with
+  commas (`10.1.2.3, 10.1.2.4`) to see the rows with any of them.
 - Click a column header to sort (ascending → descending → off). IPs sort numerically.
 - Click a row to see all of its settings (secrets redacted). For policies, policy
   routes, addresses, services, their groups, VIPs and IP pools it also shows the correlation:
@@ -255,12 +256,30 @@ password, does not change the firewalls already set up with it.
   group, policy or policy route references.
 - Policies are listed in evaluation order (config order), not by ID. Large tables show
   the first 1000 matching rows; search or pick a VDOM to narrow down.
+- **Save this search** keeps the firewalls, section, filters and search under a name (see IP lookup).
 - The view state lives in the URL (e.g. `#inventory?dev=1&sec=vips&q=172.30`), so
   you can bookmark or share a view and the browser back button works.
 
 ### IP lookup
 Type an IP or network to see, per firewall, where it is configured, the address objects
 that contain it and the policies using them.
+
+Several values can be searched at once: separate them with commas or spaces, or paste a list.
+
+| Field | Takes |
+|-------|-------|
+| IPs or networks | `10.1.2.3`, `10.1.2.0/24`, `10.1.2.0 255.255.255.0`, `10.1.2.10-10.1.2.20`, as source or destination |
+| Source IPs / Destination IPs | the same, only in that side of a policy |
+| Destination ports | `443`, `8000-8100`, `tcp/443`, `udp/53`: policies with a service that includes the port, directly, through service groups or with `ALL` |
+
+A policy is listed when it matches **every field** filled in, with **any** of its values. Up to 100
+values can be searched. To see everything that could apply to a connection, tick **Include address all**: it
+adds broader networks and the address `all`. A field that is negated in the policy is marked. VIPs
+used as a destination and policies by internet service are not matched.
+
+**Save this search** keeps what is filled in under a name, to run it again with one click. Saved
+searches are personal, also for read-only users; the same name again replaces the search.
+
 It also searches the **threat feed entries** stored by the newest feed pull of each firewall
 (see Threat feeds): a match lists the feed, the entry and every policy that uses the feed,
 directly or through address groups, in every VDOM for a global feed.
@@ -688,6 +707,8 @@ public/report.html   printable compliance report (/report)
 lib/usage.js         when each policy was last used: pull + storage
 lib/policydelete.js  deletes policies and documents each one
 lib/policies.js      policies of a backup with their status (Policies tab)
+lib/searches.js      searches saved by each user (database or data/searches.json)
+lib/criteria.js      reads the lists of IPs and ports typed in IP lookup
 lib/ipplaces.js      every setting of a backup that has an IP (IP lookup)
 lib/ipalongside.js   adds a new address wherever an old one is used
 lib/mitigation.js    fix steps and priority of each risky policy (Mitigation tab)
@@ -754,7 +775,9 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/policies/deletions`                    | Documentation of the deleted policies (`?batch=` for one deletion) |
 | GET    | `/api/plan`                                  | Tasks for the newest backup per device, most urgent first: firewalls, objects and commands |
 | GET    | `/api/mitigation`                            | Risky policies of the newest backup per device and how to fix each one |
-| GET    | `/api/ip/places?q=&broader=1`                | Every setting of the newest backup per device that has an IP or network |
+| GET / POST | `/api/searches`                          | Your saved searches / save one. Body: `{ view, name, params }` with `view` = `iplookup` or `inventory` |
+| DELETE | `/api/searches/:id`                          | Delete one of your saved searches |
+| GET    | `/api/ip/places?q=&src=&dst=&broader=1`      | Every setting of the newest backup per device that has any of the IPs or networks (lists) |
 | POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
 | POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }`, with `scope: "vdom"` for external connectors of the VDOMs instead of global ones (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `feed`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
@@ -772,6 +795,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/routes/snapshots/:id?vdom=&type=&q=&limit=&format=csv` | Routes of one pull (`q` = IP / prefix or text) |
 | DELETE | `/api/routes/snapshots/:id`                  | Delete a stored routing table        |
 | GET    | `/api/routes/lookup?q=&mode=best\|covering\|inside&all=1` | Which route each firewall / VDOM uses for an IP or network |
+| GET    | `/api/inventory/iplookup?q=&src=&dst=&port=&broader=1&any=1&all=1` | Address objects with any of the IPs, and the policies that match every field given (each one a list); `any` includes the address `all`, `all` every snapshot |
 | GET    | `/api/inventory/snapshots`                   | List inventory snapshots             |
 | GET    | `/api/inventory/snapshots/:id/:section`      | Rows of one section of a snapshot    |
 | GET    | `/api/inventory/snapshots/:id/xref/:section?vdom=&name=` | Settings, contents and where-used of one object (`name` = policy ID / route seq for policies) |

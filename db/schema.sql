@@ -43,6 +43,17 @@ CREATE TABLE IF NOT EXISTS users (
   last_login_at       timestamptz
 );
 
+-- Searches each user saved (lib/searches.js); params is the view's state as in the address.
+CREATE TABLE IF NOT EXISTS saved_searches (
+  id         uuid PRIMARY KEY,
+  user_name  text NOT NULL,
+  view       text NOT NULL,                  -- iplookup or inventory
+  name       text NOT NULL,
+  params     text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_name, view, name)
+);
+
 CREATE TABLE IF NOT EXISTS devices (
   id         serial PRIMARY KEY,
   serial     text UNIQUE,                -- from the REST API at backup time (not in the .conf)

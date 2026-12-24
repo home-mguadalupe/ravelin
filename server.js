@@ -8,12 +8,13 @@ const { testConnection } = require('./lib/fortigate');
 const jobs = require('./lib/jobs');
 const firewalls = require('./lib/firewalls');
 const proxies = require('./lib/proxies');
+const searches = require('./lib/searches');
 const { search } = require('./lib/search');
 const push = require('./lib/push');
 const playbook = require('./lib/playbook');
 const { compare, CHECKS } = require('./lib/audit');
 const { auditFile, mitigationFor, policiesFor, findIp } = require('./lib/auditstore');
-const { parseNet } = require('./lib/ipplaces');
+const { parseCriteria, allIps } = require('./lib/criteria');
 const ipalongside = require('./lib/ipalongside');
 const compliance = require('./lib/compliance');
 const cve = require('./lib/cve');
@@ -295,7 +296,24 @@ async function handle(req, res) {
   if ((m === 'PATCH' || m === 'DELETE') && match) {
     const name = decodeURIComponent(match[1]);
     const r = m === 'PATCH' ? await auth.updateUser(user, name, await readJson(req)) : await auth.removeUser(user, name);
+    if (m === 'DELETE' && r.ok) await searches.removeUser(name.trim().toLowerCase()); // not for a later account with this name
     return authResult(r, r.user || { ok: true });
+  }
+
+  // ---------- saved searches (each user's own) ----------
+  if (m === 'GET' && p === '/api/searches') {
+    return send(res, 200, await searches.list(user.name));
+  }
+
+  // Body: { view: "iplookup" | "inventory", name, params }; the same name replaces it.
+  if (m === 'POST' && p === '/api/searches') {
+    return send(res, 200, await searches.save(user.name, await readJson(req)));
+  }
+
+  match = p.match(/^\/api\/searches\/([\w-]+)$/);
+  if (m === 'DELETE' && match) {
+    await searches.remove(user.name, match[1]);
+    return send(res, 200, { ok: true });
   }
 
   if (m === 'GET' && (p === '/' || p === '/report' || p === '/deletions')) {
@@ -530,21 +548,23 @@ async function handle(req, res) {
     return send(res, 200, { issues: threatfeeds.ISSUES, storing: !!feedstore, feedsHours: jobs.status().feedsHours, devices }, req);
   }
 
-  // Every setting of the newest backup of each device that has an IP or network: ?q=&broader=1
+  // Every setting of the newest backup of each device that has any of the IPs or networks in
+  // ?q=&src=&dst= (lists, all treated alike here): &broader=1
   if (m === 'GET' && p === '/api/ip/places') {
-    const q = url.searchParams.get('q') || '';
-    parseNet(q); // a typing mistake is one error, not one per firewall
+    // A typing mistake is one error, not one per firewall.
+    const ips = allIps(parseCriteria(Object.fromEntries(url.searchParams)));
+    if (!ips.length) return send(res, 200, { canChange: PUSH_ENABLED, ips, devices: [] }); // only ports
     const byHost = new Map((await firewalls.list()).map((f) => [f.host, f.id]));
     const devices = await Promise.all([...backupsByDevice()].map(async ([device, [b]]) => {
       const base = { file: b.file, takenAt: b.mtime, hostname: device, firewallId: byHost.get(b.host) || null };
       try {
-        return { ...base, ...(await findIp(path.join(BACKUP_DIR, b.file), q, url.searchParams.get('broader') === '1')) };
+        return { ...base, ...(await findIp(path.join(BACKUP_DIR, b.file), ips, url.searchParams.get('broader') === '1')) };
       } catch (err) {
         return { ...base, places: [], total: 0, error: err.message };
       }
     }));
     devices.sort((a, b) => String(a.hostname).localeCompare(String(b.hostname)));
-    return send(res, 200, { canChange: PUSH_ENABLED, devices }, req);
+    return send(res, 200, { canChange: PUSH_ENABLED, ips, devices }, req);
   }
 
   // Creates an address and adds it to the groups and policies that use an old one. Body:
@@ -563,11 +583,12 @@ async function handle(req, res) {
     return send(res, 503, { error: 'Inventory database not configured (set DATABASE_URL)' });
   }
 
-  // IP / network lookup: where it is configured and which policies use it.
+  // IP / network lookup: address objects, and the policies using them. ?q=&src=&dst=&port= are
+  // lists: q is an address in any role, src / dst / port narrow the policies down.
   if (m === 'GET' && p === '/api/inventory/iplookup') {
     const q = url.searchParams;
     try {
-      return send(res, 200, await iplookup.lookup(q.get('q'), { all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1' }), req);
+      return send(res, 200, await iplookup.lookup(Object.fromEntries(q), { all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1' }), req);
     } catch (err) {
       if (/^(Enter an IP|Invalid)/.test(err.message)) return send(res, 400, { error: err.message });
       throw err;
@@ -836,6 +857,7 @@ async function handle(req, res) {
 firewalls
   .init()
   .then(() => proxies.init())
+  .then(() => searches.init())
   .then(() => auth.init())
   .then(() =>
     http
