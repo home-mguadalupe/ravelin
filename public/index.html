@@ -1635,6 +1635,7 @@
         <p class="qread" id="ipRead"></p>
       </div>
       <label class="check" title="Also list objects that contain it, e.g. 10.0.0.0/8 for 10.1.2.3"><input type="checkbox" id="ipBroader"> Include broader networks</label>
+      <label class="check" title="Also list services with a wider range that has the port, e.g. ALL or 1-1000 for port 21"><input type="checkbox" id="ipBroadPorts"> Include broader port ranges (ALL)</label>
       <label class="check" title="Also list the address “all” (0.0.0.0/0), and the policies using it"><input type="checkbox" id="ipAny"> Include address all</label>
       <label class="check" title="Search every snapshot, not only the latest per device"><input type="checkbox" id="ipAll"> All snapshots</label>
       <button type="submit" class="primary">Search</button>
@@ -5590,7 +5591,7 @@ const IP_FIELDS = {
 };
 const IP_START = ['src', 'dst', 'port'].map((field) => ({ join: 'and', not: false, field, value: '' }));
 const MAX_IP_ROWS = 20;
-const IP_CHECKS = { broader: '#ipBroader', any: '#ipAny', all: '#ipAll', nogroups: '#ipNoGroups', nofeeds: '#ipNoFeeds', withpol: '#ipfWithPol', noanyport: '#ipNoAnyPort' };
+const IP_CHECKS = { broader: '#ipBroader', any: '#ipAny', all: '#ipAll', nogroups: '#ipNoGroups', nofeeds: '#ipNoFeeds', withpol: '#ipfWithPol', noanyport: '#ipNoAnyPort', broadports: '#ipBroadPorts' };
 // What else the results must meet, by their name in the address.
 const IP_FILTERS = { vdom: '#ipfVdom', action: '#ipfAction', status: '#ipfStatus', match: '#ipfMatch', text: '#ipfText', skipsvc: '#ipSkipSvc' };
 let ipDone = '';  // the search on screen
@@ -5743,10 +5744,10 @@ function syncIpRows() {
   const ignoring = [$('#ipSkip').value.trim() && `<b>${esc($('#ipSkip').value.trim())}</b>`, $('#ipNoGroups').checked && 'address groups', $('#ipNoFeeds').checked && 'external connectors',
     $('#ipSkipSvc').value.trim() && `services <b>${esc($('#ipSkipSvc').value.trim())}</b>`, $('#ipNoAnyPort').checked && 'services open to all ports'].filter(Boolean);
   const only = ipFilterText(ipFilters());
-  $('#ipRead').innerHTML = filled.length ? `Finds policies ${ipFw.picked ? `on <b>${esc(shortList(ipFwNames()) || 'no firewall')}</b> ` : ''}where ${ipQueryText(filled)}${ignoring.length ? `, ignoring ${ignoring.join(', ')}` : ''}${only ? `. Only ${only}` : ''}`
+  $('#ipRead').innerHTML = filled.length ? `Finds policies ${ipFw.picked ? `on <b>${esc(shortList(ipFwNames()) || 'no firewall')}</b> ` : ''}where ${ipQueryText(filled)}${ignoring.length ? `, ignoring ${ignoring.join(', ')}` : ''}${only ? `. Only ${only}` : ''}${filled.some((r) => r.field === 'port') && !$('#ipBroadPorts').checked ? '. Only services with exactly that port, not wider ranges such as ALL' : ''}`
     : 'Fill in the conditions you need, the empty ones are ignored. Several values in one condition: any of them, or none of them with “is not”.';
 }
-for (const sel of ['#ipRows', '#ipSkip', '#ipNoGroups', '#ipNoFeeds', '#ipOnly', '#ipfText', '#ipSkipSvc', '#ipNoAnyPort']) $(sel).addEventListener('input', syncIpRows);
+for (const sel of ['#ipRows', '#ipSkip', '#ipNoGroups', '#ipNoFeeds', '#ipOnly', '#ipfText', '#ipSkipSvc', '#ipNoAnyPort', '#ipBroadPorts']) $(sel).addEventListener('input', syncIpRows);
 $('#ipRows').addEventListener('click', (e) => {
   const row = e.target.closest('[data-iprm]')?.closest('.qrow');
   if (!row) return;
@@ -6108,7 +6109,8 @@ function renderIpResults() {
   const found = [ipHasIps(r) && `${nObj} address objects`, totFeed && `${nFeed} threat feed entries`, `${nPol} policies`].filter(Boolean).join(', ');
   const left = r.leftOut ? ` · ${r.leftOut} ${r.leftOut === 1 ? 'policy' : 'policies'} left out by Ignore` : '';
   const only = ipFilterText(r.filters);
-  const where = (only ? ` · only ${only}` : '') + (r.hostnames.length ? ` · searched only in ${esc(shortList(r.hostnames))}` : '');
+  const exactPort = r.conditions.some((c) => c.field === 'port') && !r.broaderPorts ? ' · exact port, without wider ranges such as ALL' : '';
+  const where = exactPort + (only ? ` · only ${only}` : '') + (r.hostnames.length ? ` · searched only in ${esc(shortList(r.hostnames))}` : '');
   const narrowed = r.conditions.length > 1 || r.conditions[0].field !== 'any';
   $('#ipMsg').className = 'msg ' + (r.devices.length ? 'ok' : '');
   $('#ipMsg').innerHTML = !r.devices.length

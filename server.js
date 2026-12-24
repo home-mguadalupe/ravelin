@@ -596,7 +596,8 @@ async function handle(req, res) {
     try {
       return send(res, 200, await iplookup.lookup(parseConditions(q), { filters: parseFilters(q), hostnames: q.getAll('fw').filter(Boolean), all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1',
         skip: parseSkip(q.get('skip')), noGroups: q.get('nogroups') === '1', noFeeds: q.get('nofeeds') === '1',
-        skipServices: parseSkip(q.get('skipsvc')), noAnyPort: q.get('noanyport') === '1' }), req);
+        skipServices: parseSkip(q.get('skipsvc')), noAnyPort: q.get('noanyport') === '1',
+        broaderPorts: q.get('broadports') === '1' }), req);
     } catch (err) {
       if (/^(Enter an IP|Invalid)/.test(err.message)) return send(res, 400, { error: err.message });
       throw err;

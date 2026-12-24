@@ -5,7 +5,8 @@
 - **IP lookup** takes several IPs, networks and ranges at once, typed or pasted as a list.
 - A search is a list of conditions on source, destination, either of them, or destination port, each
   joined to the one above by **AND** or **OR**, and negated with **is not**. A line below says how the search is read.
-- **Destination port** has a choice of **TCP**, **UDP** or either.
+- **Destination port** has a choice of **TCP**, **UDP** or either, and finds only services with exactly that
+  port. **Include broader port ranges (ALL)** adds `ALL` and the like.
 - **Search in** chooses which firewalls to search, with a checkbox for each one, by name or by category.
 - **Only** narrows the search by VDOM, action, status, match and text before it runs, in place of the
   filters below the results. It is kept in the address and in saved searches.

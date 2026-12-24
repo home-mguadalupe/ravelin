@@ -273,7 +273,7 @@ by **AND** or **OR**, as you choose:
 |-------|--------|
 | Source or destination | `10.1.2.3`, `10.1.2.0/24`, `10.1.2.0 255.255.255.0`, `10.1.2.10-10.1.2.20` |
 | Source, Destination | the same, only in that side of a policy |
-| Destination port | `443`, `8000-8100`, `tcp/443`, `udp/53`: policies with a service that includes the port, directly, through service groups or with `ALL`. Choose **TCP**, **UDP** or either next to the ports |
+| Destination port | `443`, `8000-8100`, `tcp/443`, `udp/53`: policies with a service for that port, directly or through service groups. Choose **TCP**, **UDP** or either next to the ports |
 
 - **Search in** chooses the firewalls to search, with a checkbox for each one; click a name for only that
   one, or filter the list by text or category. It starts with all of them, and is kept in the address
@@ -282,8 +282,8 @@ by **AND** or **OR**, as you choose:
   search can have up to 20 conditions and 100 values. Empty conditions are ignored.
 - **is not** negates a condition: the policy must have none of its values, so several values work as a
   NOR. For example, source `10.1.2.3` AND destination port **is not** `443, 80`. It leaves out exactly
-  what the same condition with **is** would find, so tick **Include broader networks** or **Include
-  address all** to leave out policies through those too.
+  what the same condition with **is** would find, so tick **Include broader networks**, **Include
+  address all** or **Include broader port ranges (ALL)** to leave out policies through those too.
 - **Ignore** leaves out what adds noise, such as a group with half the network in it. Type names of
   objects, address groups or external connectors (`fast track` is found in `G-FastTrack`; `"G-FastTrack"`
   in quotes is only that one), press **Ignore** next to a group in the results, or tick **All address
@@ -293,15 +293,17 @@ by **AND** or **OR**, as you choose:
   they are crossed out.
 - **Ignore services** does the same for services: by name (`"ALL"`, service groups too), with the button
   next to a service in the results, or with **Open to all ports (ALL)**, which covers `ALL`, `ALL_TCP`,
-  `ALL_UDP` and any other service with every port. Port `21` then finds only the policies that name it.
+  `ALL_UDP` and any other service with every port.
 - **Only** narrows the results to a VDOM, action, status, kind of match (`exact`, `inside`, `broader`) or
   text in the policy, or to firewalls with policies. It is part of the search: fill it in, then press
   **Search**. With a kind of match, every address condition needs a match of that kind.
 - **AND** goes before **OR**: source A AND port 443 OR destination B finds (source A AND port 443) OR
   destination B. Conditions joined by AND share a bar at their left, and the line below them says how
   the search is read. A field can be used more than once.
-- To see everything that could apply to a connection, tick **Include address all**: it adds broader
-  networks and the address `all`.
+- A port finds only services with exactly that port, or within the range typed. Tick **Include broader port
+  ranges (ALL)** to add those with a wider range that has it, such as `ALL` or `1-1000` for port `21`.
+- To see everything that could apply to a connection, tick **Include address all**, which adds broader
+  networks and the address `all`, and **Include broader port ranges (ALL)**.
 - A field that is negated in the policy is marked. VIPs used as a destination and policies by internet
   service are not matched.
 - Click a column header of the results to sort (ascending → descending → original order; policies
@@ -829,7 +831,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/routes/snapshots/:id?vdom=&type=&q=&limit=&format=csv` | Routes of one pull (`q` = IP / prefix or text) |
 | DELETE | `/api/routes/snapshots/:id`                  | Delete a stored routing table        |
 | GET    | `/api/routes/lookup?q=&mode=best\|covering\|inside&all=1` | Which route each firewall / VDOM uses for an IP or network |
-| GET    | `/api/inventory/iplookup?c=src:10.1.2.3&c=and:port:443&broader=1&any=1&all=1&skip=&nogroups=1&nofeeds=1&skipsvc=&noanyport=1&fw=&vdom=&action=&status=&match=&text=&withpol=1` | Address objects with any of the IPs, and the policies that match the conditions `c=[and:\|or:][not:]field:values`, with `field` = `any`, `src`, `dst` or `port` (also `q=&src=&dst=&port=&op=and\|or`, all joined alike); `skip` (names), `nogroups` and `nofeeds` ignore objects, groups and threat feeds, `skipsvc` (names) and `noanyport` services; `fw` (hostname, repeatable) searches only those firewalls; `vdom`, `action` (`accept`, `deny`), `status` (`enable`, `disable`), `match` (`exact`, `inside`, `broader`), `text` and `withpol` narrow the results; `any` includes the address `all`, `all` every snapshot |
+| GET    | `/api/inventory/iplookup?c=src:10.1.2.3&c=and:port:443&broader=1&any=1&all=1&skip=&nogroups=1&nofeeds=1&skipsvc=&noanyport=1&broadports=1&fw=&vdom=&action=&status=&match=&text=&withpol=1` | Address objects with any of the IPs, and the policies that match the conditions `c=[and:\|or:][not:]field:values`, with `field` = `any`, `src`, `dst` or `port` (also `q=&src=&dst=&port=&op=and\|or`, all joined alike); `skip` (names), `nogroups` and `nofeeds` ignore objects, groups and threat feeds, `skipsvc` (names) and `noanyport` services; `broadports` adds services with a wider range than the port; `fw` (hostname, repeatable) searches only those firewalls; `vdom`, `action` (`accept`, `deny`), `status` (`enable`, `disable`), `match` (`exact`, `inside`, `broader`), `text` and `withpol` narrow the results; `any` includes the address `all`, `all` every snapshot |
 | GET    | `/api/inventory/snapshots`                   | List inventory snapshots             |
 | GET    | `/api/inventory/snapshots/:id/:section`      | Rows of one section of a snapshot    |
 | GET    | `/api/inventory/snapshots/:id/xref/:section?vdom=&name=` | Settings, contents and where-used of one object (`name` = policy ID / route seq for policies) |
