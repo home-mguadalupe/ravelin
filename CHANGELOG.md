@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-23 — Push: REST API administrators
+
+- **Push** can list, create, edit and delete REST API administrators on several firewalls at once,
+  with the same preview and log as the other objects.
+- A new account gets an API key per firewall, and the key of an existing one can be replaced.
+  Keys are shown once, in the result, and are never stored or logged.
+- The account Ravelin itself uses on a firewall can be edited, with a warning, but it is never
+  deleted and its key is never replaced.
+- `POST /api/push` and `POST /api/push/delete` take the type `apiuser`. With `new-key: true` in
+  `data` an update replaces the key; new keys come back as `apiKey` in each result.
+
 ## 2026-12-23 — Action plan
 
 - New **Action plan** under **Assess**: one ordered list of what to do, instead of five reports

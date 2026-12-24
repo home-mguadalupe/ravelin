@@ -34,7 +34,7 @@ each firewall in turn:
 | *Can I show this to an auditor?* | **Compliance** maps the checks to CIS FortiGate and PCI DSS 4.0.1 controls and prints a PDF report with evidence, remediation and sign-off lines. |
 | *What do I do first?* | **Action plan** joins findings, CVEs and policy problems into one ordered list of tasks, each with the firewalls that need it and the commands to paste. |
 | *How do I fix each risky policy?* | **Mitigation** ranks risky policies across the fleet and gives the checks before, GUI steps, CLI, how to verify and how to roll back. |
-| *I need the same change on 20 firewalls.* | **Push** creates addresses, services, schedules, groups, external connectors, policies and administrators on many firewalls and VDOMs at once. It always previews first and logs every push with the user who made it. |
+| *I need the same change on 20 firewalls.* | **Push** creates addresses, services, schedules, groups, external connectors, policies, administrators and REST API administrators on many firewalls and VDOMs at once. It always previews first and logs every push with the user who made it. |
 
 It is also designed to be easy to trust:
 
@@ -471,7 +471,7 @@ the firewall is removed from Ravelin, and every attempt is also in `data/push-lo
 Creates or updates configuration on one or more firewalls through the REST API:
 **Policy**, **Address** (subnet, IP range or FQDN), **Address group**, **Service**
 (TCP/UDP/SCTP ports, ICMP or IP protocol), **Service group**, **Recurring schedule**,
-**One-time schedule**, **External connector** (threat feeds) and **Administrator**.
+**One-time schedule**, **External connector** (threat feeds), **Administrator** and **API administrator**.
 
 The form follows the FortiOS editor: one row per setting, ACCEPT / DENY buttons, switches,
 and entry boxes that open a **Select Entries** panel.
@@ -546,7 +546,8 @@ VDOMs become the VDOMs it may access (not sent for `super_admin` profiles).
 
 - The tab lists the administrators the ticked firewalls have today, read live. With several
   firewalls there is one row per username, with on how many it exists and a `differs` tag
-  when its settings are not the same everywhere. REST API admins are not listed.
+  when its settings are not the same everywhere. REST API admins
+  have their own type, below.
 - **Edit** loads an account into the form (from the first firewall that has it), ticks the
   update option and the VDOMs it has today, and locks the username.
 - Local user, or a match on a remote user group (optionally all its users). The password is
@@ -566,6 +567,21 @@ VDOMs become the VDOMs it may access (not sent for `super_admin` profiles).
 - The password is never written to `data/push-log.jsonl` or shown in the preview.
 - **Delete** removes the account from every ticked firewall that has it, after a
   confirmation. The only `super_admin` account of a firewall is never deleted.
+
+**API administrators** (REST API admins, `system api-user`) are global like administrators, and the
+ticked VDOMs are also the ones they may access.
+
+- The tab lists them, read live, to edit or delete: profile, trusted hosts (IPv4 and IPv6), VDOMs
+  and comments. CORS and PKI settings are not in the form, and an update leaves them alone.
+- A new account gets an API key, a different one on each firewall. The keys are shown **once**,
+  in the result of the push, with a **Copy** button. Ravelin does not store or log them.
+- **Replace the key of an existing account** makes a new key on an update. The old one stops
+  working at once.
+- Trusted hosts: the list replaces the one the account has. Empty on an update keeps it.
+- The account Ravelin itself uses on a firewall can be edited, with a warning: trusted hosts that
+  leave out this server, or a profile with less access, lock Ravelin out. After the update it checks
+  that it still has access. It is never deleted and its key is never replaced here. To know which one it is, Ravelin reads the user in the first line of a config
+  backup, which it downloads for this; if that fails, nothing is changed.
 
 Keyboard: `/` focuses the search box, `Esc` clears it.
 
@@ -661,7 +677,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
 | POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }`, with `scope: "vdom"` for external connectors of the VDOMs instead of global ones (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `feed`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
 | POST   | `/api/push/validate`                         | Check one object definition (`{ type, data }`) without touching a firewall |
-| POST   | `/api/push/delete`                           | Delete an entry (administrator, address, group, service, schedule, external connector) from firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, name }`, with `scope: "vdom"` as in a push (or `firewalls: [ids]` for root) |
+| POST   | `/api/push/delete`                           | Delete an entry (administrator, API administrator, address, group, service, schedule, external connector) from firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, name }`, with `scope: "vdom"` as in a push (or `firewalls: [ids]` for root) |
 | GET    | `/api/firewalls/:id/existing?type=&vdom=&scope=`    | What the firewall (VDOM) has of a type today, read live |
 | GET    | `/api/push/history?limit=`                   | Recent pushes, newest first          |
 | POST   | `/api/firewalls/:id/routes`                  | Read the routing table of every VDOM and store it |
@@ -723,7 +739,7 @@ Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servic
     running server) can decrypt the keys. Give the FortiGate API user a
     **read-only** profile and restrict its **trusted hosts** to this server.
 - **Pushing changes is off by default.** With `ENABLE_PUSH=1`, anyone who is logged in
-  can change firewall policies and create, change or delete administrators. Pushing also needs a
+  can change firewall policies and create, change or delete administrators and API administrators. Pushing also needs a
   **read-write** API profile; limit it to Firewall configuration (and the VDOMs you manage), add
   System only if you manage administrators here, or keep read-only firewalls for backups only.
 - Backups contain the full configuration. `data/` and `backups/` are set to mode

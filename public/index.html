@@ -3247,6 +3247,16 @@ const PUSH_FIELDS = {
     { k: 'trusthost', label: 'Trusted Hosts', ph: '10.0.0.0/24, 192.168.1.10', hint: 'Up to 10, comma separated. Empty = from any address.' },
     { k: 'comments', label: 'Comments', area: true },
   ],
+  apiuser: [
+    { k: 'name', label: 'Username', req: true },
+    { k: 'accprofile', label: 'Administrator Profile', req: true, chips: 'accprofiles', single: true },
+    { k: '_trust', section: 'Restrict access to trusted hosts' },
+    { k: 'trusthost', label: 'Trusted Hosts', ph: '10.0.0.0/24, 192.168.1.10', hint: 'IPv4 or IPv6, comma separated. Empty = a new account works from any address; an update keeps the hosts it has.' },
+    { k: '_key', section: 'API key' },
+    { k: 'new-key', label: 'Replace the key of an existing account (the old one stops working)', check: true },
+    { k: '_misc', section: 'Other' },
+    { k: 'comments', label: 'Comments', area: true, max: 255 },
+  ],
   feed: [
     { k: 'name', label: 'Name', req: true, value: 'g-', hint: 'On firewalls with VDOMs the name must start with g-.' },
     { k: 'type', label: 'Type', opts: [['address', 'IP address'], ['domain', 'Domain name'], ['category', 'FortiGuard category'], ['malware', 'Malware hash'], ['mac-address', 'MAC address']] },
@@ -3695,6 +3705,12 @@ const EX_COLS = {
     ['Trusted hosts', (d) => (d.trusthost ? esc(d.trusthost) : '<span class="muted">Any address</span>')],
     ['VDOMs', (d) => `<span class="mono">${esc(d.vdoms.join(', '))}</span>`],
   ],
+  apiuser: [
+    ['Profile', (d) => esc(d.accprofile)],
+    ['Trusted hosts', (d) => (d.trusthost ? esc(d.trusthost) : '<span class="muted">Any address</span>')],
+    ['VDOMs', (d) => `<span class="mono">${esc(d.vdoms.join(', '))}</span>`],
+    ['Comments', (d) => esc(d.comments) || exNone],
+  ],
   address: [
     ['Type', (d) => esc({ ipmask: 'Subnet', iprange: 'IP range', fqdn: 'FQDN' }[d.type] || d.type)],
     ['Value', (d) => `<span class="mono">${esc(d.type === 'ipmask' ? d.subnet : d.type === 'iprange' ? `${d['start-ip']} - ${d['end-ip']}` : d.fqdn)}</span>`],
@@ -3754,7 +3770,7 @@ function renderExisting() {
     ${!targets.length ? `<div class="muted">Tick a firewall${isGlobal() ? '' : ' and VDOM'} under Target to see what it has.</div>` : notes.join('')}
     ${rows.length > 10 || q ? `<input type="search" id="puExFilter" value="${esc(pu.exFilter)}" placeholder="Filter by name, value or member…" aria-label="Filter ${esc(exPlural(label).toLowerCase())}" spellcheck="false">` : ''}
     ${count || ''}
-    ${body ? `<div class="wrap"><table><thead><tr><th scope="col">${pu.type === 'admin' ? 'Username' : 'Name'}</th>${cols.map(([h]) => `<th scope="col">${esc(h)}</th>`).join('')}
+    ${body ? `<div class="wrap"><table><thead><tr><th scope="col">${['admin', 'apiuser'].includes(pu.type) ? 'Username' : 'Name'}</th>${cols.map(([h]) => `<th scope="col">${esc(h)}</th>`).join('')}
       ${targets.length > 1 ? '<th scope="col">On</th>' : ''}<th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${body}</tbody></table></div>` : ''}`;
   if (was != null && $('#puExFilter')) {
     $('#puExFilter').focus();
@@ -3798,7 +3814,7 @@ async function deleteExisting(name, btn) {
   const on = existingRows().rows.find(([n]) => n === name)?.[1].map((x) => x.t) || [];
   if (!on.length) return;
   const label = pu.types[pu.type];
-  if (!await ask({ title: `Delete ${label.toLowerCase()} “${name}”?`, ok: 'Delete', danger: true,
+  if (!await ask({ title: `Delete ${label.replace('API', '\0').toLowerCase().replace('\0', 'API')} “${name}”?`, ok: 'Delete', danger: true,
     body: `From ${on.map(exWhere).join(', ')}.\n\nThis changes the live configuration and cannot be undone here. FortiOS refuses to delete an object that is still in use.` })) return;
   return busy(btn, async () => {
     try {
@@ -4174,10 +4190,13 @@ function resultCell(r, dryRun, type) {
     const [cls, text] = PLAN_LABEL[r.action];
     const id = type === 'policy' && r.existing != null ? ` (policy ${esc(r.existing)})` : '';
     const pass = r.password === 'replace' ? ' <span class="pill err">Deletes the account and creates it again</span>' + (r.sessions ? ` <span class="muted">· closes ${plural(r.sessions, 'open session')}</span>` : '') : r.password === 'change' ? ' <span class="muted">· and change its password</span>' : '';
-    return `<span class="pill ${cls}">${text}</span>${id}${pass}${r.action === 'conflict' ? ' <span class="muted">· tick “Update … if it exists” to overwrite, or rename it</span>' : ''}`;
+    const key = r.newKey === 'replace' ? ' <span class="pill err">Replaces its API key</span>' : r.newKey ? ' <span class="muted">· with a new API key</span>' : '';
+    const own = r.own ? ' <span class="pill err">Ravelin uses this account</span> <span class="muted">· wrong trusted hosts or profile lock Ravelin out of this firewall</span>' : '';
+    return `<span class="pill ${cls}">${text}</span>${id}${pass}${key}${own}${r.action === 'conflict' ? ' <span class="muted">· tick “Update … if it exists” to overwrite, or rename it</span>' : ''}`;
   }
   const id = type === 'policy' && r.key != null ? ` · policy ID <b>${esc(r.key)}</b>` : '';
-  return `<span class="pill ok">${r.action === 'update' ? 'Updated' : 'Created'}</span>${id}${r.moved ? ` · ${esc(r.moved)}` : ''}${r.note ? ` · <span class="muted">${esc(r.note)}</span>` : ''}`;
+  return `<span class="pill ok">${r.action === 'update' ? 'Updated' : 'Created'}</span>${id}${r.moved ? ` · ${esc(r.moved)}` : ''}${r.note ? ` · <span class="muted">${esc(r.note)}</span>` : ''}${
+    r.apiKey ? `<br>API key: <code class="mono" style="user-select:all;overflow-wrap:anywhere">${esc(r.apiKey)}</code> <button type="button" class="small" data-copykey="${esc(r.apiKey)}">Copy</button>` : ''}`;
 }
 
 // The objects created (or found) on a target before the main one.
@@ -4209,9 +4228,22 @@ function renderPlan(r, dryRun) {
     <details ${dryRun ? 'open' : ''}><summary class="muted">API request</summary>
 <pre class="payload">${esc((r.objects || []).map((o) => `${req('POST', o.payload.path)}    (where missing)\n\n${JSON.stringify(o.payload.body, null, 2)}\n\n`).join('')
   + `${req('POST', p.path)}    (new)\n${req('PUT', target)}    (existing${$('#puAppend').checked ? ', with the members it already has' : ''})\n\n${JSON.stringify(p.body, null, 2)}`
-  + (p.before != null ? `\n\nthen: PUT /api/v2/cmdb/firewall/policy/<id>?vdom=<vdom>&action=move&before=${p.before}` : '') + passwords)}</pre>
+  + (p.before != null ? `\n\nthen: PUT /api/v2/cmdb/firewall/policy/<id>?vdom=<vdom>&action=move&before=${p.before}` : '') + passwords
+  + (r.type === 'apiuser' ? `\n\nthen, for a new account${pushData()['new-key'] ? ' and for an existing one' : ''}:\nPOST /api/v2/monitor/system/api-user/generate-key\n\n${JSON.stringify({ 'api-user': p.body.name }, null, 2)}` : ''))}</pre>
     </details>`;
 }
+
+$('#puPlan').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copykey]');
+  if (!b) return;
+  // The clipboard needs HTTPS or localhost; otherwise the key is selected to copy by hand.
+  try {
+    await navigator.clipboard.writeText(b.dataset.copykey);
+    b.textContent = 'Copied';
+  } catch {
+    getSelection().selectAllChildren(b.previousElementSibling);
+  }
+});
 
 function pushMsg(ok, html) {
   $('#puMsg').hidden = false;
@@ -4230,6 +4262,8 @@ $('#puPreview').onclick = (e) => busy(e.target, async () => {
     const ready = r.results.filter((x) => x.ok && x.action !== 'conflict').length;
     pu.planned = ready ? JSON.stringify(body) : null;
     pu.replaces = r.results.filter((x) => x.password === 'replace').length;
+    pu.owns = r.results.filter((x) => x.own).length;
+    pu.rekeys = r.results.filter((x) => x.newKey === 'replace').length;
     pushMsg(ready === r.results.length, ready === r.results.length
       ? `Ready to push to ${targetsText(body.targets)}. Nothing has been changed yet.`
       : `${ready} of ${r.results.length} firewall/VDOM targets are ready; see below. ${ready ? 'Pushing now will fail on the others.' : ''}`);
@@ -4247,7 +4281,7 @@ $('#puGo').onclick = async (e) => {
   const what = `${pu.types[body.type]}${body.data.name ? ` "${body.data.name}"` : ''}${body.objects.length ? ` and ${plural(body.objects.length, 'new object')}` : ''}`;
   const vdoms = noVdoms() ? '' : ` (VDOM ${[...new Set(body.targets.map((t) => t.vdom))].join(', ')})`;
   if (!await ask({ title: `Push ${what}?`, ok: 'Push',
-    body: `To ${targetsText(body.targets)}${vdoms}.\n\nThis changes the live configuration.${pu.replaces ? `\n\nThe account is deleted and created again on ${plural(pu.replaces, 'firewall')}. Anyone logged in with it is logged out.` : ''}` })) return;
+    body: `To ${targetsText(body.targets)}${vdoms}.\n\nThis changes the live configuration.${pu.replaces ? `\n\nThe account is deleted and created again on ${plural(pu.replaces, 'firewall')}. Anyone logged in with it is logged out.` : ''}${pu.owns ? `\n\nRavelin itself uses this account on ${plural(pu.owns, 'firewall')}. If the trusted hosts leave out this server, or the profile gives less access, Ravelin is locked out and it has to be fixed on the firewall.` : ''}${pu.rekeys ? `\n\nThe current API key stops working on ${plural(pu.rekeys, 'firewall')}: whatever uses it needs the new one.` : ''}` })) return;
   return busy(btn, async () => {
     $('#puMsg').className = 'msg'; $('#puMsg').textContent = 'Pushing…';
     try {
@@ -4255,10 +4289,12 @@ $('#puGo').onclick = async (e) => {
       renderPlan(r, false);
       const ok = r.results.filter((x) => x.ok).length;
       pushMsg(ok === r.results.length, `Pushed to ${ok} of ${plural(r.results.length, 'firewall/VDOM target')}.`
+        + (r.results.some((x) => x.apiKey) ? ' <b>Copy the API keys below now: they are not stored and cannot be shown again.</b>' : '')
         + ' Take a new backup to see the change in the inventory.');
       // Secrets do not stay in the page after a push.
       if (ok === r.results.length) document.querySelectorAll('#puForm input[type=password]').forEach((i) => { i.value = ''; });
       if (ok === r.results.length && $('#pu-replace')) $('#pu-replace').checked = false;
+      if (ok === r.results.length && $('#pu-new-key')) $('#pu-new-key').checked = false;
       // What was new now exists on the firewalls.
       if (ok === r.results.length) {
         pu.newObjs = [];
@@ -4288,7 +4324,7 @@ async function loadPushHistory() {
       <td class="fwname"><b>${esc(h.firewall)}</b><span class="mono">${esc(h.host)}</span></td>
       <td class="mono">${esc(h.vdom)}</td>
       <td><span class="tag">${esc(pu.types[h.type] || h.type)}</span> ${esc(h.name ?? (h.key != null ? `#${h.key}` : ''))}</td>
-      <td>${h.ok ? `<span class="pill ok">${{ update: 'Updated', append: 'Members added', delete: 'Deleted' }[h.action] || 'Created'}</span>${h.type === 'policy' && h.key != null ? ` ID ${esc(h.key)}` : ''}`
+      <td>${h.ok ? `<span class="pill ok">${{ update: 'Updated', append: 'Members added', delete: 'Deleted' }[h.action] || 'Created'}</span>${h.newKey ? ' <span class="muted">new API key</span>' : ''}${h.type === 'policy' && h.key != null ? ` ID ${esc(h.key)}` : ''}`
         : `<span class="pill err">${h.action === 'delete' ? 'Delete failed' : 'Failed'}</span> <span class="err">${esc(h.error)}</span>`}</td>
     </tr>`).join('') : '<tr><td colspan="6" class="empty">Nothing pushed yet.</td></tr>';
 }
