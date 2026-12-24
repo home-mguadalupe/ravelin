@@ -885,10 +885,16 @@
   .ipign { height:18px; min-height:0; padding:0 5px; margin-left:4px; font-size:11.5px; font-weight:400; color:var(--muted); vertical-align:baseline; }
   .tag.gone { opacity:.55; }
   .qfoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:10px; }
-  .qread { flex:1 1 320px; margin:0; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+  .qonly { display:grid; grid-template-columns:92px minmax(0, 1fr); gap:4px 12px; align-items:center; margin-top:12px; padding-left:15px; }
+  .qonly > span { font-size:13.5px; color:var(--muted); }
+  .qonly > div { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:end; }
+  .qonly label { min-width:120px; }
+  .qonly label.grow { min-width:min(260px, 100%); }
+  .qonly label:has(option:checked:not([value=""])) select { border-color:var(--fg); font-weight:600; }
+  .qread { margin:12px 0 0; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
   .qread b { color:var(--fg); font-weight:600; }
   @media (max-width:700px) {
-    .qskip, .qfw { grid-template-columns:minmax(0, 1fr); padding-left:0; }
+    .qskip, .qfw, .qonly { grid-template-columns:minmax(0, 1fr); padding-left:0; }
     .qrow { grid-template-columns:minmax(0, 1fr) 78px 32px; padding-block:6px; }
     .qrow .where, .qrow .join { grid-column:1 / -1; }
     .qrow .join { width:120px; }
@@ -1598,17 +1604,28 @@
           </div>
         </div>
         <div id="ipRows"></div>
+        <div class="qfoot">
+          <button type="button" id="ipAdd">Add condition</button>
+          <button type="button" class="ghost" id="ipClear">Clear</button>
+        </div>
         <div class="qskip" role="group" aria-label="Ignore">
           <span title="A policy is not found through these">Ignore</span>
           <input type="search" id="ipSkip" placeholder="Objects, groups or connectors by name: fast track, guests" aria-label="Names of objects, groups or connectors to ignore" autocomplete="off" spellcheck="false">
           <label class="check" title="Only policies that use the address itself"><input type="checkbox" id="ipNoGroups"> All address groups</label>
           <label class="check" title="Threat feeds (Security Fabric external connectors)"><input type="checkbox" id="ipNoFeeds"> External connectors</label>
         </div>
-        <div class="qfoot">
-          <button type="button" id="ipAdd">Add condition</button>
-          <button type="button" class="ghost" id="ipClear">Clear</button>
-          <p class="qread" id="ipRead"></p>
+        <div class="qonly" id="ipOnly" role="group" aria-label="Only results with">
+          <span>Only</span>
+          <div>
+            <label>VDOM<select id="ipfVdom"><option value="">All</option></select></label>
+            <label>Action<select id="ipfAction"><option value="">All</option><option>accept</option><option>deny</option></select></label>
+            <label>Status<select id="ipfStatus"><option value="">All</option><option value="enable">Enabled</option><option value="disable">Disabled</option></select></label>
+            <label title="How the object relates to the address searched">Match<select id="ipfMatch"><option value="">All</option><option>exact</option><option>inside</option><option>broader</option></select></label>
+            <label class="grow">Text in policy<input type="search" id="ipfText" placeholder="ID, name, interface, service, object, comment…" autocomplete="off" spellcheck="false"></label>
+            <label class="check"><input type="checkbox" id="ipfWithPol"> Firewalls with policies</label>
+          </div>
         </div>
+        <p class="qread" id="ipRead"></p>
       </div>
       <label class="check" title="Also list objects that contain it, e.g. 10.0.0.0/8 for 10.1.2.3"><input type="checkbox" id="ipBroader"> Include broader networks</label>
       <label class="check" title="Also list the address “all” (0.0.0.0/0), and the policies using it"><input type="checkbox" id="ipAny"> Include address all</label>
@@ -1617,17 +1634,6 @@
     </form>
     <div class="saved" data-saved="iplookup" role="group" aria-label="Saved searches"></div>
     <div id="ipMsg" class="msg empty" role="status" aria-live="polite"></div>
-    <div class="toolbar" id="ipFilters" hidden>
-      <label>Firewall<select id="ipfFw"><option value="">All</option></select></label>
-      <label>VDOM<select id="ipfVdom"><option value="">All</option></select></label>
-      <label>Used as<select id="ipfField"><option value="">Source or destination</option><option value="srcaddr">Source</option><option value="dstaddr">Destination</option></select></label>
-      <label>Action<select id="ipfAction"><option value="">All</option><option>accept</option><option>deny</option></select></label>
-      <label>Status<select id="ipfStatus"><option value="">All</option><option value="enable">Enabled</option><option value="disable">Disabled</option></select></label>
-      <label>Match<select id="ipfMatch"><option value="">All</option><option>exact</option><option>inside</option><option>broader</option></select></label>
-      <label class="check"><input type="checkbox" id="ipfWithPol"> Only firewalls with policies</label>
-      <label class="grow">Text in policy<input type="search" id="ipfText" placeholder="ID, name, interface, service, object, comment…" spellcheck="false"></label>
-      <button type="button" id="ipfReset">Reset</button>
-    </div>
     <div class="saved" id="ipExport" role="group" aria-label="Export to CSV" hidden></div>
     <div id="ipPlaces"></div>
     <div id="ipResults"></div>
@@ -5577,7 +5583,9 @@ const IP_FIELDS = {
 };
 const IP_START = ['src', 'dst', 'port'].map((field) => ({ join: 'and', not: false, field, value: '' }));
 const MAX_IP_ROWS = 20;
-const IP_CHECKS = { broader: '#ipBroader', any: '#ipAny', all: '#ipAll', nogroups: '#ipNoGroups', nofeeds: '#ipNoFeeds' };
+const IP_CHECKS = { broader: '#ipBroader', any: '#ipAny', all: '#ipAll', nogroups: '#ipNoGroups', nofeeds: '#ipNoFeeds', withpol: '#ipfWithPol' };
+// What else the results must meet, by their name in the address.
+const IP_FILTERS = { vdom: '#ipfVdom', action: '#ipfAction', status: '#ipfStatus', match: '#ipfMatch', text: '#ipfText' };
 let ipDone = '';  // the search on screen
 let ipRowId = 0;
 
@@ -5613,6 +5621,7 @@ function renderIpFws() {
   $('#ipFwAll').checked = list.length > 0 && n === list.length;
   $('#ipFwAll').indeterminate = n > 0 && n < list.length;
   $('#ipFwAllLabel').textContent = $('#ipFwText').value.trim() || catSel.ipCats.size ? `All matching (${list.length})` : `All firewalls (${list.length})`;
+  fillIpVdoms();
   const names = ipFwNames();
   $('#ipFwLabel').textContent = !ipFw.picked ? `All${known.length ? ` (${known.length})` : ''}` : !names.length ? 'none' : names.length === 1 ? names[0] : `${names.length} selected`;
   keepFocus($('#ipFwList'), () => {
@@ -5688,6 +5697,18 @@ function ipQueryText(conditions) {
     return groups.length > 1 && g.length > 1 ? `(${text})` : text;
   }).join(' OR ');
 }
+const ipFilterText = (f) => [f.vdom && `VDOM <b>${esc(f.vdom)}</b>`, f.action && `action <b>${esc(f.action)}</b>`, f.status && `<b>${esc(f.status)}d</b>`,
+  f.match && `<b>${esc(f.match)}</b> matches`, f.text && `with the text <b>${esc(f.text)}</b>`, f.withPolicies && 'firewalls with policies'].filter(Boolean).join(', ');
+const ipFilterVal = (k) => $(IP_FILTERS[k]).value.trim();
+const ipFilters = () => ({ ...Object.fromEntries(Object.keys(IP_FILTERS).map((k) => [k, ipFilterVal(k)])), withPolicies: $('#ipfWithPol').checked });
+// The VDOMs of the firewalls to search in; without the database, those of the last results.
+function fillIpVdoms(wanted = $('#ipfVdom').value) {
+  const devs = (inv.devices || []).filter((d) => !ipFw.picked || ipFw.picked.has(d.hostname.toLowerCase()));
+  const all = new Map([...devs.flatMap((d) => d.snaps.flatMap((s) => s.vdoms || [])),
+    ...(inv.devices?.length ? [] : ipPlaces?.devices || []).flatMap((d) => d.places.map((x) => x.vdom)).filter((v) => v !== 'global'), wanted]
+    .filter(Boolean).map((v) => [v.toLowerCase(), v]));
+  $('#ipfVdom').innerHTML = '<option value="">All</option>' + [...all.values()].sort(collator.compare).map((v) => `<option${v === wanted ? ' selected' : ''}>${esc(v)}</option>`).join('');
+}
 function syncIpRows() {
   const els = [...$('#ipRows').children];
   for (const el of els) {
@@ -5697,10 +5718,11 @@ function syncIpRows() {
   $('#ipAdd').disabled = els.length >= MAX_IP_ROWS;
   const filled = ipRows().filter((r) => r.value).map((r) => ({ ...r, values: r.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean) }));
   const ignoring = [$('#ipSkip').value.trim() && `<b>${esc($('#ipSkip').value.trim())}</b>`, $('#ipNoGroups').checked && 'address groups', $('#ipNoFeeds').checked && 'external connectors'].filter(Boolean);
-  $('#ipRead').innerHTML = filled.length ? `Finds policies ${ipFw.picked ? `on <b>${esc(shortList(ipFwNames()) || 'no firewall')}</b> ` : ''}where ${ipQueryText(filled)}${ignoring.length ? `, ignoring ${ignoring.join(', ')}` : ''}`
+  const only = ipFilterText(ipFilters());
+  $('#ipRead').innerHTML = filled.length ? `Finds policies ${ipFw.picked ? `on <b>${esc(shortList(ipFwNames()) || 'no firewall')}</b> ` : ''}where ${ipQueryText(filled)}${ignoring.length ? `, ignoring ${ignoring.join(', ')}` : ''}${only ? `. Only ${only}` : ''}`
     : 'Fill in the conditions you need, the empty ones are ignored. Several values in one condition: any of them, or none of them with “is not”.';
 }
-for (const sel of ['#ipRows', '#ipSkip', '#ipNoGroups', '#ipNoFeeds']) $(sel).addEventListener('input', syncIpRows);
+for (const sel of ['#ipRows', '#ipSkip', '#ipNoGroups', '#ipNoFeeds', '#ipOnly', '#ipfText']) $(sel).addEventListener('input', syncIpRows);
 $('#ipRows').addEventListener('click', (e) => {
   const row = e.target.closest('[data-iprm]')?.closest('.qrow');
   if (!row) return;
@@ -5715,15 +5737,16 @@ $('#ipAdd').onclick = () => {
   syncIpRows();
   el.querySelector('input[type=search]').focus();
 };
-$('#ipClear').onclick = () => { $('#ipSkip').value = ''; $('#ipNoGroups').checked = $('#ipNoFeeds').checked = false; setIpRows(IP_START); $('#ipRows input[type=search]').focus(); };
+$('#ipClear').onclick = () => { $('#ipSkip').value = ''; $('#ipNoGroups').checked = $('#ipNoFeeds').checked = $('#ipfWithPol').checked = false; for (const sel of Object.values(IP_FILTERS)) $(sel).value = ''; setIpRows(IP_START); $('#ipRows input[type=search]').focus(); };
 
-const makeIpParams = (rows, checked, skip, names) => new URLSearchParams([
+const makeIpParams = (rows, checked, skip, names, filter) => new URLSearchParams([
   ...rows.filter((r) => r.value).map((r, i) => ['c', `${i ? `${r.join}:` : ''}${r.not ? 'not:' : ''}${r.field}:${r.value}`]),
   ...Object.keys(IP_CHECKS).map((k) => [k, checked(k) ? '1' : '']),
   ['skip', skip],
+  ...Object.keys(IP_FILTERS).map((k) => [k, filter(k)]),
   ...[...names].sort(collator.compare).map((n) => ['fw', n]),
 ]);
-const ipParams = () => makeIpParams(ipRows(), (k) => $(IP_CHECKS[k]).checked, $('#ipSkip').value.trim(), ipFwNames());
+const ipParams = () => makeIpParams(ipRows(), (k) => $(IP_CHECKS[k]).checked, $('#ipSkip').value.trim(), ipFwNames(), ipFilterVal);
 // Addresses and saved searches from before the conditions have q, src, dst, port and op.
 function ipRowsFrom(params) {
   const rows = params.getAll('c').map((c) => /^(?:(and|or):)?(?:(not):)?(any|src|dst|port):([^]*)$/.exec(c)).filter(Boolean)
@@ -5735,12 +5758,14 @@ function applyIpState(params) {
   const rows = ipRowsFrom(params);
   if (!rows.length) return;
   // Rows that already say this stay as they are, with the keyboard focus.
-  if (String(ipParams()) !== String(makeIpParams(rows, (k) => params.get(k) === '1', params.get('skip') || '', params.getAll('fw')))) {
+  if (String(ipParams()) !== String(makeIpParams(rows, (k) => params.get(k) === '1', params.get('skip') || '', params.getAll('fw'), (k) => params.get(k) || ''))) {
     for (const [k, sel] of Object.entries(IP_CHECKS)) $(sel).checked = params.get(k) === '1';
     $('#ipSkip').value = params.get('skip') || '';
     const names = params.getAll('fw').filter(Boolean);
     ipFw.picked = names.length ? new Map(names.map((n) => [n.toLowerCase(), n])) : null;
     renderIpFws();
+    fillIpVdoms(params.get('vdom') || '');
+    for (const [k, sel] of Object.entries(IP_FILTERS)) if (k !== 'vdom') $(sel).value = params.get(k) || '';
     setIpRows(rows);
   }
   if (String(ipParams()) !== ipDone) runIpLookup();
@@ -5748,7 +5773,12 @@ function applyIpState(params) {
 setIpRows(IP_START);
 // "all" is the broadest network of them.
 $('#ipAny').onchange = () => { if ($('#ipAny').checked) $('#ipBroader').checked = true; };
-$('#ipBroader').onchange = () => { if (!$('#ipBroader').checked) $('#ipAny').checked = false; };
+$('#ipBroader').onchange = () => {
+  if ($('#ipBroader').checked) return;
+  $('#ipAny').checked = false;
+  if ($('#ipfMatch').value === 'broader') { $('#ipfMatch').value = ''; syncIpRows(); }
+};
+$('#ipfMatch').onchange = () => { if ($('#ipfMatch').value === 'broader') $('#ipBroader').checked = true; };
 // A pasted column of values: a one-line field would join its lines into one word.
 for (const sel of ['#ipRows', '#invSearch']) {
   $(sel).addEventListener('paste', (e) => {
@@ -5775,8 +5805,6 @@ $('#ipResults').addEventListener('click', (e) => {
 });
 
 const ipHasIps = (r) => r.conditions.some((c) => !c.not && c.field !== 'port');
-// Whether a policy can be found without any of the addresses.
-const ipPortAlone = (r) => ipGroups(r.conditions).some((g) => g.every((c) => c.not || c.field === 'port'));
 const ipHits = (x) => ipData.conditions.flatMap((c) => c.not ? [] : c.values).length > 1 && x.hits?.length ? `<div class="ipvia">for ${esc(shortList(x.hits))}</div>` : '';
 
 let ipCtl;
@@ -5800,20 +5828,19 @@ async function runIpLookup() {
   ipPlaces = ipData = null;
   Object.assign(ipShown, { devices: [], places: [] });
   renderIpExport();
-  $('#ipFilters').hidden = true;
   const { signal } = ipCtl;
   // Read from the backups, so it also works without the inventory database.
   const places = !ipRows().some((r) => r.value && !r.not && r.field !== 'port') ? null : api('GET', `/api/ip/places?${params}`, null, signal).then((d) => {
     if (signal.aborted) return;
     ipPlaces = { ...d, done };
-    if (ipData?.done === done) fillIpFilters();
+    fillIpVdoms();
     renderIpPlaces();
   }).catch((err) => {
     if (err.name !== 'AbortError') $('#ipPlaces').innerHTML = `<div class="msg err">Where it is configured: ${esc(err.message)}</div>`;
   });
   try {
     const r = await api('GET', `/api/inventory/iplookup?${params}`, null, signal);
-    ipData = { ...r, done }; fillIpFilters(); renderIpResults();
+    ipData = { ...r, done }; renderIpResults();
   } catch (err) {
     if (err.name === 'AbortError') return;
     await places;
@@ -5825,7 +5852,7 @@ async function runIpLookup() {
 let ipData = null, ipPlaces = null;
 
 // ----- export -----
-const ipShown = { devices: [], places: [] }; // what is on screen after the filters
+const ipShown = { devices: [], places: [] }; // what is on screen
 // The rows of a table in the order it is sorted by.
 const inTableOrder = (table, list) => (table ? [...table.tBodies[0].rows].map((tr) => list[tr.dataset.i]).filter(Boolean) : []);
 const ipDevRows = (title, list) => ipShown.devices.flatMap((d) =>
@@ -5846,7 +5873,7 @@ function renderIpExport() {
     places: ipShown.places.filter(Boolean).length };
   $('#ipExport').hidden = !Object.values(n).some(Boolean);
   $('#ipExport').innerHTML = '<span class="muted">Export CSV:</span>' + Object.entries(IP_EXPORTS).map(([k, x]) =>
-    `<button type="button" data-ipexport="${k}" ${n[k] ? '' : 'disabled'} title="As shown, with the filters and order on screen">${x.label} (${n[k]})</button>`).join('');
+    `<button type="button" data-ipexport="${k}" ${n[k] ? '' : 'disabled'} title="In the order on screen">${x.label} (${n[k]})</button>`).join('');
 }
 $('#ipExport').onclick = (e) => {
   const x = IP_EXPORTS[e.target.closest('[data-ipexport]')?.dataset.ipexport];
@@ -5894,12 +5921,10 @@ for (const id of ['#ipPlaces', '#ipResults']) {
 // ----- where it is configured -----
 function renderIpPlaces() {
   if (!ipPlaces) return;
-  const fw = $('#ipfFw').value.toLowerCase(), vdom = $('#ipfVdom').value.toLowerCase(), match = $('#ipfMatch').value;
-  const devs = ipPlaces.devices.filter((d) => !fw || d.hostname.toLowerCase() === fw).map((d) => ({ ...d,
-    places: d.places.filter((x) => (!vdom || x.vdom.toLowerCase() === vdom || x.vdom === 'global') && (!match || x.match === match)) }));
+  const devs = ipPlaces.devices;
   const notes = (d) => [
     ...(d.error ? [`<td colspan="5" class="err">The backup could not be read: ${esc(d.error)}</td>`] : []),
-    ...(d.total > ipPlaces.devices.find((o) => o.file === d.file).places.length ? [`<td colspan="5" class="muted">Only the first 500 of ${d.total} places are listed: search for a smaller network</td>`] : []),
+    ...(d.total > d.places.length ? [`<td colspan="5" class="muted">Only the first 500 of ${d.total} places are listed: search for a smaller network</td>`] : []),
   ];
   const rows = devs.flatMap((d) => [
     ...d.places.map((x) => `<td>${esc(x.vdom)}</td><td>${x.where.map(esc).join(' <span class="muted">›</span> ')}</td><td class="mono">${esc(x.key)}</td>
@@ -5911,7 +5936,7 @@ function renderIpPlaces() {
   const can = me.role === 'admin' && alTargets().length;
   $('#ipPlaces').innerHTML = `<div class="ip-head"><h3>Where it is configured</h3>${can ? `<button type="button" id="alOpen">Add a new IP next to it</button>` : ''}</div>`
     + (rows.length ? `<div class="wrap gap"><table data-ipsort="places"><thead><tr><th scope="col">Firewall</th><th scope="col">VDOM</th><th scope="col">Section</th><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">Match</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
-      : `<p class="empty">${ipPlaces.devices.some((d) => d.total) ? 'Nothing matches the filters.' : `Not in the newest backup of ${ipPlaces.done.includes('&fw=') ? 'the chosen firewalls' : 'any firewall'}${$('#ipBroader').checked ? '' : ' (try “Include broader networks”)'}.`}</p>`);
+      : `<p class="empty">${/&(vdom|match)=/.test(ipPlaces.done) ? 'Nothing configured with that VDOM and kind of match.' : `Not in the newest backup of ${ipPlaces.done.includes('&fw=') ? 'the chosen firewalls' : 'any firewall'}${$('#ipBroader').checked ? '' : ' (try “Include broader networks”)'}.`}</p>`);
   if (can) $('#alOpen').onclick = openAlongside;
   sortIpTables($('#ipPlaces'));
   renderIpExport();
@@ -6049,48 +6074,23 @@ $('#alCancel').onclick = () => $('#alDlg').close();
 $('#alDlg').oncancel = (e) => { if (al.busy) e.preventDefault(); };
 $('#alDlg').addEventListener('close', () => { $('#alCancel').textContent = 'Cancel'; });
 
-const IPF = ['ipfFw', 'ipfVdom', 'ipfField', 'ipfAction', 'ipfStatus', 'ipfMatch', 'ipfText', 'ipfWithPol'];
-function fillIpFilters() {
-  const opts = (sel, vals) => { const cur = $(sel).value; $(sel).innerHTML = '<option value="">All</option>' + vals.map((v) => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join(''); };
-  const inPlaces = (ipPlaces?.devices || []).filter((d) => d.places.length);
-  opts('#ipfFw', [...new Set([...ipData.devices, ...inPlaces].map((d) => d.hostname))].sort());
-  opts('#ipfVdom', [...new Set([...inPlaces.flatMap((d) => d.places.map((x) => x.vdom)), ...ipData.devices.flatMap((d) => [...d.objects.map((o) => o.vdom), ...d.policies.map((p) => p.vdom)])])].sort());
-  $('#ipFilters').hidden = !ipData.devices.length && !inPlaces.length;
-}
-// Applies the filters to the loaded result (no new server query).
-function filterIp() {
-  const f = Object.fromEntries(IPF.map((id) => [id, $('#' + id).type === 'checkbox' ? $('#' + id).checked : $('#' + id).value.trim().toLowerCase()]));
-  return ipData.devices.filter((d) => !f.ipfFw || d.hostname.toLowerCase() === f.ipfFw).map((d) => {
-    // A global threat feed belongs to no VDOM: it stays whatever VDOM is picked.
-    const objects = d.objects.filter((o) => (!f.ipfVdom || o.vdom.toLowerCase() === f.ipfVdom || o.vdom === 'global') && (!f.ipfMatch || o.match === f.ipfMatch));
-    const names = new Set(objects.map((o) => o.vdom + '|' + o.name));
-    const has = (p, m) => names.has(p.vdom + '|' + m.origin) || names.has('global|' + m.origin);
-    const byPort = ipPortAlone(ipData);
-    const policies = d.policies.filter((p) => !f.ipfVdom || p.vdom.toLowerCase() === f.ipfVdom)
-      .map((p) => ({ ...p, plain: !p.matches.length, matches: p.matches.filter((m) => m.field === 'service' || (has(p, m) && (!f.ipfField || m.field === f.ipfField))) }))
-      .filter((p) => (byPort ? p.plain || p.matches.length : p.matches.some((m) => m.field !== 'service')) && (!f.ipfAction || p.action === f.ipfAction) && (!f.ipfStatus || (p.status || 'enable') === f.ipfStatus)
-        && (!f.ipfText || JSON.stringify([p.ref_id, p.policy_name, p.comments, p.srcintf, p.dstintf, ...[p.srcaddr, p.dstaddr].map((l) => (l || []).filter((x) => !p.ignored?.includes(x))), p.service, p.matches]).toLowerCase().includes(f.ipfText)));
-    return { ...d, objects, policies };
-  }).filter((d) => (d.objects.length || d.policies.length) && (!f.ipfWithPol || d.policies.length));
-}
 function renderIpResults() {
   renderIpPlaces();
-  let r = ipData; const devs = filterIp();
+  const r = ipData, devs = r.devices;
   const isFeed = (o) => o.kind === 'external';
   const nObj = devs.reduce((n, d) => n + d.objects.filter((o) => !isFeed(o)).length, 0), nPol = devs.reduce((n, d) => n + d.policies.length, 0);
   const nFeed = devs.reduce((n, d) => n + d.objects.filter(isFeed).length, 0);
   const totFeed = r.totals.feedEntries || 0;
-  const filtered = devs.length !== r.devices.length || nObj !== r.totals.objects || nFeed !== totFeed || nPol !== r.totals.policies;
   const found = [ipHasIps(r) && `${nObj} address objects`, totFeed && `${nFeed} threat feed entries`, `${nPol} policies`].filter(Boolean).join(', ');
   const left = r.leftOut ? ` · ${r.leftOut} ${r.leftOut === 1 ? 'policy' : 'policies'} left out by Ignore` : '';
-  const where = r.hostnames.length ? ` · searched only in ${esc(shortList(r.hostnames))}` : '';
+  const only = ipFilterText(r.filters);
+  const where = (only ? ` · only ${only}` : '') + (r.hostnames.length ? ` · searched only in ${esc(shortList(r.hostnames))}` : '');
   const narrowed = r.conditions.length > 1 || r.conditions[0].field !== 'any';
   $('#ipMsg').className = 'msg ' + (r.devices.length ? 'ok' : '');
   $('#ipMsg').innerHTML = !r.devices.length
-    ? `${ipQueryText(r.conditions)}: ${ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy matches'}${r.ignored.length ? `. Ignored: ${esc(shortList(r.ignored))}` : ''}${where}${left}.`
-    : `${ipQueryText(r.conditions)}: ${found} on ${devs.length} firewalls${filtered ? ` (filtered from ${r.totals.objects}${totFeed ? ` / ${totFeed}` : ''} / ${r.totals.policies} / ${r.totals.devices})` : ''}${r.broader ? ' · including broader networks' : ''}${where}${r.ignored.length ? ` · ignored: ${esc(shortList(r.ignored))}` : ''}${left}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
-      narrowed && ipHasIps(r) && !r.totals.policies && !r.leftOut && !$('#ipAny').checked ? '. No policy matches these conditions: tick “Include address all” to add broader networks and “all”' : ' — click a firewall to see its objects and policies'}.`;
-  r = { ...r, devices: devs };
+    ? `${ipQueryText(r.conditions)}: ${only ? 'nothing meets all of this' : ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy matches'}${r.ignored.length ? `. Ignored: ${esc(shortList(r.ignored))}` : ''}${where}${left}.`
+    : `${ipQueryText(r.conditions)}: ${found} on ${devs.length} firewalls${r.broader ? ' · including broader networks' : ''}${where}${r.ignored.length ? ` · ignored: ${esc(shortList(r.ignored))}` : ''}${left}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
+      narrowed && ipHasIps(r) && !r.totals.policies && !r.leftOut && !only && !$('#ipAny').checked ? '. No policy matches these conditions: tick “Include address all” to add broader networks and “all”' : ' — click a firewall to see its objects and policies'}.`;
     const summary = !r.devices.length ? '' : `<div class="wrap gap"><table data-ipsort="summary"><thead><tr><th scope="col">Firewall</th><th scope="col">Address objects</th><th scope="col">Policies</th><th scope="col">VDOMs</th></tr></thead><tbody>${
       r.devices.map((d) => `<tr><td><a href="#ipdev-${d.snapshotId}" data-ipdev="${d.snapshotId}"><b>${esc(d.hostname)}</b></a></td><td>${d.objects.filter((o) => !isFeed(o)).length}${
         d.objects.some(isFeed) ? ` <span class="tag">+${d.objects.filter(isFeed).length} in threat feeds</span>` : ''}</td><td><span class="pill ${d.policies.length ? 'ok' : ''}">${d.policies.length}</span></td><td>${ipList([...new Set([...d.objects.map((o) => o.vdom), ...d.policies.map((p) => p.vdom)])])}</td></tr>`).join('')
@@ -6104,10 +6104,7 @@ function renderIpResults() {
   sortIpTables($('#ipResults'));
   ipShown.devices = devs;
   renderIpExport();
-  if (!devs.length && r.totals.devices) $('#ipResults').innerHTML = '<p class="empty">No results match the filters.</p>';
 }
-IPF.forEach((id) => $('#' + id).addEventListener(id === 'ipfText' ? 'input' : 'change', debounce(() => ipData && renderIpResults(), 150)));
-$('#ipfReset').onclick = () => { IPF.forEach((id) => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = false; else el.value = ''; }); ipData && renderIpResults(); };
 function renderIpDevice(d) {
   const pols = d.policies;
   const addrs = d.objects.filter((o) => o.kind !== 'external');

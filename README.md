@@ -291,6 +291,9 @@ by **AND** or **OR**, as you choose:
   has the address some other way. A policy whose source or destination has nothing but ignored things is left
   out, however it was found, and the message above the results says how many were. In the other policies
   they are crossed out. It does not affect services.
+- **Only** narrows the results to a VDOM, action, status, kind of match (`exact`, `inside`, `broader`) or
+  text in the policy, or to firewalls with policies. It is part of the search: fill it in, then press
+  **Search**. With a kind of match, every address condition needs a match of that kind.
 - **AND** goes before **OR**: source A AND port 443 OR destination B finds (source A AND port 443) OR
   destination B. Conditions joined by AND share a bar at their left, and the line below them says how
   the search is read. A field can be used more than once.
@@ -302,7 +305,7 @@ by **AND** or **OR**, as you choose:
   start in evaluation order).
 
 **Export CSV** downloads the policies, the address objects or where they are configured, as shown:
-with the filters and the order on screen. The file opens in Excel.
+in the order on screen. The file opens in Excel.
 
 **Save this search** keeps what is filled in under a name, to run it again with one click. Saved
 searches are personal, also for read-only users; the same name again replaces the search.
@@ -805,7 +808,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/mitigation`                            | Risky policies of the newest backup per device and how to fix each one |
 | GET / POST | `/api/searches`                          | Your saved searches / save one. Body: `{ view, name, params }` with `view` = `iplookup` or `inventory` |
 | DELETE | `/api/searches/:id`                          | Delete one of your saved searches |
-| GET    | `/api/ip/places?c=&broader=1&fw=`            | Every setting of the newest backup per device that has any of the IPs or networks (lists); `fw` (hostname, repeatable) searches only those firewalls |
+| GET    | `/api/ip/places?c=&broader=1&fw=&vdom=&match=` | Every setting of the newest backup per device that has any of the IPs or networks (lists); `fw` (hostname, repeatable) searches only those firewalls |
 | POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
 | POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }`, with `scope: "vdom"` for external connectors of the VDOMs instead of global ones (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `feed`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
@@ -823,7 +826,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/routes/snapshots/:id?vdom=&type=&q=&limit=&format=csv` | Routes of one pull (`q` = IP / prefix or text) |
 | DELETE | `/api/routes/snapshots/:id`                  | Delete a stored routing table        |
 | GET    | `/api/routes/lookup?q=&mode=best\|covering\|inside&all=1` | Which route each firewall / VDOM uses for an IP or network |
-| GET    | `/api/inventory/iplookup?c=src:10.1.2.3&c=and:port:443&broader=1&any=1&all=1&skip=&nogroups=1&nofeeds=1&fw=` | Address objects with any of the IPs, and the policies that match the conditions `c=[and:\|or:][not:]field:values`, with `field` = `any`, `src`, `dst` or `port` (also `q=&src=&dst=&port=&op=and\|or`, all joined alike); `skip` (names), `nogroups` and `nofeeds` ignore objects, groups and threat feeds; `fw` (hostname, repeatable) searches only those firewalls; `any` includes the address `all`, `all` every snapshot |
+| GET    | `/api/inventory/iplookup?c=src:10.1.2.3&c=and:port:443&broader=1&any=1&all=1&skip=&nogroups=1&nofeeds=1&fw=&vdom=&action=&status=&match=&text=&withpol=1` | Address objects with any of the IPs, and the policies that match the conditions `c=[and:\|or:][not:]field:values`, with `field` = `any`, `src`, `dst` or `port` (also `q=&src=&dst=&port=&op=and\|or`, all joined alike); `skip` (names), `nogroups` and `nofeeds` ignore objects, groups and threat feeds; `fw` (hostname, repeatable) searches only those firewalls; `vdom`, `action` (`accept`, `deny`), `status` (`enable`, `disable`), `match` (`exact`, `inside`, `broader`), `text` and `withpol` narrow the results; `any` includes the address `all`, `all` every snapshot |
 | GET    | `/api/inventory/snapshots`                   | List inventory snapshots             |
 | GET    | `/api/inventory/snapshots/:id/:section`      | Rows of one section of a snapshot    |
 | GET    | `/api/inventory/snapshots/:id/xref/:section?vdom=&name=` | Settings, contents and where-used of one object (`name` = policy ID / route seq for policies) |

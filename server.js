@@ -14,7 +14,7 @@ const push = require('./lib/push');
 const playbook = require('./lib/playbook');
 const { compare, CHECKS } = require('./lib/audit');
 const { auditFile, mitigationFor, policiesFor, findIp } = require('./lib/auditstore');
-const { parseConditions, allIps } = require('./lib/criteria');
+const { parseConditions, parseFilters, allIps } = require('./lib/criteria');
 const { parseSkip } = require('./lib/ignore');
 const ipalongside = require('./lib/ipalongside');
 const compliance = require('./lib/compliance');
@@ -556,7 +556,8 @@ async function handle(req, res) {
     // A typing mistake is one error, not one per firewall.
     const ips = allIps(parseConditions(url.searchParams));
     if (!ips.length) return send(res, 200, { canChange: PUSH_ENABLED, ips, devices: [] }); // only ports
-    const ignore = { skip: parseSkip(url.searchParams.get('skip')), noFeeds: url.searchParams.get('nofeeds') === '1' };
+    const { vdom, match: wanted } = parseFilters(url.searchParams);
+    const ignore = { vdom, match: wanted, skip: parseSkip(url.searchParams.get('skip')), noFeeds: url.searchParams.get('nofeeds') === '1' };
     const byHost = new Map((await firewalls.list()).map((f) => [f.host, f.id]));
     const only = new Set(url.searchParams.getAll('fw').filter(Boolean).map((h) => h.toLowerCase()));
     const chosen = [...backupsByDevice()].filter(([device]) => !only.size || only.has(String(device).toLowerCase()));
@@ -593,7 +594,7 @@ async function handle(req, res) {
   if (m === 'GET' && p === '/api/inventory/iplookup') {
     const q = url.searchParams;
     try {
-      return send(res, 200, await iplookup.lookup(parseConditions(q), { hostnames: q.getAll('fw').filter(Boolean), all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1',
+      return send(res, 200, await iplookup.lookup(parseConditions(q), { filters: parseFilters(q), hostnames: q.getAll('fw').filter(Boolean), all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1',
         skip: parseSkip(q.get('skip')), noGroups: q.get('nogroups') === '1', noFeeds: q.get('nofeeds') === '1' }), req);
     } catch (err) {
       if (/^(Enter an IP|Invalid)/.test(err.message)) return send(res, 400, { error: err.message });
