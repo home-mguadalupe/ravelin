@@ -3,8 +3,8 @@
 ## 2026-12-24 — IP lookup: several IPs, source, destination and ports
 
 - **IP lookup** takes several IPs, networks and ranges at once, typed or pasted as a list.
-- New fields **Source IPs**, **Destination IPs** and **Destination ports**. A policy has to match every
-  field filled in (**AND**) or at least one (**OR**), with any of its values.
+- A search is a list of conditions on source, destination, either of them, or destination port, each
+  joined to the one above by **AND** or **OR**. A line below says how the search is read.
 - The result tables of **IP lookup** can be sorted by any column.
 - **Export CSV** in **IP lookup** and **Inventory**, with the filters and the order on screen.
 - **Include address all** also lists the address `all` and the policies using it. Negated fields are marked.

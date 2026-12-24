@@ -266,20 +266,26 @@ password, does not change the firewalls already set up with it.
 Type an IP or network to see, per firewall, where it is configured, the address objects
 that contain it and the policies using them.
 
-Several values can be searched at once: separate them with commas or spaces, or paste a list.
+A search is a list of conditions. Each one has a field and its values, and is joined to the one above
+by **AND** or **OR**, as you choose:
 
-| Field | Takes |
-|-------|-------|
-| IPs or networks | `10.1.2.3`, `10.1.2.0/24`, `10.1.2.0 255.255.255.0`, `10.1.2.10-10.1.2.20`, as source or destination |
-| Source IPs / Destination IPs | the same, only in that side of a policy |
-| Destination ports | `443`, `8000-8100`, `tcp/443`, `udp/53`: policies with a service that includes the port, directly, through service groups or with `ALL` |
+| Field | Values |
+|-------|--------|
+| Source or destination | `10.1.2.3`, `10.1.2.0/24`, `10.1.2.0 255.255.255.0`, `10.1.2.10-10.1.2.20` |
+| Source, Destination | the same, only in that side of a policy |
+| Destination port | `443`, `8000-8100`, `tcp/443`, `udp/53`: policies with a service that includes the port, directly, through service groups or with `ALL` |
 
-Within a field, **any** of its values is enough. **Between fields** chooses whether a policy has to
-match every field filled in (**AND**, the default) or at least one (**OR**). Click a column header of
-the results to sort (ascending → descending → original order; policies start in evaluation order). Up to 100
-values can be searched. To see everything that could apply to a connection, tick **Include address all**: it
-adds broader networks and the address `all`. A field that is negated in the policy is marked. VIPs
-used as a destination and policies by internet service are not matched.
+- Several values in one condition, separated by commas or pasted as a list, mean **any** of them. A
+  search can have up to 20 conditions and 100 values. Empty conditions are ignored.
+- **AND** goes before **OR**: source A AND port 443 OR destination B finds (source A AND port 443) OR
+  destination B. Conditions joined by AND share a bar at their left, and the line below them says how
+  the search is read. A field can be used more than once.
+- To see everything that could apply to a connection, tick **Include address all**: it adds broader
+  networks and the address `all`.
+- A field that is negated in the policy is marked. VIPs used as a destination and policies by internet
+  service are not matched.
+- Click a column header of the results to sort (ascending → descending → original order; policies
+  start in evaluation order).
 
 **Export CSV** downloads the policies, the address objects or where they are configured, as shown:
 with the filters and the order on screen. The file opens in Excel.
@@ -784,7 +790,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/mitigation`                            | Risky policies of the newest backup per device and how to fix each one |
 | GET / POST | `/api/searches`                          | Your saved searches / save one. Body: `{ view, name, params }` with `view` = `iplookup` or `inventory` |
 | DELETE | `/api/searches/:id`                          | Delete one of your saved searches |
-| GET    | `/api/ip/places?q=&src=&dst=&broader=1`      | Every setting of the newest backup per device that has any of the IPs or networks (lists) |
+| GET    | `/api/ip/places?c=&broader=1`                | Every setting of the newest backup per device that has any of the IPs or networks (lists) |
 | POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
 | POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }`, with `scope: "vdom"` for external connectors of the VDOMs instead of global ones (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `feed`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
@@ -802,7 +808,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/routes/snapshots/:id?vdom=&type=&q=&limit=&format=csv` | Routes of one pull (`q` = IP / prefix or text) |
 | DELETE | `/api/routes/snapshots/:id`                  | Delete a stored routing table        |
 | GET    | `/api/routes/lookup?q=&mode=best\|covering\|inside&all=1` | Which route each firewall / VDOM uses for an IP or network |
-| GET    | `/api/inventory/iplookup?q=&src=&dst=&port=&op=or&broader=1&any=1&all=1` | Address objects with any of the IPs, and the policies that match every field given (each one a list), or any of them with `op=or`; `any` includes the address `all`, `all` every snapshot |
+| GET    | `/api/inventory/iplookup?c=src:10.1.2.3&c=and:port:443&broader=1&any=1&all=1` | Address objects with any of the IPs, and the policies that match the conditions `c=[and:\|or:]field:values`, with `field` = `any`, `src`, `dst` or `port` (also `q=&src=&dst=&port=&op=and\|or`, all joined alike); `any` includes the address `all`, `all` every snapshot |
 | GET    | `/api/inventory/snapshots`                   | List inventory snapshots             |
 | GET    | `/api/inventory/snapshots/:id/:section`      | Rows of one section of a snapshot    |
 | GET    | `/api/inventory/snapshots/:id/xref/:section?vdom=&name=` | Settings, contents and where-used of one object (`name` = policy ID / route seq for policies) |

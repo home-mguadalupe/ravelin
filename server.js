@@ -14,7 +14,7 @@ const push = require('./lib/push');
 const playbook = require('./lib/playbook');
 const { compare, CHECKS } = require('./lib/audit');
 const { auditFile, mitigationFor, policiesFor, findIp } = require('./lib/auditstore');
-const { parseCriteria, allIps } = require('./lib/criteria');
+const { parseConditions, allIps } = require('./lib/criteria');
 const ipalongside = require('./lib/ipalongside');
 const compliance = require('./lib/compliance');
 const cve = require('./lib/cve');
@@ -549,10 +549,10 @@ async function handle(req, res) {
   }
 
   // Every setting of the newest backup of each device that has any of the IPs or networks in
-  // ?q=&src=&dst= (lists, all treated alike here): &broader=1
+  // the search (see parseConditions), however they are combined: &broader=1
   if (m === 'GET' && p === '/api/ip/places') {
     // A typing mistake is one error, not one per firewall.
-    const ips = allIps(parseCriteria(Object.fromEntries(url.searchParams)));
+    const ips = allIps(parseConditions(url.searchParams));
     if (!ips.length) return send(res, 200, { canChange: PUSH_ENABLED, ips, devices: [] }); // only ports
     const byHost = new Map((await firewalls.list()).map((f) => [f.host, f.id]));
     const devices = await Promise.all([...backupsByDevice()].map(async ([device, [b]]) => {
@@ -583,13 +583,12 @@ async function handle(req, res) {
     return send(res, 503, { error: 'Inventory database not configured (set DATABASE_URL)' });
   }
 
-  // IP / network lookup: address objects, and the policies using them. ?q=&src=&dst=&port= are
-  // lists: q is an address in any role, src / dst / port narrow the policies down
-  // (op=or: a policy needs only one of the fields).
+  // IP / network lookup: address objects, and the policies that match the
+  // conditions (see parseConditions).
   if (m === 'GET' && p === '/api/inventory/iplookup') {
     const q = url.searchParams;
     try {
-      return send(res, 200, await iplookup.lookup(Object.fromEntries(q), { all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1', or: q.get('op') === 'or' }), req);
+      return send(res, 200, await iplookup.lookup(parseConditions(q), { all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1' }), req);
     } catch (err) {
       if (/^(Enter an IP|Invalid)/.test(err.message)) return send(res, 400, { error: err.message });
       throw err;
