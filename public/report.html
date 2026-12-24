@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Compliance report</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c8102e' d='M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='m8.5 12 2.5 2.5 4.5-5'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%231b3a5c'/%3E%3Cpath fill='%23fff' d='M12 4l7 7-3.3 5-3.7-2-3.7 2L5 11z'/%3E%3Cpath stroke='%23fff' stroke-width='1.8' d='M4.5 19h15'/%3E%3C/svg%3E">
 <style>
   /* A report is printed on paper, so it stays light on screen too. */
   :root {
     color-scheme: light;
-    --fg:#18212b; --muted:#56606b; --line:#dfe4ea; --soft:#f4f6f9; --accent:#1b1b19;
+    --fg:#18212b; --muted:#56606b; --line:#dfe4ea; --soft:#f4f6f9; --accent:#1b3a5c;
     --ok:#17733a; --ok-soft:#e4f3e9; --warn:#9a6700; --warn-soft:#fbf1dc; --err:#b42318; --err-soft:#fdecea; --info:#1d4ed8; --info-soft:#e8effd;
     --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing:border-box; }
   body { margin:0; background:#e9edf1; color:var(--fg); font:13px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .bar { position:sticky; top:0; z-index:1; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:10px 16px; background:#131920; color:#f5f7fa; }
+  .bar { position:sticky; top:0; z-index:1; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:10px 16px; background:#1b3a5c; color:#f5f7fa; }
   .bar button { height:34px; padding:0 14px; border-radius:6px; border:1px solid #fff; background:#fff; color:#18212b; font:inherit; font-weight:600; cursor:pointer; }
   .bar button:focus-visible { outline:2px solid #6aa8ff; outline-offset:2px; }
   .bar span { color:#b6c0ca; font-size:12.5px; }

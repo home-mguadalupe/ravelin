@@ -4,40 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ravelin</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c8102e' d='M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='m8.5 12 2.5 2.5 4.5-5'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%231b3a5c'/%3E%3Cpath fill='%23fff' d='M12 4l7 7-3.3 5-3.7-2-3.7 2L5 11z'/%3E%3Cpath stroke='%23fff' stroke-width='1.8' d='M4.5 19h15'/%3E%3C/svg%3E">
 <script>
   // Set the theme before first paint (no light flash in dark mode): the saved choice, else the OS setting.
   {
     let t;
     try { t = localStorage.getItem('theme'); } catch {}
     document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    // The docked menu, as it was left.
+    try { document.documentElement.dataset.menu = localStorage.getItem('menu') || ''; } catch {}
   }
 </script>
+<link rel="preload" href="/assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  /* Neutral ink-on-paper palette. Colour is reserved for state: red, amber and green only
-     ever mean fail, review and pass, so the primary actions are ink, not a brand colour. */
+  @font-face { font-family:Archivo; src:url(/assets/archivo.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
+  /* The Prussian blue that fortress plans were inked in, on white. Red, amber and green only
+     ever mean fail, review and pass, so primary actions and selection are blue. */
   :root {
     color-scheme: light;
-    --bg:#fff; --surface:#fff; --surface-2:#f5f5f3; --fg:#1b1b19; --muted:#66655f; --line:#e6e5e1; --line-strong:#cdcbc5;
-    --accent:#1b1b19; --accent-hover:#3b3b37; --accent-soft:#ecebe6; --accent-fg:#fff; --link:#1d56c4;
-    --ok:#1a7f37; --ok-soft:#e7f4ea; --warn:#946200; --err:#c0281c; --err-soft:#fdecea; --info:#1d56c4;
-    --hl:#ffe27a; --focus:#2563eb; --focus-ring:rgb(37 99 235 / .28);
-    --overlay:0 0 0 1px rgb(0 0 0 / .04), 0 8px 28px rgb(0 0 0 / .14);
-    --radius:8px; --radius-sm:6px;
+    --bg:#fff; --surface:#fff; --surface-2:#f1f5f8; --fg:#14202b; --muted:#566574; --line:#dde4ea; --line-strong:#b9c5d0;
+    --accent:#1b3a5c; --accent-hover:#28527f; --accent-soft:#e1eaf3; --accent-fg:#fff; --link:#1f5c9e;
+    --ok:#1a7a3c; --ok-soft:#e6f4eb; --warn:#8f5f00; --err:#b8281c; --err-soft:#fdecea; --info:#1f5c9e;
+    --hl:#ffe27a; --focus:#2f74c0; --focus-ring:rgb(47 116 192 / .28); --plan:#1b3a5c;
+    --overlay:0 0 0 1px rgb(20 32 43 / .06), 0 10px 32px rgb(20 32 43 / .18);
+    --radius:4px; --radius-sm:4px;
+    --sans:Archivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono:ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg:#121211; --surface:#1a1a18; --surface-2:#20201e; --fg:#ecebe7; --muted:#a3a29b; --line:#2b2b28; --line-strong:#45453f;
-    --accent:#ecebe7; --accent-hover:#fff; --accent-soft:#2c2c28; --accent-fg:#121211; --link:#8ab4ff;
-    --ok:#5fce83; --ok-soft:#15301f; --warn:#e0b040; --err:#ff7b72; --err-soft:#3b1815; --info:#8ab4ff;
-    --hl:#6f5c0e; --focus:#6aa8ff; --focus-ring:rgb(106 168 255 / .35);
-    --overlay:0 0 0 1px rgb(255 255 255 / .06), 0 12px 32px rgb(0 0 0 / .55);
+    --bg:#0d1620; --surface:#14202c; --surface-2:#1a2836; --fg:#e6edf3; --muted:#9aabba; --line:#233342; --line-strong:#3d5163;
+    --accent:#a9c9ea; --accent-hover:#c6dcf3; --accent-soft:#22364a; --accent-fg:#0d1620; --link:#8dbcf0;
+    --ok:#63d08a; --ok-soft:#15332a; --warn:#e5b64c; --err:#ff8a7e; --err-soft:#3b1a1a; --info:#8dbcf0;
+    --hl:#6f5c0e; --focus:#7db4f0; --focus-ring:rgb(125 180 240 / .35); --plan:#12283f;
+    --overlay:0 0 0 1px rgb(255 255 255 / .07), 0 12px 32px rgb(0 0 0 / .55);
+  }
+  /* The docked menu is blue in both themes, and so is the header of a narrow window, where there
+     is no docked menu: same tokens, values for that ground. */
+  .rail, .topbar {
+    --bg:var(--plan); --surface:transparent; --surface-2:rgb(255 255 255 / .1); --fg:#f0f5fa; --muted:#b7c9db;
+    --line:#48688a; --line-strong:#6f8fb0; --accent-soft:rgb(255 255 255 / .16); --link:#d3e5f8; --focus:#a8d0fb;
+    --ok:#8fe0b0; --ok-soft:rgb(143 224 176 / .14); --warn:#f5c861; --err:#ff9e93; --err-soft:rgb(255 158 147 / .16);
+    background:var(--plan); color:var(--fg);
   }
   * { box-sizing: border-box; }
   /* Author display rules (button, .btns, flex rows) would otherwise beat the UA's [hidden] style. */
   [hidden] { display:none !important; }
-  body { margin:0; font:14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--fg); -webkit-font-smoothing:antialiased; }
+  body { margin:0; font:14px/1.5 var(--sans); word-spacing:.06em; background:var(--bg); color:var(--fg); -webkit-font-smoothing:antialiased; }
   a { color:var(--link); text-underline-offset:2px; }
   :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
@@ -45,8 +58,8 @@
   .skip:focus { top:10px; }
 
   /* ---------- header + side menu ---------- */
-  header { padding:0 16px; height:52px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); }
-  header .brand, .sidemenu .brand { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:650; letter-spacing:-.01em; white-space:nowrap; }
+  header { padding:0 16px; height:52px; display:flex; align-items:center; gap:10px; }
+  header .brand, .sidemenu .brand { display:flex; align-items:center; gap:9px; font-size:16px; font-weight:680; letter-spacing:-.015em; white-space:nowrap; }
   header .brand svg, .sidemenu .brand svg { width:20px; height:20px; flex:none; }
   header .crumb { color:var(--muted); font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
   header .crumb::before { content:"/"; margin-right:10px; color:var(--line-strong); }
@@ -64,11 +77,11 @@
   @starting-style { dialog.sidemenu[open] { transform:translateX(-100%); } }
   .sidemenu-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 10px 9px 18px; border-bottom:1px solid var(--line); }
   .sidemenu nav { flex:1; overflow-y:auto; padding:8px 10px 16px; display:flex; flex-direction:column; }
-  .sidemenu nav h3 { margin:16px 10px 4px; font-size:11.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
-  .sidemenu nav a { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:var(--radius-sm); color:var(--fg); text-decoration:none; font-size:14px; }
+  .sidemenu nav h3 { margin:18px 10px 4px; font-size:12.5px; font-weight:500; letter-spacing:0; color:var(--muted); }
+  .sidemenu nav a { display:flex; align-items:baseline; gap:10px; padding:7px 10px; border-radius:var(--radius-sm); color:var(--fg); text-decoration:none; font-size:14px; }
   .sidemenu nav a:hover { background:var(--surface-2); }
   .sidemenu nav a[aria-current="page"] { background:var(--accent-soft); font-weight:600; }
-  .sidemenu nav .count { color:var(--muted); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .sidemenu nav .count { margin-left:auto; color:var(--muted); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
   .sidemenu-foot { border-top:1px solid var(--line); padding:12px 18px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   .sidemenu-foot .who { flex:1 1 100%; display:grid; font-size:13px; min-width:0; }
   .sidemenu-foot .who strong { overflow:hidden; text-overflow:ellipsis; }
@@ -78,16 +91,36 @@
   body[data-role="viewer"] .admin-only { display:none !important; }
   :root[data-theme="dark"] .theme-btn .sun { display:block; }
 
+  .sidemenu nav a svg { width:18px; height:18px; flex:none; align-self:center; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--muted); }
+  .sidemenu nav a[aria-current="page"] svg { color:var(--fg); }
+
+  /* From 1100px the menu is docked beside the page; the menu button folds it away. Below that it
+     is the modal dialog. */
+  .rail { display:none; }
+  @media (min-width:1100px) {
+    body { display:grid; grid-template-columns:minmax(0, 1fr); grid-template-rows:auto 1fr; min-height:100dvh; }
+    :root:not([data-menu="folded"]) body { grid-template-columns:236px minmax(0, 1fr); }
+    :root:not([data-menu="folded"]) body > header, :root:not([data-menu="folded"]) main { grid-column:2; }
+    :root:not([data-menu="folded"]) .rail { grid-area:1 / 1 / 3 / 2; position:sticky; top:0; height:100dvh; display:flex; flex-direction:column; }
+    :root:not([data-menu="folded"]) header .brand { display:none; }
+    :root:not([data-menu="folded"]) header .crumb { display:none; } /* the menu beside it says where you are */
+    .rail .sidemenu-head { height:52px; padding:0 20px; border-bottom:none; }
+    .rail .sidemenu-foot { padding:12px 20px 16px; border-color:var(--line); }
+    .rail #menuClose { display:none; }
+    main { width:100%; }
+    :root:not([data-menu="folded"]) main { padding:8px 32px 64px; }
+  }
+
   /* ---------- layout + base controls ---------- */
-  main { max-width:1180px; margin:0 auto; padding:32px 24px 64px; }
+  main { max-width:1280px; margin:0 auto; padding:32px 24px 64px; }
   main:focus { outline:none; }
   main.wide { max-width:1800px; }
-  .view { display:grid; gap:36px; }
+  .view { display:grid; grid-template-columns:minmax(0, 1fr); gap:36px; }
   .view[hidden] { display:none; }
   section { min-width:0; }
   .view > section:not([hidden]) ~ section { padding-top:32px; border-top:1px solid var(--line); }
   h1, h2, h3 { letter-spacing:-.012em; }
-  h2 { margin:0 0 14px; font-size:18px; font-weight:620; line-height:1.3; }
+  h2 { margin:0 0 14px; font-size:21px; font-weight:660; line-height:1.25; letter-spacing:-.01em; }
   .head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; }
   .head h2 { margin:0; }
   form { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; align-items:end; }
@@ -154,7 +187,8 @@
   .msg.ok { background:var(--ok-soft); } .msg.err { background:var(--err-soft); }
   .empty, .muted { color:var(--muted); }
   td.empty { text-align:center; padding:40px 12px; }
-  .wrap { overflow-x:auto; }
+  /* positioned, so the visually hidden headings inside scroll with the table instead of widening the page */
+  .wrap { overflow-x:auto; position:relative; }
   .toolbar { display:flex; flex-wrap:wrap; gap:10px 12px; align-items:end; margin-bottom:14px; }
   .toolbar label { min-width:170px; }
   .toolbar label.check { min-width:0; }
@@ -164,6 +198,7 @@
   .tag { display:inline-block; padding:0 5px; border-radius:4px; border:1px solid var(--line-strong); font-size:11.5px; line-height:17px; white-space:nowrap; color:var(--muted); }
   .down { color:var(--err); }
   mark { background:var(--hl); color:inherit; border-radius:2px; padding:0 1px; }
+  .mono, code, pre, .kv { word-spacing:0; }
   kbd { font:11px var(--mono); border:1px solid var(--line-strong); border-radius:4px; padding:0 4px; background:var(--surface-2); color:var(--muted); }
   .loading { opacity:.45; pointer-events:none; transition:opacity .15s; }
 
@@ -234,24 +269,51 @@
   .catadd { display:flex; gap:8px; align-items:flex-end; }
   .catadd label { flex:1; min-width:0; }
   .fwname b { display:block; font-weight:600; }
-  .fwname .mono { color:var(--muted); font-size:12px; }
+  .fwname .mono { color:var(--muted); font:inherit; font-size:12.5px; }
   .age { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; color:var(--fg); }
   .age::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--dot, var(--muted)); flex:none; }
   .age.fresh { --dot:var(--ok); } .age.stale { --dot:var(--warn); } .age.old, .age.never { --dot:var(--err); }
   td.num { font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--muted); }
 
   /* ---------- overview ---------- */
-  .attn { list-style:none; margin:0; padding:0; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
-  .attn:empty { display:none; }
-  .attn li + li { border-top:1px solid var(--line); }
-  .attn a { display:grid; grid-template-columns:7px minmax(110px, 190px) minmax(0, 1fr) auto; gap:2px 12px; align-items:baseline; padding:9px 14px; color:inherit; text-decoration:none; }
+  #ovTitle { font-size:clamp(24px, 2.6vw, 30px); font-weight:650; line-height:1.15; text-wrap:balance; }
+  /* One row per problem, with the firewalls that have it: the same fix usually goes to several. */
+  .probs { list-style:none; margin:0; padding:0; border-top:1px solid var(--line-strong); }
+  .probs > li { display:grid; grid-template-columns:minmax(220px, 340px) minmax(0, 1fr); gap:8px 28px; padding:16px 0; border-bottom:1px solid var(--line); }
+  .prob { display:grid; grid-template-columns:18px minmax(0, 1fr); gap:0 12px; align-content:start; }
+  .prob svg { width:18px; height:18px; margin-top:2px; fill:var(--dot); }
+  .prob b { font-size:15.5px; font-weight:640; line-height:1.4; }
+  .prob span { grid-column:2; color:var(--muted); font-size:13px; }
+  .lv-err { --dot:var(--err); } .lv-warn { --dot:var(--warn); } .lv-ok { --dot:var(--ok); }
+  .on { display:flex; flex-wrap:wrap; align-content:start; gap:8px; margin:0; padding:0; list-style:none; }
+  .on a { display:flex; align-items:center; gap:10px; min-height:34px; padding:0 11px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); color:var(--fg); text-decoration:none; font-weight:500; }
+  .on a:hover { background:var(--accent-soft); border-color:var(--accent); }
+  .on li { max-width:100%; }
+  .on a > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .on b { flex:none; font-weight:700; font-variant-numeric:tabular-nums; color:var(--dot); }
+  .on small { max-width:44ch; font-size:13px; color:var(--muted); }
+  .on button { height:34px; }
+
+  .fwcell { display:grid; grid-template-columns:18px minmax(0, 1fr); gap:0 10px; align-items:start; }
+  .fwcell svg { width:18px; height:18px; margin-top:2px; fill:var(--dot); }
+  .fwcell .cats { grid-column:2; }
+  .fwcell .mono { grid-column:2; }
+  /* findings by severity, to one scale for the whole fleet */
+  .mix { display:flex; gap:1px; height:10px; min-width:110px; }
+  .mix i { flex:0 0 auto; background:var(--c); }
+  .mix .critical { --c:var(--err); } .mix .high { --c:color-mix(in oklab, var(--err) 55%, var(--bg)); }
+  .mix .medium { --c:color-mix(in oklab, var(--warn) 60%, var(--bg)); } .mix .low { --c:var(--line-strong); }
+
+  .attn { list-style:none; margin:0; padding:0; border-top:1px solid var(--line-strong); }
+  .attn > li { border-bottom:1px solid var(--line); }
+  .attn > li:last-child, .probs > li:last-child, .ovtab tbody tr:last-child > td { border-bottom:none; }
+  .attn a { display:grid; grid-template-columns:7px minmax(110px, 190px) minmax(0, 1fr) auto; gap:2px 12px; align-items:baseline; padding:10px 12px; color:inherit; text-decoration:none; }
   .attn a:hover { background:var(--surface-2); }
   .attn a:focus-visible { outline-offset:-2px; }
-  .attn .dot { width:7px; height:7px; border-radius:50%; background:var(--muted); align-self:center; }
-  .attn .lv-err { background:var(--err); } .attn .lv-warn { background:var(--warn); } .attn .lv-info { background:var(--info); }
-  .attn b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .attn .dot { width:7px; height:7px; border-radius:50%; background:var(--dot, var(--muted)); align-self:center; }
+  .attn .lv-info { --dot:var(--info); }
+  .attn b { font-weight:620; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .attn .go { color:var(--muted); font-size:12.5px; white-space:nowrap; }
-  .attn a:hover .go { color:var(--link); }
   .ovtab td { vertical-align:middle; }
   .ovtab td.n, .ovtab th.n { text-align:right; font-variant-numeric:tabular-nums; }
   .ovtab td.n.zero, .ovtab td.none { color:var(--muted); opacity:.6; }
@@ -260,6 +322,10 @@
   .ovtab td a:hover { text-decoration:underline; }
   .ovtab td a.score:hover { text-decoration:none; }
   .ovtab td a.score:hover b { text-decoration:underline; }
+  @media (max-width: 760px) {
+    .probs > li { grid-template-columns:minmax(0, 1fr); }
+    .on { padding-left:30px; }
+  }
   @media (max-width: 600px) {
     .attn a { grid-template-columns:7px minmax(0, 1fr); }
     .attn a > :nth-child(n+3) { grid-column:2; }
@@ -361,17 +427,17 @@
   .emptystate button { margin-top:14px; }
   .invnote { padding:8px 2px 0; font-size:12px; color:var(--muted); display:flex; flex-wrap:wrap; gap:4px 14px; }
   .invnote:empty { display:none; }
-  .sidemenu-head .tools { display:flex; gap:4px; flex:none; }
+  .drawer-head .tools { display:flex; gap:4px; flex:none; }
   .copied { color:var(--ok) !important; }
 
   /* ---------- detail drawer ---------- */
   .drawer { position:fixed; top:0; right:0; bottom:0; z-index:20; width:min(560px, 100vw); display:flex; flex-direction:column; background:var(--surface); box-shadow:var(--overlay); animation:slide-in .16s ease-out; }
   .drawer[hidden] { display:none; }
   @keyframes slide-in { from { transform:translateX(16px); opacity:0; } }
-  .sidemenu-head { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--line); }
-  .sidemenu-head .eyebrow { font-size:12px; font-weight:500; color:var(--muted); }
-  .sidemenu-head h3 { margin:1px 0 2px; font-size:17px; font-weight:620; overflow-wrap:anywhere; }
-  .sidemenu-head h3:focus { outline:none; }
+  .drawer-head { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--line); }
+  .drawer-head .eyebrow { font-size:12px; font-weight:500; color:var(--muted); }
+  .drawer-head h3 { margin:1px 0 2px; font-size:17px; font-weight:620; overflow-wrap:anywhere; }
+  .drawer-head h3:focus { outline:none; }
   #detMeta { font-size:12px; color:var(--muted); }
   .drawer-body { flex:1; overflow:auto; padding:16px 20px 32px; }
   .kv { display:grid; grid-template-columns:minmax(110px, max-content) minmax(0, 1fr); gap:5px 16px; margin:0; font:12px/1.5 var(--mono); }
@@ -503,7 +569,7 @@
   .pick-q { padding:10px 12px; }
   .pick-q input { width:100%; }
   .pick-list { flex:1; overflow:auto; padding:0 6px 8px; }
-  .pick-gh { position:sticky; top:0; padding:6px 8px 4px; background:var(--surface); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .pick-gh { position:sticky; top:0; padding:6px 8px 4px; background:var(--surface); font-size:12.5px; font-weight:600; color:var(--muted); }
   .pick .opt { display:flex; align-items:center; gap:8px; min-height:30px; padding:0 8px; border-radius:var(--radius-sm); font-size:13.5px; cursor:pointer; }
   .pick .opt > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pick .opt:hover, .pick .opt.active { background:var(--surface-2); }
@@ -535,6 +601,7 @@
     button, input:not([type=checkbox]), select { height:38px; }
     button.small, .seg button, .chip button, .vdhead button { height:32px; }
     .toolbar label, .toolbar .narrow { min-width:0; width:auto; flex:1 1 100%; }
+    .toolbar select { width:100%; min-width:0; }
     .filters > * { flex:1 1 140px; }
     .filters select, #fwBtn { max-width:none; width:100%; }
     .filters .searchbox { flex-basis:100%; }
@@ -544,6 +611,9 @@
     *, *::before, *::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
   }
   @media (forced-colors: active) {
+    .prob svg, .fwcell svg { fill:CanvasText; }
+    .rail { border-right:1px solid CanvasText; }
+    .mix { forced-color-adjust:none; }
     .dev.active, #invTable tbody tr.item.open { outline:2px solid Highlight; }
     .secnav button[aria-current="true"] { outline:2px solid Highlight; }
     .sidemenu nav a[aria-current="page"] { outline:2px solid Highlight; }
@@ -671,18 +741,18 @@
   .mitcols h4 { margin:0 0 4px; font-size:12.5px; }
   .mitcols ul, .mitcols ol { margin:0; padding-left:18px; display:grid; gap:3px; }
   .secfind .mitundo summary, .secfind .mitundo[open] > summary { padding:2px 0; background:none; border:none; font-size:12.5px; color:var(--muted); }
-  .mitwhy { color:var(--fg); font-family:system-ui, sans-serif; }
+  .mitwhy { color:var(--fg); font-family:var(--sans); }
   .mitpath { padding:10px 14px 0; font:12.5px/1.6 var(--mono); color:var(--muted); overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
-  <button type="button" class="menu-btn" id="menuBtn" aria-haspopup="dialog" aria-controls="sidemenu" aria-label="Open menu" title="Menu">
+<header id="topbar">
+  <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu" title="Menu">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
   <div class="brand">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z"/><path fill="none" stroke="var(--bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 21.5 11.5 17 18l-5-2.7L7 18l-4.5-6.5z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M2 21.5h20"/></svg>
     <span class="brand-name">Ravelin</span>
   </div>
   <span class="crumb" id="viewTitle" aria-hidden="true"></span>
@@ -691,11 +761,12 @@
     <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
   </button>
 </header>
-<!-- Side menu: a native modal, so focus is trapped, the page is inert and Esc closes it. -->
-<dialog class="sidemenu" id="sidemenu" aria-label="Menu" closedby="any">
+<!-- The menu. Docked in the rail on a wide window; on a narrow one placeMenu() moves its contents
+     to the dialog, a native modal, so focus is trapped, the page is inert and Esc closes it. -->
+<aside class="rail sidemenu" id="rail" aria-label="Menu">
   <div class="sidemenu-head">
     <div class="brand">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z"/><path fill="none" stroke="var(--surface)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 21.5 11.5 17 18l-5-2.7L7 18l-4.5-6.5z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M2 21.5h20"/></svg>
       Ravelin
     </div>
     <button type="button" class="icon-btn" id="menuClose" aria-label="Close menu" title="Close">
@@ -703,48 +774,49 @@
     </button>
   </div>
   <nav id="nav" aria-label="Main">
-    <a href="#overview" data-view="overview">Overview</a>
+    <a href="#overview" data-view="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v3h-7zM13 11h7v8h-7zM4 14h7v5H4z"/></svg>Overview</a>
     <h3>Devices</h3>
-    <a href="#firewalls" data-view="firewalls">Firewalls<span class="count" id="fwCount"></span></a>
-    <a href="#backups" data-view="backups">Backups<span class="count" id="bkCount"></span></a>
+    <a href="#firewalls" data-view="firewalls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 9.7h16M4 14.3h16M12 5v4.7M8 9.7v4.6M16 9.7v4.6M12 14.3V19"/></svg>Firewalls<span class="count" id="fwCount"></span></a>
+    <a href="#backups" data-view="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v4H4zM5.5 9v10h13V9M10 13h4"/></svg>Backups<span class="count" id="bkCount"></span></a>
     <h3>Look up</h3>
-    <a href="#inventory" data-view="inventory">Inventory<span class="count" id="invCount" hidden></span></a>
-    <a href="#iplookup" data-view="iplookup">IP lookup</a>
+    <a href="#inventory" data-view="inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Inventory<span class="count" id="invCount" hidden></span></a>
+    <a href="#iplookup" data-view="iplookup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4 4"/></svg>IP lookup</a>
     <h3>Assess</h3>
-    <a href="#security" data-view="security">Security<span class="count" id="secCount" hidden></span></a>
-    <a href="#cves" data-view="cves">CVEs<span class="count" id="cveCount" hidden></span></a>
-    <a href="#feeds" data-view="feeds">Threat feeds<span class="count" id="tfCount" hidden></span></a>
-    <a href="#compliance" data-view="compliance">Compliance</a>
-    <a href="#mitigation" data-view="mitigation">Mitigation<span class="count" id="mitCount" hidden></span></a>
-    <a href="#policies" data-view="policies">Policies<span class="count" id="polCount" title="Disabled policies and policies with an expired schedule" hidden></span></a>
+    <a href="#security" data-view="security"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6z"/></svg>Security<span class="count" id="secCount" hidden></span></a>
+    <a href="#cves" data-view="cves"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.5H3zM12 10v4M12 16.8v.01"/></svg>CVEs<span class="count" id="cveCount" hidden></span></a>
+    <a href="#feeds" data-view="feeds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18.5h.01M5 12a6.5 6.5 0 0 1 6.5 6.5M5 5.5a13 13 0 0 1 13 13"/></svg>Threat feeds<span class="count" id="tfCount" hidden></span></a>
+    <a href="#compliance" data-view="compliance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 12l2 2 4-4"/></svg>Compliance</a>
+    <a href="#mitigation" data-view="mitigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5a4 4 0 0 0-4.9 5.2L4 16.3 7.7 20l5.6-5.6a4 4 0 0 0 5.2-4.9l-2.5 2.5-3-3z"/></svg>Mitigation<span class="count" id="mitCount" hidden></span></a>
+    <a href="#policies" data-view="policies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h7M4 17h7M15 14l5 5M20 14l-5 5"/></svg>Policies<span class="count" id="polCount" title="Disabled policies and policies with an expired schedule" hidden></span></a>
     <h3 class="admin-only">Administration</h3>
-    <a href="#push" data-view="push" class="admin-only">Push</a>
-    <a href="#users" data-view="users" class="admin-only">Users</a>
+    <a href="#push" data-view="push" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5M5 3h14"/></svg>Push</a>
+    <a href="#users" data-view="users" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2 .8 3 2.8 3 5.5"/></svg>Users</a>
   </nav>
   <div class="sidemenu-foot">
     <div class="who"><strong id="meName"></strong><span id="meRole"></span></div>
     <button type="button" class="small" id="accountBtn" aria-haspopup="dialog">Change password</button>
     <button type="button" class="small" id="logoutBtn">Log out</button>
   </div>
-</dialog>
+</aside>
+<dialog class="sidemenu" id="sidemenu" aria-label="Menu" closedby="any"></dialog>
 <main id="main" tabindex="-1">
 <div class="view" data-view="overview" hidden>
   <section aria-labelledby="ovTitle">
     <div class="page-head">
       <div>
-        <h2 id="ovTitle">Overview</h2>
+        <h2 id="ovTitle" aria-live="polite">Overview</h2>
         <div class="sub" id="ovSub"></div>
       </div>
       <div class="btns"><button type="button" id="ovReload">Refresh</button></div>
     </div>
     <div class="catbar" id="ovCats" role="group" aria-label="Filter by category" hidden></div>
     <div id="ovMsg" class="msg empty" role="status" aria-live="polite"></div>
-    <ul class="attn" id="ovAttn" aria-label="Needs attention"></ul>
+    <ul class="probs" id="ovAttn" aria-label="Problems, most urgent first" hidden></ul>
   </section>
   <section aria-labelledby="ovFleetTitle" id="ovFleetSec" hidden>
     <h2 id="ovFleetTitle">Firewalls</h2>
     <div class="wrap"><table class="ovtab">
-      <thead><tr><th scope="col">Firewall</th><th scope="col">Last backup</th><th scope="col" class="n">Critical</th><th scope="col" class="n">High</th><th scope="col" class="n">Medium</th><th scope="col" class="n" title="Security-relevant changes in the last 7 days">Changes (7 d)</th><th scope="col" id="ovFwkHead">Compliance</th><th scope="col" class="n" title="Policies the Mitigation tab has a fix for">Risky policies</th></tr></thead>
+      <thead><tr><th scope="col">Firewall</th><th scope="col">Findings</th><th scope="col" class="n">Critical</th><th scope="col" class="n">High</th><th scope="col" class="n">Medium</th><th scope="col" class="n" title="CVEs known to be used in attacks that affect its version">Exploited CVEs</th><th scope="col" id="ovFwkHead">Compliance</th><th scope="col" class="n" title="Policies the Mitigation tab has a fix for">Risky policies</th><th scope="col" class="n" title="Security-relevant changes in the last 7 days">Changes (7 d)</th><th scope="col">Last backup</th></tr></thead>
       <tbody id="ovBody"></tbody>
     </table></div>
   </section>
@@ -886,8 +958,8 @@
       <div class="invnote" id="invNote"></div>
     </section>
   </div>
-  <aside class="sidemenu" id="invDetail" aria-labelledby="detTitle" hidden>
-    <div class="sidemenu-head">
+  <aside class="drawer" id="invDetail" aria-labelledby="detTitle" hidden>
+    <div class="drawer-head">
       <div>
         <div class="eyebrow" id="detKind"></div>
         <h3 id="detTitle" tabindex="-1"></h3>
@@ -1522,17 +1594,44 @@ function showView() {
   if (view === 'mitigation') applyMitState(params);
   if (view === 'policies') applyPolState(params);
 }
+// Fires for links to another hash as well as for back and forward, so `hashchange` is not needed.
 window.addEventListener('popstate', showView);
 
 // ---------- side menu ----------
+const wideMenu = matchMedia('(min-width:1100px)');
+const menuFolded = () => document.documentElement.dataset.menu === 'folded';
+function placeMenu() {
+  const from = wideMenu.matches ? $('#sidemenu') : $('#rail');
+  const to = wideMenu.matches ? $('#rail') : $('#sidemenu');
+  if ($('#sidemenu').open) $('#sidemenu').close();
+  to.append(...from.childNodes);
+  $('#topbar').classList.toggle('topbar', !wideMenu.matches);
+  const b = $('#menuBtn');
+  b.setAttribute('aria-controls', to.id);
+  if (wideMenu.matches) {
+    b.removeAttribute('aria-haspopup');
+    b.setAttribute('aria-expanded', !menuFolded());
+  } else {
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.removeAttribute('aria-expanded');
+  }
+}
+wideMenu.addEventListener('change', placeMenu);
+placeMenu();
 $('#menuBtn').onclick = () => {
+  if (wideMenu.matches) {
+    const m = menuFolded() ? '' : 'folded';
+    document.documentElement.dataset.menu = m;
+    try { localStorage.setItem('menu', m); } catch {}
+    $('#menuBtn').setAttribute('aria-expanded', !m);
+    return;
+  }
   $('#sidemenu').showModal();
   ($('#nav a[aria-current="page"]') || $('#nav a')).focus();
 };
 $('#menuClose').onclick = () => $('#sidemenu').close();
-// Picking the view already shown fires no hashchange, so close here too.
+// Picking the view already shown may not re-render it, so close here too.
 $('#nav').addEventListener('click', (e) => { if (e.target.closest('a')) $('#sidemenu').close(); });
-window.addEventListener('hashchange', showView);
 
 // "/" focuses the search box of the current view, Esc clears it.
 document.addEventListener('keydown', (e) => {
@@ -5455,6 +5554,33 @@ async function applyOverview() {
   renderOverview();
 }
 
+// A ravelin seen from above, as in the logo: the mark for a firewall's or a problem's state.
+const RAVELIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22.5 12.5 17.5 20.5 12 17.5l-5.5 3L1.5 12.5z"/></svg>';
+// What can be wrong, most urgent first.
+const PROBLEMS = {
+  never: ['err', 'Never backed up', 'There is no copy of the configuration and nothing can be checked.'],
+  unread: ['err', 'Newest backup could not be read', 'Nothing can be checked until there is a good one.'],
+  exploited: ['err', 'CVEs used in real attacks', 'They affect the installed FortiOS version. Update these first.'],
+  critical: ['err', 'Critical findings', 'Settings that leave the firewall exposed.'],
+  job: ['err', 'Automatic job failed', 'The last scheduled run did not finish.'],
+  stale: ['err', 'No backup for over a week', 'Everything else on this page is as old as the backup.'],
+  high: ['err', 'High findings', 'Weak settings to fix after the critical ones.'],
+  urgent: ['err', 'Critical and high CVEs', 'The backup does not rule them out for the installed version.'],
+  exposed: ['warn', 'CVEs in features in use', 'Lower severity, but the affected feature is configured.'],
+  fresh: ['warn', 'New findings this week', 'They were not in the backup before.'],
+  jobwarn: ['warn', 'Automatic job warning', 'The last scheduled run finished with a warning.'],
+};
+const PROBLEM_FWS = 12; // firewalls shown per problem before "more"
+$('#ovAttn').onclick = (e) => {
+  const b = e.target.closest('[data-more]');
+  if (!b) return;
+  const list = b.closest('ul');
+  const first = list.querySelector('li[hidden]');
+  for (const li of list.querySelectorAll('li[hidden]')) li.hidden = false;
+  b.parentElement.remove();
+  first.querySelector('a').focus();
+};
+
 function renderOverview() {
   const { fwList, auto, audit, comp, mitig, cves } = ovData;
   renderCatBar('ovCats', fwList);
@@ -5478,7 +5604,9 @@ function renderOverview() {
   const hasRows = rows.length > 0;
   $('#ovFleetSec').hidden = !hasRows;
   if (!hasRows) {
+    $('#ovTitle').textContent = 'Overview';
     $('#ovSub').textContent = '';
+    $('#ovAttn').hidden = true;
     $('#ovMsg').className = 'msg empty';
     $('#ovMsg').innerHTML = me.role === 'admin' ? 'No firewalls yet. <a href="#firewalls">Add one</a> to get started.' : 'No firewalls yet.';
     $('#ovAttn').innerHTML = '';
@@ -5489,60 +5617,82 @@ function renderOverview() {
   const fresh = rows.filter((r) => r.a && Date.now() - new Date(r.a.takenAt) < 864e5).length;
   $('#ovSub').textContent = [`${plural(rows.length, 'firewall')} · ${fresh} backed up in the last 24 h`, auto ? scheduleText(auto) : ''].filter(Boolean).join(' · ');
 
-  // --- needs attention
-  const attn = [];
+  // --- problems: { kind: [{ r, n, text, href }] }
+  const found = {};
   for (const r of rows) {
-    const add = (lv, text, href, go) => attn.push({ lv, fw: r.name, text, href, go });
+    r.lv = 'ok';
+    const add = (kind, href, n, text) => {
+      (found[kind] ||= []).push({ r, n, text, href });
+      if (r.lv !== 'err') r.lv = PROBLEMS[kind][0];
+    };
     const sec = r.a && `#security?fw=${encodeURIComponent(r.a.file)}`;
-    if (!r.a) add('err', 'Never backed up', '#firewalls', 'Firewalls');
-    else if (r.a.error) add('err', `Newest backup could not be read: ${r.a.error}`, '#backups', 'Backups');
+    if (!r.a) add('never', '#firewalls');
+    else if (r.a.error) add('unread', '#backups', 0, r.a.error);
     else {
-      if (!r.removed && Date.now() - new Date(r.a.takenAt) >= WEEK_MS) add('err', `Last backup ${ago(r.a.takenAt)}`, '#firewalls', 'Firewalls');
+      if (!r.removed && Date.now() - new Date(r.a.takenAt) >= WEEK_MS) add('stale', '#firewalls', 0, ago(r.a.takenAt));
       const { critical, high } = r.a.counts;
-      if (critical || high) {
-        add('err', `${[critical && `${critical} critical`, high && `${high} high`].filter(Boolean).join(' and ')} finding${critical + high === 1 ? '' : 's'}`, `${sec}&sev=high`, 'Security');
-      }
+      if (critical) add('critical', `${sec}&sev=critical`, critical);
+      if (high) add('high', `${sec}&sev=high`, high);
       const fresh7 = (r.a.changes || []).filter((c) => Date.now() - new Date(c.to) < WEEK_MS).reduce((n, c) => n + c.newFindings.length, 0);
-      if (fresh7) add('warn', `${plural(fresh7, 'new finding')} in the last 7 days`, sec, 'Security');
+      if (fresh7) add('fresh', sec, fresh7);
     }
     if (r.v?.counts) {
       const { urgent, exploited, exposed } = r.v.counts;
       const href = `#cves?fw=${encodeURIComponent(r.a.file)}`;
-      if (exploited) add('err', `${plural(exploited, 'CVE')} exploited in the wild affect${exploited === 1 ? 's' : ''} FortiOS ${r.v.device.version}`, href, 'CVEs');
-      if (urgent) add('err', `${plural(urgent, 'critical / high CVE')} for FortiOS ${r.v.device.version} not ruled out by the backup`, `${href}&sev=high`, 'CVEs');
-      else if (exposed) add('warn', `${plural(exposed, 'CVE')} for FortiOS ${r.v.device.version} in features that are in use`, `${href}&vd=exposed`, 'CVEs');
+      if (exploited) add('exploited', href, exploited);
+      if (urgent) add('urgent', `${href}&sev=high`, urgent);
+      else if (exposed) add('exposed', `${href}&vd=exposed`, exposed);
     }
     const job = r.id && auto?.results?.[r.id];
     if (job && (!job.ok || job.warning)) {
-      add(job.ok ? 'warn' : 'err', `${job.kind === 'backup' ? 'Automatic backup' : 'Routing table refresh'} ${job.ok ? '' : 'failed '}${ago(job.at)}: ${job.error || job.warning}`, '#firewalls', 'Firewalls');
+      add(job.ok ? 'jobwarn' : 'job', '#firewalls', 0, `${job.kind === 'backup' ? 'Backup' : 'Routing table'}, ${ago(job.at)}: ${job.error || job.warning}`);
     }
   }
-  attn.sort((a, b) => (a.lv === 'err' ? 0 : 1) - (b.lv === 'err' ? 0 : 1));
-  if (attn.length) {
+  const kinds = Object.keys(PROBLEMS).filter((k) => found[k]);
+  const hit = rows.filter((r) => r.lv !== 'ok').length;
+  const checked = kinds.length || audit;
+  $('#ovTitle').textContent = kinds.length ? `${plural(kinds.length, 'problem')} to fix on ${hit === rows.length && hit > 1 ? `all ${hit} firewalls` : plural(hit, 'firewall')}`
+    : checked ? 'Nothing needs attention' : 'Overview';
+  if (checked) {
     $('#ovMsg').className = 'msg';
-    $('#ovMsg').textContent = `${plural(attn.length, 'item')} need${attn.length === 1 ? 's' : ''} attention`;
-  } else if (audit) setMsg($('#ovMsg'), true, 'Nothing needs attention.');
-  else setMsg($('#ovMsg'), false, 'Could not check the backups.');
-  $('#ovAttn').innerHTML = attn.map((x) => `<li><a href="${esc(x.href)}"><span class="dot lv-${x.lv}"></span><b>${esc(x.fw)}</b><span>${esc(x.text)}</span><span class="go">${x.go}</span></a></li>`).join('');
+    $('#ovMsg').textContent = '';
+  } else setMsg($('#ovMsg'), false, 'Could not check the backups.');
+  $('#ovAttn').hidden = !kinds.length;
+  $('#ovAttn').innerHTML = kinds.map((k) => {
+    const [lv, title, why] = PROBLEMS[k];
+    const list = found[k].sort((a, b) => (b.n || 0) - (a.n || 0));
+    const more = list.length - PROBLEM_FWS;
+    return `<li class="lv-${lv}"><div class="prob">${RAVELIN}<b>${title}</b><span>${why}</span></div><ul class="on">${list.map((x, i) =>
+      `<li${more > 0 && i >= PROBLEM_FWS ? ' hidden' : ''}><a href="${esc(x.href)}"${x.text ? ` title="${esc(x.text)}"` : ''}><span>${esc(x.r.name)}</span>${x.n ? `<b>${x.n}</b>` : ''}${x.text ? `<small>${esc(x.text)}</small>` : ''}</a></li>`).join('')}${
+      more > 0 ? `<li><button type="button" class="ghost" data-more>Show ${more} more</button></li>` : ''}</ul></li>`;
+  }).join('');
 
   // --- one row per firewall
   const fwk = comp?.frameworks.find((f) => f.id === compFwkId);
   $('#ovFwkHead').textContent = fwk ? fwk.name.replace(' Benchmark', '') : 'Compliance';
   const none = '<td class="none">–</td>';
+  // Worst first; the bars share one scale, so their length compares firewalls.
+  const MIX = ['critical', 'high', 'medium', 'low'];
+  const sum = (r) => MIX.reduce((n, k) => n + (r.a?.counts?.[k] || 0), 0);
+  const most = Math.max(1, ...rows.map(sum));
+  const rank = (r) => !r.a || r.a.error ? Infinity : r.a.counts.critical * 1e6 + r.a.counts.high * 1e3 + r.a.counts.medium;
+  rows.sort((a, b) => rank(b) === rank(a) ? 0 : rank(b) - rank(a));
   $('#ovBody').innerHTML = rows.map((r) => {
     const a = r.a;
-    const name = `<td class="fwname"><b>${esc(r.name)}</b><span class="mono">${esc(a?.device ? [a.device.model, a.device.version].filter(Boolean).join(' · ') : r.host)}${r.removed ? ' · not in the firewall list' : ''}</span>${catTags(r)}</td>`;
-    if (!a) return `<tr>${name}<td><span class="age never">never</span></td>${none.repeat(6)}</tr>`;
+    const name = `<td class="fwname"><div class="fwcell lv-${r.lv}">${RAVELIN}<b>${esc(r.name)}</b><span class="mono">${esc(a?.device ? [a.device.model, a.device.version].filter(Boolean).join(' · ') : r.host)}${r.removed ? ' · not in the firewall list' : ''}</span>${catTags(r)}</div></td>`;
+    if (!a) return `<tr>${name}${none.repeat(8)}<td><span class="age never">never</span></td></tr>`;
     const hours = (Date.now() - new Date(a.takenAt)) / 36e5;
     const age = `<td><span class="age ${hours < 24 ? 'fresh' : hours < 168 ? 'stale' : 'old'}" title="${esc(fmtDate(a.takenAt))}">${ago(a.takenAt)}</span></td>`;
-    if (a.error) return `<tr>${name}${age}<td colspan="6" class="err">Could not read: ${esc(a.error)}</td></tr>`;
+    if (a.error) return `<tr>${name}<td colspan="8" class="err">Could not read: ${esc(a.error)}</td>${age}</tr>`;
     const file = encodeURIComponent(a.file);
     const num = (n, href, cls) => n ? `<td class="n"><a href="${href}"${cls ? ` class="${cls}"` : ''}>${n}</a></td>` : '<td class="n zero">0</td>';
-    return `<tr>${name}${age}${
+    const mix = `<td><div class="mix" aria-hidden="true">${MIX.map((k) => a.counts[k] ? `<i class="${k}" style="width:${(a.counts[k] / most * 100).toFixed(1)}%" title="${a.counts[k]} ${k}"></i>` : '').join('')}</div></td>`;
+    return `<tr>${name}${mix}${
       ['critical', 'high', 'medium'].map((s) => num(a.counts[s], `#security?fw=${file}&sev=${s}`, `sev sev-${s}`)).join('')}${
-      num(recentChanges(a), `#security?fw=${file}`)}${
+      r.v?.counts ? num(r.v.counts.exploited, `#cves?fw=${file}`, 'sev sev-high') : none}${
       r.c && !r.c.error ? `<td><a class="score" href="#compliance?framework=${esc(compFwkId)}&fw=${file}">${scoreBar(r.c.score)}</a></td>` : none}${
-      r.m && !r.m.error ? num(r.m.policies.length, `#mitigation?fw=${file}`) : none}</tr>`;
+      r.m && !r.m.error ? num(r.m.policies.length, `#mitigation?fw=${file}`) : none}${
+      num(recentChanges(a), `#security?fw=${file}`)}${age}</tr>`;
   }).join('');
 
   // --- latest changes across the firewalls shown
@@ -5563,7 +5713,8 @@ loadMe().then(() => {
   showView();
   loadFirewalls();
   if (me.role === 'admin') loadPushStatus();
-  loadInventory().then(loadBackups).then(showView);
+  // Views that show the inventory or the backups need a second pass; Overview loads its own data.
+  loadInventory().then(loadBackups).then(() => { if (route().view !== 'overview') showView(); });
   loadAudit().catch(() => {});
 });
 </script>

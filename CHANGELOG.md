@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-23 — New look, Overview by problem and faster loading
+
+- **Overview** lists what to fix by problem, most urgent first, with the firewalls that have it,
+  instead of one line per firewall and problem. The firewall table is sorted worst first and
+  shows the findings by severity and the exploited CVEs.
+- On a wide window the menu stays open beside the page; the menu button folds it away and the
+  choice is remembered. On a narrow one it opens over the page as before.
+- New look in Prussian blue, light and dark, with the Archivo font served by the app itself.
+  Login and first start match. Red, amber and green still only mean fail, review and pass.
+- Pages are sent compressed (about 92 KB instead of 334 KB for the app), and Overview loads its
+  data once instead of twice, at start and when going back or forward.
+- Fixed: the object details in **Inventory** opened at the bottom of the page, not as a side panel.
+- Fixed: Firewalls, Backups, Mitigation and Users scrolled sideways on a phone.
+
 ## 2026-12-23 — External connectors: global or per VDOM
 
 - **Push** asks for the **Scope** of external connectors. **Global** (the default) goes once to

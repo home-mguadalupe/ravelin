@@ -119,10 +119,25 @@ function readJson(req) {
 }
 
 // Pages are not cached, so the back button never shows one after logging out.
-function sendPage(res, file) {
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-  fs.createReadStream(path.join(__dirname, 'public', file)).pipe(res);
+function sendPage(req, res, file) {
+  const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' };
+  const page = fs.createReadStream(path.join(__dirname, 'public', file));
+  if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip' });
+    page.pipe(zlib.createGzip()).pipe(res);
+  } else {
+    res.writeHead(200, headers);
+    page.pipe(res);
+  }
 }
+
+// The only static files, served without a login because the login page uses them.
+// The font never changes under its name; the others are checked again after an hour.
+const ASSETS = {
+  '/assets/archivo.woff2': ['font/woff2', 'public, max-age=31536000, immutable'],
+  '/assets/fort.svg': ['image/svg+xml', 'public, max-age=3600'],
+  '/assets/auth.css': ['text/css; charset=utf-8', 'public, max-age=3600'],
+};
 
 const safeName = (s) => s.replace(/[^a-zA-Z0-9._-]/g, '_');
 
@@ -150,6 +165,12 @@ async function handle(req, res) {
   const p = url.pathname;
   const m = req.method;
   let match;
+
+  if (m === 'GET' && Object.hasOwn(ASSETS, p)) {
+    const [type, cache] = ASSETS[p];
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache });
+    return fs.createReadStream(path.join(__dirname, 'public', p)).pipe(res);
+  }
 
   // ---------- login ----------
   // Everything below the login routes needs a session.
@@ -183,7 +204,7 @@ async function handle(req, res) {
 
   // The temporary login (no account yet) can only create the first admin.
   if (user?.role === 'setup') {
-    if (m === 'GET' && p === '/setup') return sendPage(res, 'setup.html');
+    if (m === 'GET' && p === '/setup') return sendPage(req, res, 'setup.html');
     if (m === 'POST' && p === '/api/setup') {
       const b = await readJson(req);
       return authResult(await auth.setup(req, user, b.user, b.password));
@@ -202,7 +223,7 @@ async function handle(req, res) {
       res.writeHead(302, { Location: '/login' });
       return res.end();
     }
-    return sendPage(res, 'login.html');
+    return sendPage(req, res, 'login.html');
   }
 
   if (!user) {
@@ -242,7 +263,7 @@ async function handle(req, res) {
   }
 
   if (m === 'GET' && (p === '/' || p === '/report' || p === '/deletions')) {
-    return sendPage(res, { '/': 'index.html', '/report': 'report.html', '/deletions': 'deletions.html' }[p]);
+    return sendPage(req, res, { '/': 'index.html', '/report': 'report.html', '/deletions': 'deletions.html' }[p]);
   }
 
   if (m === 'GET' && p === '/api/firewalls') {
