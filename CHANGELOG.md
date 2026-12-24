@@ -10,6 +10,7 @@
   filters below the results. It is kept in the address and in saved searches.
 - **Ignore** keeps address groups, objects and external connectors, by name or all of them, from
   bringing policies into the results. Policies that have nothing else as source or destination are left out.
+- **Ignore services** does the same for services, by name or all those open to every port, such as `ALL`.
 - The result tables of **IP lookup** can be sorted by any column.
 - **Export CSV** in **IP lookup** and **Inventory**, with what is on screen and in that order.
 - **Include address all** also lists the address `all` and the policies using it. Negated fields are marked.
