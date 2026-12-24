@@ -17,6 +17,7 @@ const ipalongside = require('./lib/ipalongside');
 const compliance = require('./lib/compliance');
 const cve = require('./lib/cve');
 const threatfeeds = require('./lib/threatfeeds');
+const plan = require('./lib/plan');
 const auth = require('./lib/auth');
 // Inventory DB is optional: only loaded when DATABASE_URL is set.
 const inventory = process.env.DATABASE_URL ? require('./lib/inventory') : null;
@@ -78,6 +79,40 @@ function backupsByDevice() {
   }
   for (const all of byDevice.values()) all.sort((a, b) => b.mtime - a.mtime);
   return byDevice;
+}
+
+// Every policy of the newest backup of each device, with its status and last use.
+async function policyLists() {
+  const byHost = new Map((await firewalls.list()).map((f) => [f.host, f.id]));
+  const stored = usage ? await usage.latest() : new Map();
+  const deleted = policydelete ? await policydelete.deletedAt() : new Map();
+  const auto = jobs.status();
+  const devices = [];
+  for (const [device, all] of backupsByDevice()) {
+    const b = all[0];
+    const base = { file: b.file, takenAt: b.mtime, hostname: device };
+    try {
+      const { multiVdom, policies } = await policiesFor(path.join(BACKUP_DIR, b.file));
+      const id = byHost.get(b.host);
+      const use = stored.get(id);
+      devices.push({
+        ...base, multiVdom, firewallId: id || null,
+        usage: { checkedAt: use?.checkedAt || null, errors: use?.errors || [], error: auto.usage[id]?.error || null, inList: !!id },
+        // Those deleted since this backup are left out.
+        policies: policies.filter((pol) => !(deleted.get(`${id}/${pol.vdom}/${pol.id}/${pol.uuid || ''}`) > b.mtime)).map((pol) => {
+          const { uuid } = pol;
+          const u = use?.policies.get(`${pol.vdom}/${pol.id}`);
+          // The policy was replaced by another one with the same ID after this backup.
+          if (!u || (uuid && u.uuid && uuid !== u.uuid)) return { ...pol, usage: null };
+          return { ...pol, usage: { lastUsed: u.lastUsed, hits: u.hits, watchedSince: u.watchedSince, checkedAt: u.checkedAt } };
+        }),
+      });
+    } catch (err) {
+      devices.push({ ...base, error: err.message });
+    }
+  }
+  devices.sort((a, b) => String(a.hostname).localeCompare(String(b.hostname)));
+  return { auto, devices };
 }
 
 async function auditOrError(file) {
@@ -386,6 +421,29 @@ async function handle(req, res) {
     return send(res, 200, { frameworks: compliance.frameworks(), framework: meta, checks: CHECKS, devices, generatedAt: new Date() }, req);
   }
 
+  // What to do, most urgent first: the findings, CVEs and policy problems of the newest backup
+  // of each device as one list of tasks. Uses the stored CVE list, never downloads it.
+  if (m === 'GET' && p === '/api/plan') {
+    const { db } = await cve.load({ cachedOnly: true });
+    const lists = new Map((await policyLists()).devices.map((d) => [d.file, d.policies]));
+    const devices = await Promise.all([...backupsByDevice()].map(async ([device, [b]]) => {
+      const full = path.join(BACKUP_DIR, b.file);
+      const base = { file: b.file, takenAt: b.mtime, hostname: device };
+      try {
+        const [audit, mitigation] = [await auditFile(full), await mitigationFor(full)];
+        return { ...base, audit, mitigation, cves: db ? cve.forBackup(full, db.cves) : null, policies: lists.get(b.file) };
+      } catch (err) {
+        return { ...base, error: err.message };
+      }
+    }));
+    devices.sort((a, b) => String(a.hostname).localeCompare(String(b.hostname)));
+    return send(res, 200, {
+      tasks: plan.build(devices),
+      cveList: !!db,
+      devices: devices.map(({ file, takenAt, hostname, error }) => ({ file, takenAt, hostname, error })),
+    }, req);
+  }
+
   // Risky firewall policies of the newest backup of each device and how to fix each one.
   if (m === 'GET' && p === '/api/mitigation') {
     const devices = [];
@@ -405,35 +463,7 @@ async function handle(req, res) {
   // Every firewall policy of the newest backup of each device, with its status and (with the
   // inventory database) when it was last used.
   if (m === 'GET' && p === '/api/policies') {
-    const byHost = new Map((await firewalls.list()).map((f) => [f.host, f.id]));
-    const stored = usage ? await usage.latest() : new Map();
-    const deleted = policydelete ? await policydelete.deletedAt() : new Map();
-    const auto = jobs.status();
-    const devices = [];
-    for (const [device, all] of backupsByDevice()) {
-      const b = all[0];
-      const base = { file: b.file, takenAt: b.mtime, hostname: device };
-      try {
-        const { multiVdom, policies } = await policiesFor(path.join(BACKUP_DIR, b.file));
-        const id = byHost.get(b.host);
-        const use = stored.get(id);
-        devices.push({
-          ...base, multiVdom, firewallId: id || null,
-          usage: { checkedAt: use?.checkedAt || null, errors: use?.errors || [], error: auto.usage[id]?.error || null, inList: !!id },
-          // Those deleted since this backup are left out.
-          policies: policies.filter((pol) => !(deleted.get(`${id}/${pol.vdom}/${pol.id}/${pol.uuid || ''}`) > b.mtime)).map((pol) => {
-            const { uuid } = pol;
-            const u = use?.policies.get(`${pol.vdom}/${pol.id}`);
-            // The policy was replaced by another one with the same ID after this backup.
-            if (!u || (uuid && u.uuid && uuid !== u.uuid)) return { ...pol, usage: null };
-            return { ...pol, usage: { lastUsed: u.lastUsed, hits: u.hits, watchedSince: u.watchedSince, checkedAt: u.checkedAt } };
-          }),
-        });
-      } catch (err) {
-        devices.push({ ...base, error: err.message });
-      }
-    }
-    devices.sort((a, b) => String(a.hostname).localeCompare(String(b.hostname)));
+    const { auto, devices } = await policyLists();
     return send(res, 200, { storing: !!usage, canDelete: PUSH_ENABLED && !!policydelete, usageHours: auto.usageHours, devices }, req);
   }
 

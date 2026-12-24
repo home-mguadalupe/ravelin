@@ -93,6 +93,12 @@
 
   .sidemenu nav a svg { width:18px; height:18px; flex:none; align-self:center; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--muted); }
   .sidemenu nav a[aria-current="page"] svg { color:var(--fg); }
+  .navmore summary { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:var(--radius-sm); font-size:13px; color:var(--muted); cursor:pointer; list-style:none; }
+  .navmore summary::-webkit-details-marker { display:none; }
+  .navmore summary:hover { background:var(--surface-2); color:var(--fg); }
+  .navmore summary::before, .cmds summary::before { content:""; flex:none; width:6px; height:6px; margin:0 6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); transition:transform .12s; }
+  .navmore[open] summary::before, .cmds[open] summary::before { transform:rotate(45deg); }
+  @media (prefers-reduced-motion:reduce) { .navmore summary::before, .cmds summary::before { transition:none; } }
 
   /* From 1100px the menu is docked beside the page; the menu button folds it away. Below that it
      is the modal dialog. */
@@ -145,6 +151,8 @@
   }
   button:hover { background:var(--surface-2); border-color:var(--muted); }
   button.primary { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
+  .btnlink { display:inline-flex; align-items:center; height:32px; padding:0 12px; border-radius:var(--radius-sm); background:var(--accent); color:var(--accent-fg); font-size:13.5px; font-weight:500; text-decoration:none; }
+  .btnlink:hover { background:var(--accent-hover); }
   button.primary:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
   button.danger:hover { color:var(--err); border-color:var(--err); background:var(--err-soft); }
   button.small { height:28px; padding:0 9px; font-size:12.5px; }
@@ -303,6 +311,92 @@
   .mix i { flex:0 0 auto; background:var(--c); }
   .mix .critical { --c:var(--err); } .mix .high { --c:color-mix(in oklab, var(--err) 55%, var(--bg)); }
   .mix .medium { --c:color-mix(in oklab, var(--warn) 60%, var(--bg)); } .mix .low { --c:var(--line-strong); }
+
+  /* ---------- action plan ---------- */
+  /* The tasks on the left, the one to work on at the right. Without room for both, the list
+     first and then the task (.picked), with the browser's own back button to return. */
+  #planTitle { font-size:clamp(24px, 2.6vw, 30px); font-weight:650; line-height:1.15; text-wrap:balance; }
+  .planpage { container:plan / inline-size; }
+  #planBar { margin:0; }
+  #planBody { display:grid; grid-template-columns:minmax(300px, 380px) minmax(0, 1fr); gap:0 28px; align-items:start; }
+  #planBody:empty { display:none; }
+  .tasklist { position:sticky; top:12px; max-height:calc(100dvh - 24px); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; border:1px solid var(--line); border-radius:var(--radius); }
+  .tasklist h3 { position:sticky; top:0; z-index:1; display:flex; align-items:baseline; gap:8px; margin:0; padding:9px 14px; background:var(--surface-2); font-size:13px; font-weight:650; letter-spacing:0; }
+  .tasklist h3 small { font-size:12.5px; font-weight:400; color:var(--muted); }
+  .tasklist h3 span { margin-left:auto; font-variant-numeric:tabular-nums; }
+  .tasklist ol { list-style:none; margin:0; padding:0; }
+  .tasklist li + li { border-top:1px solid var(--line); }
+  .tasklist a { position:relative; display:grid; grid-template-columns:26px minmax(0, 1fr); gap:0 11px; padding:11px 14px; color:var(--fg); text-decoration:none; scroll-margin:40px 0 12px; }
+  .tasklist a:hover { background:var(--surface-2); }
+  .tasklist a[aria-current] { background:var(--accent-soft); }
+  .tasklist a[aria-current]::before { content:""; position:absolute; inset:0 auto 0 0; border-left:3px solid var(--accent); }
+  .tasklist a:active { background:var(--accent-soft); }
+  .tasklist a:focus-visible { outline-offset:-2px; }
+  .tasklist b { font-weight:600; line-height:1.35; }
+  .tasklist a > span:last-child { grid-column:2; display:flex; flex-wrap:wrap; gap:0 10px; margin-top:2px; font-size:12.5px; color:var(--muted); }
+  .tasklist .imp { font-size:inherit; line-height:inherit; color:inherit; font-weight:400; }
+  .no { display:grid; place-items:center; width:26px; height:26px; border:1.5px solid var(--dot, var(--line-strong)); border-radius:50%; color:var(--fg); font-size:12.5px; font-weight:650; font-variant-numeric:tabular-nums; }
+
+  .taskview { border:1px solid var(--line); border-radius:var(--radius); }
+  .taskview > header { display:block; height:auto; padding:20px 24px 18px; border-bottom:1px solid var(--line); }
+  .taskview h3 { margin:0; font-size:22px; font-weight:660; line-height:1.25; text-wrap:balance; }
+  .taskview h3:focus { outline:none; }
+  .taskview .facts { display:flex; flex-wrap:wrap; gap:2px 16px; margin-top:6px; font-size:13px; color:var(--muted); }
+  .taskview .why { margin:12px 0 0; max-width:72ch; font-size:15px; }
+  .taskback { display:none; margin-bottom:10px; font-size:13.5px; }
+  .steps { list-style:none; margin:0; padding:22px 24px 6px; }
+  .steps > li { position:relative; display:grid; grid-template-columns:28px minmax(0, 1fr); gap:0 14px; padding-bottom:24px; }
+  .steps > li:not(:last-child)::before { content:""; position:absolute; left:13px; top:32px; bottom:4px; border-left:1.5px solid var(--line-strong); }
+  .steps .step { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--accent); color:var(--accent-fg); font-size:13px; font-weight:650; }
+  .steps h4 { margin:2px 0 8px; font-size:15.5px; font-weight:650; line-height:24px; }
+  .steps p { margin:0 0 10px; max-width:72ch; }
+  .steps .pre { margin:0; padding-left:18px; display:grid; gap:5px; max-width:72ch; }
+
+  /* One tab per firewall. A row that scrolls: wrapped tabs are hard to follow. */
+  .fwtabs { display:flex; gap:4px; overflow-x:auto; scrollbar-width:thin; border-bottom:1px solid var(--line-strong); }
+  .fwtabs button { position:relative; flex:none; height:36px; border-color:transparent; background:none; color:var(--muted); font-size:13.5px; border-radius:var(--radius-sm) var(--radius-sm) 0 0; }
+  .fwtabs button:hover { background:var(--surface-2); color:var(--fg); }
+  .fwtabs button:focus-visible { outline-offset:-2px; }
+  .fwtabs button[aria-selected="true"] { color:var(--fg); }
+  .fwtabs button[aria-selected="true"]::after { content:""; position:absolute; inset:auto 0 0; border-bottom:3px solid var(--accent); }
+  .fwpanel > div { padding-top:12px; }
+  .items { display:flex; flex-wrap:wrap; gap:3px 18px; font-size:13.5px; overflow-wrap:anywhere; min-width:0; }
+  .items small { font-size:inherit; color:var(--muted); }
+  .cli { margin-top:12px; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .cli > div { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 8px 6px 14px; border-bottom:1px solid var(--line); font-size:13px; }
+  .cli > div > span:first-child { flex:1; min-width:0; color:var(--muted); }
+  .cli pre.payload { border-radius:0; padding:14px; font-size:12.5px; max-height:420px; }
+  .cli pre:focus-visible { outline-offset:-2px; }
+  .cli mark { padding:0 3px; }
+  .tip { font-size:13px; color:var(--ok); }
+  .tip.err { color:var(--err); }
+  .cmds { margin-top:10px; }
+  .cmds summary { display:inline-flex; align-items:center; min-height:28px; font-size:13px; color:var(--link); cursor:pointer; list-style:none; }
+  .cmds summary::-webkit-details-marker { display:none; }
+  .cmds summary::before { margin-left:0; }
+  .fwt { list-style:none; margin:0; padding:0; border-top:1px solid var(--line); }
+  .fwt > li { padding:11px 0; border-bottom:1px solid var(--line); }
+  .fwt .ver { font-variant-numeric:tabular-nums; }
+  .fwt .muted { font-size:13px; }
+  .taskview > footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; padding:14px 24px; border-top:1px solid var(--line); font-size:13.5px; }
+  .taskview > footer a:only-child { margin-left:auto; }
+  .taskview > footer a:last-child { text-align:right; }
+  @media (prefers-reduced-motion:no-preference) {
+    .taskview.fresh { animation:task-in .18s ease-out both; }
+    @keyframes task-in { from { opacity:0; transform:translateY(5px); } }
+  }
+  @container plan (max-width:820px) {
+    #planBody:not(.picked) .tasklist a { background:none; }
+    #planBody:not(.picked) .tasklist a::before { content:none; }
+    #planBody { grid-template-columns:minmax(0, 1fr); }
+    .tasklist { position:static; max-height:none; }
+    #planBody:not(.picked) .taskview, #planBody.picked .tasklist { display:none; }
+    .taskback { display:inline-block; }
+    .taskview { border:none; }
+    .taskview > header { padding:0 0 16px; }
+    .steps { padding:20px 0 0; }
+    .taskview > footer { padding:14px 0; }
+  }
 
   .attn { list-style:none; margin:0; padding:0; border-top:1px solid var(--line-strong); }
   .attn > li { border-bottom:1px solid var(--line); }
@@ -696,15 +790,6 @@
   .cvecard .why a { color:inherit; }
   .cvecard td { vertical-align:top; }
   .cvecard td ul { margin:0; padding-left:16px; }
-  /* ---------- threat feeds ---------- */
-  .tfcard summary b { flex:none; min-width:0; font-family:var(--mono); font-size:13px; }
-  .tfcard summary .what { flex:1; min-width:200px; color:var(--muted); font-size:12.5px; font-family:var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .tfcard .facts { display:grid; grid-template-columns:max-content 1fr; gap:3px 14px; margin:0; }
-  .tfcard .facts dt { color:var(--muted); }
-  .tfcard .facts dd { margin:0; overflow-wrap:anywhere; }
-  .tfcard .issue { display:grid; gap:1px; }
-  .tfcard .sample { margin:4px 0 0; padding:6px 10px; max-height:160px; overflow:auto; font:12px/1.5 var(--mono); background:var(--surface-2); border-radius:var(--radius-sm); white-space:pre-wrap; }
-  .tfcard td { vertical-align:top; }
   /* policies: the lists as underlined tabs, then a bar with the count and the delete button */
   #polStatus { flex-wrap:nowrap; gap:20px; overflow-x:auto; scrollbar-width:thin; margin:0 0 16px; border-bottom:1px solid var(--line); }
   #polStatus button { flex:none; height:38px; padding:0 2px; border:none; border-bottom:2px solid transparent; border-radius:0; background:none; font-size:13.5px; color:var(--muted); }
@@ -782,12 +867,15 @@
     <a href="#inventory" data-view="inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Inventory<span class="count" id="invCount" hidden></span></a>
     <a href="#iplookup" data-view="iplookup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4 4"/></svg>IP lookup</a>
     <h3>Assess</h3>
-    <a href="#security" data-view="security"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6z"/></svg>Security<span class="count" id="secCount" hidden></span></a>
-    <a href="#cves" data-view="cves"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.5H3zM12 10v4M12 16.8v.01"/></svg>CVEs<span class="count" id="cveCount" hidden></span></a>
-    <a href="#feeds" data-view="feeds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18.5h.01M5 12a6.5 6.5 0 0 1 6.5 6.5M5 5.5a13 13 0 0 1 13 13"/></svg>Threat feeds<span class="count" id="tfCount" hidden></span></a>
-    <a href="#compliance" data-view="compliance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 12l2 2 4-4"/></svg>Compliance</a>
-    <a href="#mitigation" data-view="mitigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5a4 4 0 0 0-4.9 5.2L4 16.3 7.7 20l5.6-5.6a4 4 0 0 0 5.2-4.9l-2.5 2.5-3-3z"/></svg>Mitigation<span class="count" id="mitCount" hidden></span></a>
-    <a href="#policies" data-view="policies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h7M4 17h7M15 14l5 5M20 14l-5 5"/></svg>Policies<span class="count" id="polCount" title="Disabled policies and policies with an expired schedule" hidden></span></a>
+    <a href="#plan" data-view="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11.5 6.5H20M11.5 12.5H20M11.5 18.5H20"/></svg>Action plan<span class="count" id="planCount" hidden></span></a>
+    <details class="navmore" id="navMore">
+      <summary>Detailed reports</summary>
+      <a href="#security" data-view="security"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6z"/></svg>Security<span class="count" id="secCount" hidden></span></a>
+      <a href="#cves" data-view="cves"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.5H3zM12 10v4M12 16.8v.01"/></svg>CVEs<span class="count" id="cveCount" hidden></span></a>
+      <a href="#compliance" data-view="compliance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 12l2 2 4-4"/></svg>Compliance</a>
+      <a href="#mitigation" data-view="mitigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5a4 4 0 0 0-4.9 5.2L4 16.3 7.7 20l5.6-5.6a4 4 0 0 0 5.2-4.9l-2.5 2.5-3-3z"/></svg>Mitigation<span class="count" id="mitCount" hidden></span></a>
+      <a href="#policies" data-view="policies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h7M4 17h7M15 14l5 5M20 14l-5 5"/></svg>Policies<span class="count" id="polCount" title="Disabled policies and policies with an expired schedule" hidden></span></a>
+    </details>
     <h3 class="admin-only">Administration</h3>
     <a href="#push" data-view="push" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5M5 3h14"/></svg>Push</a>
     <a href="#users" data-view="users" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2 .8 3 2.8 3 5.5"/></svg>Users</a>
@@ -807,7 +895,7 @@
         <h2 id="ovTitle" aria-live="polite">Overview</h2>
         <div class="sub" id="ovSub"></div>
       </div>
-      <div class="btns"><button type="button" id="ovReload">Refresh</button></div>
+      <div class="btns"><a class="btnlink" href="#plan">What to do first</a><button type="button" id="ovReload">Refresh</button></div>
     </div>
     <div class="catbar" id="ovCats" role="group" aria-label="Filter by category" hidden></div>
     <div id="ovMsg" class="msg empty" role="status" aria-live="polite"></div>
@@ -1058,6 +1146,26 @@
     </div>
   </section>
 </div>
+<div class="view" data-view="plan" hidden>
+  <section aria-labelledby="planTitle" class="planpage">
+    <div class="page-head">
+      <div>
+        <h2 id="planTitle" aria-live="polite">Action plan</h2>
+        <div class="sub" id="planSub"></div>
+      </div>
+      <div class="toolbar" id="planBar" hidden>
+        <select id="planFw" aria-label="Firewall"></select>
+        <div class="seg" role="radiogroup" aria-label="Tasks to show" id="planShow">
+          <button type="button" role="radio" data-v="">All tasks</button>
+          <button type="button" role="radio" data-v="quick">Quick wins</button>
+        </div>
+      </div>
+    </div>
+    <div id="planMsg" class="msg empty" role="status" aria-live="polite"></div>
+    <div id="planBody"></div>
+  </section>
+</div>
+
 <div class="view" data-view="security" hidden>
   <section aria-labelledby="secAuditTitle">
     <div class="page-head">
@@ -1119,34 +1227,6 @@
     <div id="cveListMsg" class="msg empty" role="status" aria-live="polite"></div>
     <div class="secfind compctl" id="cveList"></div>
     <p class="sub muted" id="cveNote" hidden>How to read this: a CVE is listed when the vendor's affected versions include the firewall's FortiOS version. The result is then worked out from the advisory text and the backup, so treat "Feature not in use" as a reason to lower the priority, not as a fix: only the upgrade removes the vulnerability.</p>
-  </section>
-</div>
-
-<div class="view" data-view="feeds" hidden>
-  <section aria-labelledby="tfTitle">
-    <div class="page-head">
-      <div>
-        <h2 id="tfTitle">Threat feeds</h2>
-        <div class="sub">External connectors that download lists of IPs, domains, URL categories, malware hashes or MAC addresses: where each one is used in the newest backup, and what the firewall says about it right now.</div>
-      </div>
-      <div class="btns"><button type="button" id="tfLiveBtn" title="Ask each firewall for the last download of every feed (read-only)">Check status now</button></div>
-    </div>
-    <div id="tfMsg" class="msg empty" role="status" aria-live="polite"></div>
-    <div class="wrap"><table class="secsum" id="tfSum" hidden>
-      <thead><tr><th scope="col">Firewall</th><th scope="col" class="n">Feeds</th><th scope="col" class="n" title="Used by at least one enabled policy, directly or through a group or security profile">In use</th><th scope="col" class="n" title="Disabled, unused, fetched over HTTP or with credentials exposed">Need attention</th><th scope="col" class="n" title="Feeds the firewall could not download at the last attempt">Download errors</th><th scope="col">Backup</th></tr></thead>
-      <tbody id="tfSumBody"></tbody>
-    </table></div>
-  </section>
-  <section aria-labelledby="tfListTitle" id="tfListSec" hidden>
-    <h2 id="tfListTitle">Feeds</h2>
-    <div class="toolbar">
-      <label>Firewall<select id="tfFw"><option value="">All firewalls</option></select></label>
-      <label>Type<select id="tfType"><option value="">All types</option></select></label>
-      <label>Show<select id="tfShow"><option value="">All feeds</option><option value="attention">Need attention</option><option value="unused">Not used</option><option value="live-error">Download errors</option></select></label>
-      <label class="grow searchbox">Search<input type="search" id="tfQ" placeholder="Feed, URL, policy, profile, VDOM…" autocomplete="off" spellcheck="false"></label>
-    </div>
-    <div id="tfListMsg" class="msg empty" role="status" aria-live="polite"></div>
-    <div class="secfind" id="tfList"></div>
   </section>
 </div>
 
@@ -1550,7 +1630,7 @@ syncThemeBtn();
 // ---------- routing ----------
 // The hash holds the view plus its state, e.g. #inventory?dev=2&sec=vips&q=10.1
 // so links can be shared and the back button works.
-const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'security', 'cves', 'feeds', 'compliance', 'mitigation', 'policies', 'push', 'users'];
+const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'users'];
 const ADMIN_VIEWS = ['push', 'users'];
 const route = () => {
   const [view, qs] = location.hash.slice(1).split('?');
@@ -1574,10 +1654,11 @@ function showView() {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  const VIEW_TITLE = { iplookup: 'IP lookup', cves: 'CVEs', feeds: 'Threat feeds' };
+  const VIEW_TITLE = { iplookup: 'IP lookup', plan: 'Action plan', cves: 'CVEs' };
   const title = VIEW_TITLE[view] || view[0].toUpperCase() + view.slice(1);
   document.title = `${title} · Ravelin`;
   $('#viewTitle').textContent = title;
+  if ($('#navMore a[aria-current]')) $('#navMore').open = true;
   if ($('#sidemenu').open) $('#sidemenu').close();
   // Inventory tables and search results need more room.
   $('main').classList.toggle('wide', !['overview', 'firewalls', 'push', 'users'].includes(view));
@@ -1587,9 +1668,10 @@ function showView() {
   if (view === 'push') loadPushHistory();
   if (view === 'users') loadUsers();
   if (view === 'iplookup') applyIpState(params);
+  if (view === 'plan') applyPlanState(params);
+  else plan.shown = false;
   if (view === 'security') applySecState(params);
   if (view === 'cves') applyCveState(params);
-  if (view === 'feeds') applyTfState(params);
   if (view === 'compliance') applyCompState(params);
   if (view === 'mitigation') applyMitState(params);
   if (view === 'policies') applyPolState(params);
@@ -1636,7 +1718,7 @@ $('#nav').addEventListener('click', (e) => { if (e.target.closest('a')) $('#side
 // "/" focuses the search box of the current view, Esc clears it.
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    const box = { backups: '#srQ', inventory: '#invSearch', iplookup: '#ipQ', security: '#secQ', cves: '#cveQ', feeds: '#tfQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
+    const box = { backups: '#srQ', inventory: '#invSearch', iplookup: '#ipQ', security: '#secQ', cves: '#cveQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
     if (box) { e.preventDefault(); $(box).focus(); $(box).select(); }
   }
   if (e.key === 'Escape' && e.target.type === 'search' && e.target.value) {
@@ -2852,7 +2934,7 @@ function renderXref(r, x) {
   if (inv.section === 'feeds') {
     const f = feedOf(r.name);
     parts.push(`<div><h4>Contents${f?.entries != null ? ` · ${f.entries} entr${f.entries === 1 ? 'y' : 'ies'}` : ''}</h4>${
-      f ? `${feedSummary(f)}<ul>${feedEntries(f, 0)}</ul>` : '<span class="empty">Not checked yet: use Check status now in Threat feeds.</span>'}</div>`);
+      f ? `${feedSummary(f)}<ul>${feedEntries(f, 0)}</ul>` : '<span class="empty">Not checked yet: the automatic check (AUTO_FEEDS_HOURS) stores its status and entries.</span>'}</div>`);
   }
   // What it contains: groups expanded to the actual addresses / VIPs.
   const fields = [...new Set(x.members.map((m) => m.field))].sort((a, b) => FIELD_ORDER.indexOf(a) - FIELD_ORDER.indexOf(b));
@@ -4469,7 +4551,7 @@ function renderIpDevice(d) {
     ${sec('Address objects', addrs.length, ['VDOM', 'Name', 'Type', 'Value', 'Match', 'Comment'], addrs.map((o) =>
       `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><b>${esc(o.name)}</b></td><td><span class="tag">${esc(o.type || '')}</span></td><td class="mono">${esc(o.value)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td>${esc(o.comment || '')}</td></tr>`).join(''))}
     ${sec('Threat feed entries', feedHits.length, ['Scope', 'Feed', 'Entry', 'Match', 'List from'], feedHits.map((o) =>
-      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><a href="#feeds?q=${encodeURIComponent(o.name)}"><b>${esc(o.name)}</b></a></td><td class="mono">${esc(o.value)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td title="${esc(fmtDate(o.pulled_at))}">${ago(o.pulled_at)}</td></tr>`).join(''))}
+      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><a href="#inventory?snap=${d.snapshotId}&sec=feeds&q=${encodeURIComponent(o.name)}" title="Open in Inventory"><b>${esc(o.name)}</b></a></td><td class="mono">${esc(o.value)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td title="${esc(fmtDate(o.pulled_at))}">${ago(o.pulled_at)}</td></tr>`).join(''))}
     ${sec('Firewall policies', pols.length, ['VDOM', 'ID', 'Name', 'Action', 'From → To', 'Source', 'Destination', 'Service', 'Matched by'], pols.map((p) =>
       `<tr${p.status === 'disable' ? ' class="off" title="disabled"' : ''}><td>${esc(p.vdom)}</td><td class="mono"><b>${esc(p.ref_id)}</b>${p.status === 'disable' ? ' <span class="tag">disabled</span>' : ''}</td><td>${esc(p.policy_name || '')}${p.comments ? `<div class="ipvia">${esc(p.comments)}</div>` : ''}</td>
         <td><span class="pill ${p.action === 'accept' ? 'ok' : ''}">${esc(p.action || '')}</span>${p.nat ? ' <span class="tag">NAT</span>' : ''}</td>
@@ -4775,188 +4857,6 @@ function renderCves() {
 ['cveFw', 'cveVd', 'cveSev'].forEach((id) => $('#' + id).addEventListener('change', () => { syncCveHash(); renderCves(); }));
 $('#cveQ').addEventListener('input', debounce(() => { syncCveHash(); renderCves(); }, 150));
 $('#cveReload').onclick = (e) => busy(e.target, async () => { try { await loadCves(true); renderCves(); } catch {} });
-
-// ---------- threat feeds ----------
-// External connectors from the newest backup of each firewall, with live status on demand.
-const TF_LEVEL = { err: 'err', warn: 'warn', info: 'info' };
-let tfData = null;
-let tfLoading = null;
-const tfLive = new Map(); // firewall id -> live response
-const tfKey = (scope, name) => `${scope ?? ''}|${name}`;
-const tfLiveOf = (d, f) => tfLive.get(d.firewallId)?.feeds.find((x) => tfKey(x.scope, x.name) === tfKey(f.scope, f.name));
-const tfLiveErr = (l) => l && (l.failed || !l.ok);
-const tfAttention = (r, f) => f.issues.some((i) => r.issues[i].level !== 'info');
-
-function setTfCount(r) {
-  const n = r.devices.reduce((t, d) => t + (d.feeds ? d.feeds.filter((f) => tfAttention(r, f) || tfLiveErr(tfLiveOf(d, f))).length : 0), 0);
-  $('#tfCount').hidden = !n;
-  $('#tfCount').textContent = n;
-  $('#tfCount').title = `${plural(n, 'threat feed')} needing attention`;
-}
-
-function loadTf(force) {
-  if (tfData && !force) return Promise.resolve(tfData);
-  if (tfLoading) return tfLoading;
-  $('#tfMsg').className = 'msg empty';
-  $('#tfMsg').textContent = 'Reading backups…';
-  tfLoading = api('GET', '/api/threatfeeds').then((r) => {
-    tfData = r;
-    // With the inventory database the newest stored status shows without asking anyone.
-    for (const d of r.devices) if (d.stored && !(tfLive.get(d.firewallId)?.checkedAt > d.stored.checkedAt)) tfLive.set(d.firewallId, d.stored);
-    setTfCount(r);
-    return r;
-  }).catch((err) => {
-    setMsg($('#tfMsg'), false, esc(err.message));
-    throw err;
-  }).finally(() => { tfLoading = null; });
-  return tfLoading;
-}
-
-// Asks every firewall that has a backup and saved credentials, in parallel.
-async function loadTfLive() {
-  const devs = tfData.devices.filter((d) => d.firewallId && d.feeds?.length);
-  const failed = [];
-  await Promise.all(devs.map(async (d) => {
-    try { tfLive.set(d.firewallId, await api('POST', `/api/firewalls/${encodeURIComponent(d.firewallId)}/threatfeeds`)); }
-    catch (err) { failed.push(`${d.hostname}: ${err.message}`); }
-  }));
-  setTfCount(tfData);
-  return failed;
-}
-
-const tfState = () => ({ fw: $('#tfFw').value, type: $('#tfType').value, show: $('#tfShow').value, q: $('#tfQ').value.trim() });
-const syncTfHash = () => setHash('feeds', Object.entries(tfState()), false);
-
-async function applyTfState(p) {
-  try { await loadTf(); } catch { return; }
-  $('#tfFw').innerHTML = '<option value="">All firewalls</option>' + tfData.devices.map((d) => `<option value="${esc(d.file)}">${esc(d.hostname)}</option>`).join('');
-  const types = new Map(tfData.devices.flatMap((d) => (d.feeds || []).map((f) => [f.type, f.typeLabel])));
-  $('#tfType').innerHTML = '<option value="">All types</option>' + [...types].map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
-  const known = (sel, v) => ([...$(sel).options].some((o) => o.value === v) ? v : '');
-  $('#tfFw').value = known('#tfFw', p.get('fw') || '');
-  $('#tfType').value = known('#tfType', p.get('type') || '');
-  $('#tfShow').value = known('#tfShow', p.get('show') || '');
-  $('#tfQ').value = p.get('q') || '';
-  renderTf();
-}
-
-const tfEntries = (n) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
-const tfScope = (f) => (f.scope === 'global' ? 'global' : f.scope ? `VDOM ${f.scope}` : '');
-const tfPolicyCell = (p) => `${esc(p.table)} <b>${esc(p.id)}</b>${p.name ? ` <span class="muted">${esc(p.name)}</span>` : ''}${p.enabled ? '' : ' <span class="tag">disabled</span>'}`;
-
-function tfLiveBlock(l) {
-  if (!l) return '';
-  if (l.failed) return `<div><b>Now:</b> <span class="pill err">could not ask</span> ${esc(l.failed)}${l.failingSince ? ` · since ${esc(fmtShort(l.failingSince))}` : ''}</div>`;
-  const when = [l.lastAttempt && `last attempt ${ago(l.lastAttempt)}`, l.lastUpdate && `list changed ${ago(l.lastUpdate)}`].filter(Boolean).join(' · ');
-  const head = l.ok
-    ? `<span class="pill ok">downloaded</span> ${tfEntries(l.entries)}${l.invalid ? `, <span class="err">${l.invalid} invalid</span>` : ''}${
-      l.overflow ? ' · <span class="pill warn">list truncated: more lines than the firewall accepts</span>' : ''}`
-    : `<span class="pill err">download failed</span> ${esc(l.error || 'error')}${l.errorCode != null ? ` <span class="muted mono">(code ${esc(l.errorCode)})</span>` : ''}${
-      l.failingSince ? ` · <b title="First stored check that found it failing; it may have failed before">failing in every check since ${esc(fmtShort(l.failingSince))}</b>` : ''}`;
-  const sample = (title, rows, more) => rows.length ? `<div>${title}${more > rows.length ? ` (first ${rows.length} of ${more})` : ''}:<pre class="sample">${esc(rows.join('\n'))}</pre></div>` : '';
-  return `<div><b>Now:</b> ${head}${l.fileStatus ? ` · file ${esc(l.fileStatus)}` : ''}${when ? ` · <span class="muted">${when}</span>` : ''}</div>
-    ${sample('<b>Invalid entries</b>', l.invalidSample, l.invalid)}${sample('<b>Entries</b>', l.sample, l.entries - l.invalid)}`;
-}
-
-function renderTf() {
-  const r = tfData;
-  const st = tfState();
-  const hide = (v) => { $('#tfSum').hidden = v; $('#tfListSec').hidden = v; };
-  if (!r.devices.length) {
-    hide(true);
-    $('#tfMsg').className = 'msg empty';
-    $('#tfMsg').textContent = 'No backups yet: back up a firewall first, threat feeds are read from the backup.';
-    return;
-  }
-  hide(false);
-  const total = r.devices.reduce((n, d) => n + (d.counts ? d.counts.total : 0), 0);
-  const checked = [...tfLive.values()].map((x) => new Date(x.checkedAt)).sort((a, b) => b - a)[0];
-  if (!$('#tfMsg').classList.contains('err')) {
-    $('#tfMsg').className = 'msg empty';
-    const auto = r.storing ? (r.feedsHours ? ` Status and entries are stored every ${plural(r.feedsHours, 'hour')}; IP lookup searches the entries.` : ' Automatic checks are off (AUTO_FEEDS_HOURS=0).') : '';
-    $('#tfMsg').textContent = `${plural(r.devices.length, 'firewall')} · ${plural(total, 'threat feed')} in the newest backups. ${checked ? `Live status checked ${ago(checked)}.` : 'Press Check status now to see whether each feed downloads.'}${auto}`;
-  }
-
-  const cell = (n, cls) => `<td class="n${n ? '' : ' zero'}">${n && cls ? `<span class="${cls}">${n}</span>` : n}</td>`;
-  $('#tfSumBody').innerHTML = r.devices.map((d) => {
-    const name = `<td class="fwname"><b>${esc(d.hostname)}</b><span class="mono">${esc(d.device ? [d.device.model, d.device.version && `FortiOS ${d.device.version}`, d.device.multiVdom && 'multi-VDOM'].filter(Boolean).join(' · ') : '')}</span></td>`;
-    const when = `<td class="num" title="${esc(d.file)}">${ago(d.takenAt)}</td>`;
-    if (d.error || !d.counts) return `<tr>${name}<td colspan="4" class="err">${esc(d.error ? `Could not read: ${d.error}` : 'Not checked')}</td>${when}</tr>`;
-    const c = d.counts;
-    const live = tfLive.get(d.firewallId);
-    const errs = live ? `${cell(d.feeds.filter((f) => tfLiveErr(tfLiveOf(d, f))).length, 'sev sev-high')}` : `<td class="n zero" title="${d.firewallId ? 'Not checked yet' : 'This firewall is not in the Firewalls list, so it cannot be asked'}">–</td>`;
-    return `<tr data-file="${esc(d.file)}" aria-selected="${st.fw === d.file}" tabindex="0">${name}${cell(c.total)}${cell(c.inUse)}${cell(c.attention, 'sev sev-medium')}${errs}${when}</tr>`;
-  }).join('');
-  $('#tfSumBody').querySelectorAll('tr[data-file]').forEach((tr) => {
-    const pick = () => { $('#tfFw').value = $('#tfFw').value === tr.dataset.file ? '' : tr.dataset.file; syncTfHash(); renderTf(); };
-    tr.onclick = pick;
-    tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
-  });
-
-  const q = st.q.toLowerCase();
-  const multi = !st.fw && r.devices.length > 1;
-  const rows = [];
-  for (const d of r.devices) {
-    if (!d.feeds || (st.fw && d.file !== st.fw)) continue;
-    for (const f of d.feeds) {
-      const l = tfLiveOf(d, f);
-      if (st.type && f.type !== st.type) continue;
-      if (st.show === 'attention' && !tfAttention(r, f) && !tfLiveErr(l)) continue;
-      if (st.show === 'unused' && !f.issues.some((i) => ['unused', 'profile-unused', 'policy-disabled'].includes(i))) continue;
-      if (st.show === 'live-error' && !tfLiveErr(l)) continue;
-      const u = f.usedBy;
-      if (q && ![f.name, f.resource, f.typeLabel, f.comments, tfScope(f), d.hostname, l?.error, ...f.issues.map((i) => r.issues[i].title),
-        ...u.policies.flatMap((p) => [p.id, p.name, p.vdom, p.via]), ...u.groups.flatMap((g) => [g.name, g.vdom]),
-        ...u.profiles.flatMap((p) => [p.name, p.kind, p.vdom, ...p.policies.flatMap((x) => [x.id, x.name])])].some((v) => String(v ?? '').toLowerCase().includes(q))) continue;
-      rows.push({ d, f, l });
-    }
-  }
-  const rank = ({ f, l }) => (tfLiveErr(l) ? 0 : f.issues.some((i) => r.issues[i].level === 'err') ? 1 : tfAttention(r, f) ? 2 : 3);
-  rows.sort((a, b) => rank(a) - rank(b) || a.d.hostname.localeCompare(b.d.hostname) || a.f.name.localeCompare(b.f.name));
-  $('#tfListMsg').textContent = rows.length ? '' : total ? 'No threat feeds match the filters.' : 'No threat feeds configured in these backups (Security Fabric > External Connectors).';
-
-  $('#tfList').innerHTML = rows.map(({ d, f, l }, i) => {
-    const u = f.usedBy;
-    const used = [
-      ...u.policies.map((p) => `<tr><td>${esc(p.vdom)}</td><td>${tfPolicyCell(p)}</td><td>${esc(p.field)}${p.via ? ` via group <b>${esc(p.via)}</b>` : ''}${p.action ? ` · ${esc(p.action)}` : ''}</td></tr>`),
-      ...u.profiles.map((p) => `<tr><td>${esc(p.vdom)}</td><td>${esc(p.kind)} profile <b>${esc(p.name)}</b></td><td>${esc(p.action)} · ${p.policies.length ? `applied in ${p.policies.map((x) => `${esc(x.table.toLowerCase())} <b>${esc(x.id)}</b>${x.enabled ? '' : ' (disabled)'}`).join(', ')}` : '<span class="pill warn">not applied in any policy</span>'}</td></tr>`),
-      ...u.groups.filter((g) => !u.policies.some((p) => p.via === g.name && p.vdom === g.vdom)).map((g) => `<tr><td>${esc(g.vdom)}</td><td>Address group <b>${esc(g.name)}</b></td><td class="muted">no policy uses this group</td></tr>`),
-    ].join('');
-    const facts = [
-      ['URL', `<span class="mono">${esc(f.resource || '(none)')}</span>`],
-      ['Type', `${esc(f.typeLabel)}${f.category ? ` · category ${esc(f.category)}` : ''}`],
-      ['Updates', f.updateMethod === 'push' ? 'pushed to the firewall through the API' : `downloaded every ${plural(f.refreshRate, 'minute')}`],
-      ['Login', f.auth ? 'username and password' : 'none'],
-      /^https:/i.test(f.resource) && ['Server certificate', f.serverIdentityCheck === 'none' ? 'not checked' : `checked (${esc(f.serverIdentityCheck)})`],
-      (f.interface || f.sourceIp) && ['Sent from', [f.interface && `interface ${esc(f.interface)}`, f.sourceIp && `source IP ${esc(f.sourceIp)}`].filter(Boolean).join(', ')],
-      f.userAgent && ['User agent', esc(f.userAgent)],
-      f.comments && ['Comments', esc(f.comments)],
-    ].filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-    const issues = f.issues.map((k) => `<div class="issue"><span><span class="pill ${TF_LEVEL[r.issues[k].level]}">${esc(r.issues[k].title)}</span></span><span class="muted">${esc(r.issues[k].detail)}</span></div>`).join('');
-    const livePill = !l ? '' : l.failed ? '<span class="pill err">could not ask</span>' : l.ok ? `<span class="pill ok">${tfEntries(l.entries)}</span>` : `<span class="pill err">${esc(l.error || 'download failed')}</span>`;
-    return `<details class="tfcard"${i < 3 && rank({ f, l }) < 3 ? ' open' : ''}>
-      <summary>${f.status === 'disable' ? '<span class="pill">disabled</span>' : ''}<b>${esc(f.name)}</b><span class="what">${esc(f.resource)}</span>
-        ${multi ? `<span class="tag">${esc(d.hostname)}</span>` : ''}${tfScope(f) ? `<span class="tag">${esc(tfScope(f))}</span>` : ''}<span class="tag">${esc(f.typeLabel)}</span>${
-        f.issues.filter((k) => r.issues[k].level !== 'info').map((k) => `<span class="pill ${TF_LEVEL[r.issues[k].level]}">${esc(r.issues[k].title)}</span>`).join('')}${livePill}</summary>
-      <div class="why">
-        <dl class="facts">${facts}</dl>
-        ${tfLiveBlock(l)}
-        ${issues}
-      </div>
-      ${used ? `<div class="wrap"><table><thead><tr><th scope="col">VDOM</th><th scope="col">Used by</th><th scope="col">How</th></tr></thead><tbody>${used}</tbody></table></div>` : ''}
-    </details>`;
-  }).join('');
-}
-
-['tfFw', 'tfType', 'tfShow'].forEach((id) => $('#' + id).addEventListener('change', () => { syncTfHash(); renderTf(); }));
-$('#tfQ').addEventListener('input', debounce(() => { syncTfHash(); renderTf(); }, 150));
-$('#tfLiveBtn').onclick = (e) => busy(e.target, async () => {
-  try { await loadTf(true); } catch { return; }
-  const failed = await loadTfLive();
-  $('#tfMsg').className = 'msg empty';
-  if (failed.length) setMsg($('#tfMsg'), false, `Could not ask ${esc(failed.join('; '))}`);
-  renderTf();
-});
 
 // ---------- compliance ----------
 const CSTS = ['fail', 'review', 'pass', 'manual', 'na'];
@@ -5527,6 +5427,264 @@ $('#polDays').oninput = debounce(polChanged, 250);
 $('#polDays').onchange = () => { $('#polDays').value = polDays(); polChanged(); };
 $('#polQ').oninput = debounce(polChanged, 150);
 
+// ---------- action plan ----------
+// What to do, in order, instead of what is wrong: the server joins the findings, CVEs and
+// policy problems of every firewall into tasks (lib/plan.js). The reports keep the detail.
+const plan = { data: null, show: '', task: '', tasks: [], fw: '' };
+const PLAN_IMPACT = { safe: 'Low impact', review: 'Check first', risky: 'Can cut service' };
+const PLAN_ITEMS = 12; // objects listed per firewall before "more"
+const TIERS = [
+  ['now', 'Do now', 'critical and high risk'],
+  ['next', 'Next', 'medium risk'],
+  ['later', 'When you have time', 'low risk and clean-up'],
+];
+const PLURAL = { policy: 'policies', community: 'communities' };
+const units = (n, u) => `${n} ${n === 1 ? u : PLURAL[u] || `${u}s`}`;
+const tierOf = (s) => (['critical', 'high'].includes(s) ? 'now' : s === 'medium' ? 'next' : 'later');
+
+let planSeq = 0;
+async function loadPlan() {
+  const seq = ++planSeq;
+  const data = await api('GET', '/api/plan');
+  if (seq !== planSeq) return;
+  plan.data = data;
+  const now = data.tasks.filter((t) => t.tier === 'now').length;
+  $('#planCount').hidden = !now;
+  $('#planCount').textContent = now;
+  $('#planCount').title = `${plural(now, 'task')} to do now`;
+}
+
+// The tasks for the firewall picked. How urgent one is depends on the firewalls it is for.
+function planTasks() {
+  const fw = $('#planFw').value;
+  const tasks = !fw ? plan.data.tasks : plan.data.tasks.flatMap((t) => {
+    const targets = t.targets.filter((x) => x.file === fw);
+    if (!targets.length) return [];
+    return [{ ...t, targets, severity: targets[0].severity, tier: tierOf(targets[0].severity) }];
+  }).sort((a, b) => SEVS.indexOf(a.severity) - SEVS.indexOf(b.severity));
+  return plan.show === 'quick' ? tasks.filter((t) => t.impact === 'safe') : tasks;
+}
+
+const planHref = (id) => `#plan?${[['fw', $('#planFw').value], ['show', plan.show], ['task', id]].filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
+
+function planItems(x) {
+  const item = (i) => {
+    const text = `${esc(i.label)}${i.vdom ? ` <small>VDOM ${esc(i.vdom)}</small>` : ''}${i.detail ? ` <small>${esc(i.detail)}</small>` : ''}`;
+    return `<span>${i.href ? `<a href="${esc(i.href)}">${text}</a>` : text}</span>`;
+  };
+  const items = x.items.filter((i) => i.label || i.detail);
+  const rest = items.slice(PLAN_ITEMS);
+  return (items.length ? `<div class="items">${items.slice(0, PLAN_ITEMS).map(item).join('')}</div>` : '')
+    + (rest.length ? `<details class="cmds"><summary>${rest.length} more</summary><div class="items">${rest.map(item).join('')}</div></details>` : '');
+}
+
+// Commands with a copy button; what the reader has to fill in is marked.
+function planCli(text, host, title) {
+  const fill = /<[^>\n]+>/.test(text);
+  return `<div class="cli"><div><span>${title || (fill ? 'Replace the marked values with your own' : 'Paste in the CLI')}</span><span class="tip" role="status"></span><button type="button" class="${title ? '' : 'primary '}small" data-copy aria-label="Copy ${title ? 'undo ' : ''}commands for ${esc(host)}">Copy</button></div>
+    <pre class="payload" tabindex="0">${esc(text).replace(/&lt;[^\n]+?&gt;/g, '<mark>$&</mark>')}</pre></div>`;
+}
+
+const planFwBody = (x) => planItems(x) + planCli(x.commands, x.hostname)
+  + (x.undo ? `<details class="cmds"><summary>How to undo it</summary>${planCli(x.undo, x.hostname, 'Puts it back as in the backup')}</details>` : '');
+
+// The change on each firewall: tabs when there are commands to copy, one list when not.
+function planTargets(t) {
+  if (!t.targets.some((x) => x.commands)) {
+    return `<ul class="fwt">${t.targets.map((x) => `<li><b>${esc(x.hostname)}</b>${planItems(x)}${
+      x.cves ? `<div class="items"><span><a href="${esc(x.href)}">${x.cves} known CVE${x.cves === 1 ? '' : 's'}</a>${x.exploited ? `, <b class="err">${x.exploited} used in real attacks</b>` : ''}</span></div>` : ''}${
+      x.note ? `<div class="muted">${esc(x.note)}</div>` : ''}${
+      t.kind === 'setting' && x.href ? `<div class="items"><a href="${esc(x.href)}">See the findings</a></div>` : ''}</li>`).join('')}</ul>`;
+  }
+  if (t.targets.length === 1) return `<b>${esc(t.targets[0].hostname)}</b>${planFwBody(t.targets[0])}`;
+  // The firewall picked in the task before, so that one can be fixed from end to end.
+  const on = Math.max(0, t.targets.findIndex((x) => x.file === plan.fw));
+  return `<div class="fwtabs" role="tablist" aria-label="Firewalls">${t.targets.map((x, i) =>
+    `<button type="button" role="tab" id="planTab${i}" data-file="${esc(x.file)}" aria-selected="${i === on}" tabindex="${i === on ? 0 : -1}">${esc(x.hostname)}</button>`).join('')}</div>${
+    t.targets.map((x, i) => `<div class="fwpanel" role="tabpanel" aria-labelledby="planTab${i}"${i === on ? '' : ' hidden'}><div>${planFwBody(x)}</div></div>`).join('')}`;
+}
+
+const planSize = (t) => {
+  const n = t.targets.reduce((sum, x) => sum + x.items.reduce((k, i) => k + (i.n || 1), 0), 0);
+  return [plural(t.targets.length, 'firewall'), t.unit && t.unit !== 'firewall' && units(n, t.unit)].filter(Boolean);
+};
+
+function renderTask(fresh) {
+  const at = Math.max(0, plan.tasks.findIndex((t) => t.id === plan.task));
+  const t = plan.tasks[at];
+  const body = $('#planBody');
+  // Only a task asked for replaces the list on a narrow screen.
+  body.classList.toggle('picked', t.id === plan.task);
+  for (const a of body.querySelectorAll('.tasklist a')) {
+    if (a.dataset.task === t.id) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  }
+  const guide = t.guide && (t.kind === 'setting' ? fixHtml(t.guide) : mitRich(t.guide));
+  const steps = [
+    t.before.length && ['Check first', `<ul class="pre">${t.before.map((b) => `<li>${mitRich(b)}</li>`).join('')}</ul>`],
+    [t.targets.length > 1 ? 'Make the change on each firewall' : 'Make the change', `${guide ? `<p>${guide}</p>` : ''}${planTargets(t)}`],
+    ['Confirm it', `<p>${me.role === 'admin' ? '<a href="#firewalls">Back the firewall up</a>' : 'Back the firewall up'} again. If the fix worked, this task is gone from the list.</p>`],
+  ].filter(Boolean);
+  const [prev, next] = [plan.tasks[at - 1], plan.tasks[at + 1]];
+  const view = body.querySelector('.taskview');
+  view.classList.remove('fresh');
+  view.innerHTML = `<header><a class="taskback" href="${esc(planHref(''))}">All tasks</a>
+      <h3 tabindex="-1" id="taskTitle">${esc(t.title)}</h3>
+      <div class="facts"><span>Task ${at + 1} of ${plan.tasks.length}</span>${sevPill(t.severity)}<span class="imp imp-${esc(t.impact)}">${PLAN_IMPACT[t.impact]}</span>${planSize(t).map((x) => `<span>${x}</span>`).join('')}</div>
+      <p class="why">${esc(t.why)}</p></header>
+    <ol class="steps">${steps.map(([h, html], i) => `<li><span class="step" aria-hidden="true">${i + 1}</span><div><h4>${h}</h4>${html}</div></li>`).join('')}</ol>
+    ${prev || next ? `<footer>${prev ? `<a href="${esc(planHref(prev.id))}" data-go>Previous: ${esc(prev.title)}</a>` : ''}${next ? `<a href="${esc(planHref(next.id))}" data-go>Next: ${esc(next.title)}</a>` : ''}</footer>` : ''}`;
+  if (fresh) { void view.offsetWidth; view.classList.add('fresh'); }
+  view.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function renderPlan() {
+  const { devices, cveList } = plan.data;
+  const msg = $('#planMsg');
+  msg.className = 'msg empty';
+  $('#planBar').hidden = !devices.length;
+  $('#planShow').querySelectorAll('button').forEach((b) => {
+    const on = b.dataset.v === plan.show;
+    b.setAttribute('aria-checked', on);
+    b.tabIndex = on ? 0 : -1;
+  });
+  $('#planBody').innerHTML = '';
+  if (!devices.length) {
+    $('#planTitle').textContent = 'Action plan';
+    $('#planSub').textContent = '';
+    msg.textContent = 'No backups yet: back up a firewall first.';
+    return;
+  }
+  const by = TIERS.map(([k, title, sub]) => ({ k, title, sub, tasks: planTasks().filter((t) => t.tier === k) })).filter((x) => x.tasks.length);
+  const tasks = plan.tasks = by.flatMap((x) => x.tasks);
+  const now = by.find((x) => x.k === 'now')?.tasks.length || 0;
+  $('#planTitle').textContent = plan.show === 'quick' ? (tasks.length ? plural(tasks.length, 'quick win') : 'No quick wins left')
+    : now ? `${plural(now, 'thing')} to do now` : tasks.length ? 'Nothing urgent' : 'Nothing to do';
+  $('#planSub').textContent = plan.show === 'quick' ? 'Changes that should not affect traffic.'
+    : tasks.length ? 'Start with the first task and work down.' : '';
+  const bad = devices.filter((d) => d.error).map((d) => d.hostname);
+  msg.textContent = [bad.length && `Could not read the newest backup of ${bad.join(', ')}, so its tasks are missing.`,
+    !cveList && 'The CVE list has not been downloaded yet, so updates may be missing: open CVEs once to get it.'].filter(Boolean).join(' ');
+  if (!tasks.length) return;
+  let no = 0;
+  $('#planBody').innerHTML = `<nav class="tasklist" aria-label="Tasks">${by.map((x) => `<h3>${x.title}<small>${x.sub}</small><span>${x.tasks.length}</span></h3><ol>${x.tasks.map((t) =>
+    `<li><a href="${esc(planHref(t.id))}" data-task="${esc(t.id)}"><span class="no sev-${esc(t.severity)}">${++no}</span><b>${esc(t.title)}</b><span><span>${planSize(t)[0]}</span><span class="imp imp-${esc(t.impact)}">${PLAN_IMPACT[t.impact]}</span></span></a></li>`).join('')}</ol>`).join('')}</nav>
+    <article class="taskview" aria-labelledby="taskTitle"></article>`;
+  renderTask();
+}
+
+const syncPlanHash = () => setHash('plan', [['fw', $('#planFw').value], ['show', plan.show], ['task', plan.task]], false);
+const planKey = () => `${$('#planFw').value}|${plan.show}`;
+async function applyPlanState(p) {
+  const before = planKey();
+  // Going from one task to another needs no new data.
+  const moving = plan.shown;
+  plan.shown = true;
+  if (!moving || !plan.data) {
+    if (!plan.data) {
+      $('#planMsg').className = 'msg empty';
+      $('#planMsg').textContent = 'Reading backups…';
+    }
+    try { await loadPlan(); } catch (err) { plan.shown = false; setMsg($('#planMsg'), false, esc(err.message)); return; }
+    if (!plan.data || route().view !== 'plan') return;
+    p = route().params;
+    $('#planFw').innerHTML = '<option value="">All firewalls</option>' + plan.data.devices.map((d) => `<option value="${esc(d.file)}">${esc(d.hostname)}</option>`).join('');
+  }
+  $('#planFw').value = plan.data.devices.some((d) => d.file === p.get('fw')) ? p.get('fw') : '';
+  plan.show = p.get('show') === 'quick' ? 'quick' : '';
+  const last = plan.task;
+  plan.task = p.get('task') || '';
+  if (!moving || before !== planKey() || !$('#planBody .taskview')) { renderPlan(); return; }
+  if (last === plan.task) return;
+  renderTask(true);
+  const list = $('#planBody .tasklist');
+  const wide = list.offsetParent && $('#planBody .taskview').offsetParent;
+  if (!plan.task && !wide) { // back to the list, where it was left
+    list.querySelector(`[data-task="${CSS.escape(last)}"]`)?.focus();
+    return;
+  }
+  const link = list.querySelector('[aria-current]');
+  if (wide) {
+    // Scrolls the list alone, never the page.
+    const [a, b] = [link.getBoundingClientRect(), list.getBoundingClientRect()];
+    if (a.top < b.top + 40) list.scrollTop -= b.top + 40 - a.top;
+    else if (a.bottom > b.bottom) list.scrollTop += a.bottom - b.bottom;
+  }
+  const top = $('#planBody').getBoundingClientRect().top;
+  if (top < 0 || !wide) scrollTo(0, scrollY + top - (wide ? 12 : 16));
+  // From the list, the focus stays there to go on with the next one.
+  if (!wide || !list.contains(document.activeElement)) $('#taskTitle').focus({ preventScroll: true });
+}
+const planChanged = () => { if (plan.data) { plan.task = ''; syncPlanHash(); renderPlan(); } };
+$('#planFw').onchange = planChanged;
+$('#planShow').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (b) { plan.show = b.dataset.v; planChanged(); }
+};
+$('#planShow').onkeydown = (e) => {
+  if (!/^Arrow/.test(e.key)) return;
+  e.preventDefault();
+  plan.show = plan.show ? '' : 'quick';
+  planChanged();
+  $('#planShow [aria-checked="true"]').focus();
+};
+
+function pickPlanTab(tab) {
+  const tabs = [...tab.parentElement.children];
+  const panels = $('#planBody').querySelectorAll('.fwpanel');
+  plan.fw = tab.dataset.file;
+  tabs.forEach((b, i) => {
+    b.setAttribute('aria-selected', b === tab);
+    b.tabIndex = b === tab ? 0 : -1;
+    panels[i].hidden = b !== tab;
+  });
+  tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+$('#planBody').addEventListener('keydown', (e) => {
+  const tab = e.target.closest('[role="tab"]');
+  if (!tab) return;
+  const to = { ArrowRight: tab.nextElementSibling || tab.parentElement.firstElementChild, ArrowLeft: tab.previousElementSibling || tab.parentElement.lastElementChild,
+    Home: tab.parentElement.firstElementChild, End: tab.parentElement.lastElementChild }[e.key];
+  if (!to) return;
+  e.preventDefault();
+  pickPlanTab(to);
+  to.focus();
+});
+
+// The Clipboard API only exists over HTTPS or on localhost, and Ravelin is often opened over
+// plain HTTP, so there is a second way.
+async function copyText(text) {
+  if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+  }
+  const back = document.activeElement;
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;top:0;opacity:0';
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  back?.focus();
+  return ok;
+}
+const copyTimers = new WeakMap();
+$('#planBody').addEventListener('click', async (e) => {
+  const tab = e.target.closest('[role="tab"]');
+  if (tab) return pickPlanTab(tab);
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  const pre = b.closest('.cli').querySelector('pre');
+  const ok = await copyText(pre.textContent);
+  const tip = b.previousElementSibling;
+  clearTimeout(copyTimers.get(b));
+  tip.textContent = ok ? 'Copied' : 'Could not copy, the text is selected';
+  tip.classList.toggle('err', !ok);
+  if (!ok) getSelection().selectAllChildren(pre);
+  copyTimers.set(b, setTimeout(() => { tip.textContent = ''; }, 2500));
+});
+
 // ---------- overview ----------
 // One screen that answers "is everything OK?": what needs attention, one row per firewall,
 // and the latest changes. Every number links to the tab that explains it. It only combines
@@ -5542,6 +5700,7 @@ async function applyOverview() {
   let fwList;
   mit.data = null;
   loadPolicies().catch(() => {}); // only for the count in the menu
+  loadPlan().catch(() => {}); // the same
   const rest = Promise.all([soft(api('GET', '/api/auto')), soft(loadAudit(true)), soft(loadCompliance(compFwkId, true)), soft(loadMitigation()), soft(api('GET', '/api/cves?cached=1'))]);
   try { fwList = await api('GET', '/api/firewalls'); } catch (err) {
     if (seq === ovSeq) setMsg($('#ovMsg'), false, esc(err.message));

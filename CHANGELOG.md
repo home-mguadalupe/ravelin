@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-23 — Action plan
+
+- New **Action plan** under **Assess**: one ordered list of what to do, instead of five reports
+  to read. Each task has the firewalls that need it, what to check before and the commands to copy.
+- Security, CVEs, Compliance, Mitigation and Policies are now under **Detailed reports** in the menu.
+- **Overview** links to the plan with **What to do first**.
+- New: `GET /api/plan`. `GET /api/cves` also gives `fixedIn` per CVE, and the steps of
+  `GET /api/mitigation` a `key`.
+
+## 2026-12-23 — Threat feeds page removed
+
+- The **Threat feeds** page is gone from the **Assess** menu. Feeds are still in **Inventory →
+  Objects → Threat Feeds**, **IP lookup** and **Push**, and their status and entries are still
+  stored automatically. The API is unchanged.
+- A feed in the **IP lookup** results now opens in Inventory.
+
 ## 2026-12-23 — New look, Overview by problem and faster loading
 
 - **Overview** lists what to fix by problem, most urgent first, with the firewalls that have it,

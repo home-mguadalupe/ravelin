@@ -32,9 +32,9 @@ each firewall in turn:
 | *How well hardened are we?* | The **Security** tab checks admin access, crypto, VPN, policies, logging and more, and explains why each finding matters and how to fix it. |
 | *Are we affected by the latest FortiOS CVE?* | The **CVEs** tab lists the CVEs for each firewall's version, checks whether the affected feature is configured and shows the fixed version. CVEs in the CISA list of exploited vulnerabilities are flagged. |
 | *Can I show this to an auditor?* | **Compliance** maps the checks to CIS FortiGate and PCI DSS 4.0.1 controls and prints a PDF report with evidence, remediation and sign-off lines. |
-| *What do I fix first, and how?* | **Mitigation** ranks risky policies across the fleet and gives the checks before, GUI steps, CLI, how to verify and how to roll back. |
+| *What do I do first?* | **Action plan** joins findings, CVEs and policy problems into one ordered list of tasks, each with the firewalls that need it and the commands to paste. |
+| *How do I fix each risky policy?* | **Mitigation** ranks risky policies across the fleet and gives the checks before, GUI steps, CLI, how to verify and how to roll back. |
 | *I need the same change on 20 firewalls.* | **Push** creates addresses, services, schedules, groups, external connectors, policies and administrators on many firewalls and VDOMs at once. It always previews first and logs every push with the user who made it. |
-| *Are our threat feeds actually working?* | **Threat feeds** shows which feeds fail to download, are not used by any policy or are fetched insecurely. |
 
 It is also designed to be easy to trust:
 
@@ -60,8 +60,7 @@ The firewalls, addresses and findings below come from a demo with made-up config
 | **Security audit**: findings per firewall and security-relevant changes ![Security](docs/screenshots/security.png) | **CVEs**: known vulnerabilities for each firewall's FortiOS version ![CVEs](docs/screenshots/cves.png) |
 | **Compliance**: CIS FortiGate and PCI DSS scores per firewall ![Compliance](docs/screenshots/compliance.png) | **Mitigation**: risky policies ranked, with fix steps and rollback ![Mitigation](docs/screenshots/mitigation.png) |
 | **Inventory**: an object's contents and where it is used ![Inventory](docs/screenshots/inventory.png) | **IP lookup**: objects and policies for an address on every firewall ![IP lookup](docs/screenshots/ip-lookup.png) |
-| **Config search**: search every backup, with the config path of each match ![Config search](docs/screenshots/config-search.png) | **Threat feeds**: where each feed is used and what looks wrong ![Threat feeds](docs/screenshots/threat-feeds.png) |
-| **Push**: create policies and objects on several firewalls, preview first ![Push](docs/screenshots/push.png) | |
+| **Config search**: search every backup, with the config path of each match ![Config search](docs/screenshots/config-search.png) | **Push**: create policies and objects on several firewalls, preview first ![Push](docs/screenshots/push.png) |
 
 ## Requirements
 
@@ -346,33 +345,42 @@ newest backup to see whether the affected feature is in use.
   Vulnerabilities catalogue, and links to NVD and the Fortinet advisory.
 - The tab's counter and the Overview show critical / high CVEs the backup does not rule out.
 
-### Threat feeds
-Shows the external connectors each firewall downloads lists from (Security Fabric >
-External Connectors > Threat Feeds: IP addresses, domain names, FortiGuard categories,
-malware hashes, MAC addresses).
+### Action plan
+The place to start under **Assess**: what to do, in order, instead of everything that is
+wrong. It joins the results of Security, CVEs, Mitigation and Policies for the newest backup
+of every firewall into tasks, so one fix that five firewalls need is one task.
 
-- **From the newest backup**: every `config system external-resource` entry, global and
-  per VDOM, with its URL (any `user:password` in it is hidden), refresh rate, whether it
-  has a login (the username is not shown), certificate check and source interface / IP.
-- **Where it is used**: firewall, proxy, local-in, shaping and DoS policies (directly or
-  through nested address groups), web filter and DNS filter profiles (by category number,
-  with the filter action) and antivirus profiles (`external-blocklist`), plus the policies
-  those profiles are applied in. Global feeds are looked up in every VDOM.
-- **What looks wrong**: disabled, not used, in a profile no policy applies, only in
-  disabled policies, monitor only, fetched over HTTP (worse with a login), password in the
-  URL, certificate not checked.
-- **Check status now** asks each firewall, read-only, what it got at the last download
-  (`/api/v2/monitor/system/external-resource/entry-list`): success or the error (timeout,
-  DNS failure…), when it last tried, how many entries and how many are invalid, whether
-  the list was longer than the firewall accepts, and a sample. The API admin needs read
-  access to Security Fabric. Firewalls are matched to backups by address; a backup of a
-  firewall no longer in the list can't be asked.
-- **With the database** the same is done every `AUTO_FEEDS_HOURS` (default 1) and stored:
-  the tab opens on the newest stored status, a failing feed says since which check it has
-  failed, and the entries (newest pull only, up to 300000 per feed) are searched by
-  **IP lookup**. Statuses are kept `FEEDS_KEEP_DAYS` (default 30).
-- The tab's counter is the number of feeds needing attention (download errors included
-  once checked).
+- **Order**: **Do now** (critical and high), **Next** (medium), **When you have time** (low,
+  information and clean-up). Within the same severity, the changes that are easier to make come first.
+- The list is on the left and the task being worked on at the right, as numbered steps, with
+  a tab per firewall. On a phone the list opens the task. Each task has its own link.
+- Each task says why it matters, what to check before, which firewalls and objects need it,
+  and the CLI commands for each firewall with a **Copy** button. Values only you know are
+  left as marked `<placeholders>`. Where the change depends on your network there is
+  guidance instead of commands.
+- **Low impact**, **Check first** and **Can cut service** say how careful to be. **Quick
+  wins** shows only the low-impact tasks.
+- FortiOS updates are one task: the lowest release of the installed branch with every fix
+  the CVE list knows of, and what that release leaves open.
+- Nothing is changed on a firewall from here, and nothing has to be ticked off: a task goes
+  away when a newer backup shows the fix.
+- **Detailed reports** in the menu has the full Security, CVEs, Compliance, Mitigation and
+  Policies pages. Compliance scores are only there.
+
+### Threat feeds
+External connectors (Security Fabric > External Connectors > Threat Feeds) have no page of
+their own. They show up in:
+
+- **Inventory → Objects → Threat Feeds**: type, URL (any `user:password` in it is hidden),
+  refresh and status. Opening one shows where it is used and what it holds.
+- **IP lookup**: which feeds list an address, and the policies that use them.
+- **Push**: create, edit and delete them (see [Push](#push)).
+
+With the database, each firewall is asked every `AUTO_FEEDS_HOURS` (default 1), read-only, for
+the last download of every feed (`/api/v2/monitor/system/external-resource/entry-list`). The
+status and the entries (newest pull only, up to 300000 per feed) are stored; statuses are kept
+`FEEDS_KEEP_DAYS` (default 30). The API admin needs read access to Security Fabric.
+`GET /api/threatfeeds` still returns every feed with where it is used and what looks wrong.
 
 ### Compliance
 Maps the security checks to the controls of a compliance framework and shows, per firewall,
@@ -576,7 +584,8 @@ lib/audit.js         security checks on a backup (Security tab)
 lib/auditstore.js    runs audits in a worker thread and caches the results
 lib/auditworker.js   that worker thread
 lib/cve.js           CVE list from NVD, version matching, feature-in-use check (CVEs tab)
-lib/threatfeeds.js   threat feeds in a backup, where they are used, live status (Threat feeds tab)
+lib/threatfeeds.js   threat feeds in a backup, where they are used, live status
+lib/plan.js          joins findings, CVEs and policy problems into tasks (Action plan tab)
 lib/feedstore.js     threat feed status and entries: pull from firewalls, store, history
 lib/compliance.js    CIS / PCI DSS control mappings and scoring (Compliance tab)
 public/report.html   printable compliance report (/report)
@@ -645,6 +654,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/policies`                              | Every firewall policy of the newest backup per device, with its status, when its schedule ends and when it was last used |
 | POST   | `/api/policies/delete`                       | Back up, check, document and delete policies of one firewall (admin, `ENABLE_PUSH=1`) |
 | GET    | `/api/policies/deletions`                    | Documentation of the deleted policies (`?batch=` for one deletion) |
+| GET    | `/api/plan`                                  | Tasks for the newest backup per device, most urgent first: firewalls, objects and commands |
 | GET    | `/api/mitigation`                            | Risky policies of the newest backup per device and how to fix each one |
 | GET    | `/api/ip/places?q=&broader=1`                | Every setting of the newest backup per device that has an IP or network |
 | POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
