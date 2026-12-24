@@ -876,10 +876,16 @@
   .join input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
   .join label:has(:checked) { background:var(--accent); color:var(--accent-fg); font-weight:600; }
   .join:has(:focus-visible) { outline:2px solid var(--focus); outline-offset:2px; }
+  .qskip { display:grid; grid-template-columns:92px minmax(0, 1fr) auto auto; gap:4px 12px; align-items:center; margin-top:14px; padding-left:15px; }
+  .qskip > span { font-size:13.5px; color:var(--muted); }
+  .qskip input[type=search] { width:100%; }
+  .qskip label.check { flex:none; }
+  .ipign { height:18px; min-height:0; padding:0 5px; margin-left:4px; font-size:11.5px; font-weight:400; color:var(--muted); vertical-align:baseline; }
   .qfoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:10px; }
   .qread { flex:1 1 320px; margin:0; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
   .qread b { color:var(--fg); font-weight:600; }
   @media (max-width:700px) {
+    .qskip { grid-template-columns:minmax(0, 1fr); padding-left:0; }
     .qrow { grid-template-columns:minmax(0, 1fr) 78px 32px; padding-block:6px; }
     .qrow .where, .qrow .join { grid-column:1 / -1; }
     .qrow .join { width:120px; }
@@ -1574,6 +1580,12 @@
     <form class="toolbar" role="search" id="ipForm">
       <div class="qb" role="group" aria-label="Conditions">
         <div id="ipRows"></div>
+        <div class="qskip" role="group" aria-label="Ignore">
+          <span title="A policy is not found through these">Ignore</span>
+          <input type="search" id="ipSkip" placeholder="Objects, groups or connectors by name: fast track, guests" aria-label="Names of objects, groups or connectors to ignore" autocomplete="off" spellcheck="false">
+          <label class="check" title="Only policies that use the address itself"><input type="checkbox" id="ipNoGroups"> All address groups</label>
+          <label class="check" title="Threat feeds (Security Fabric external connectors)"><input type="checkbox" id="ipNoFeeds"> External connectors</label>
+        </div>
         <div class="qfoot">
           <button type="button" id="ipAdd">Add condition</button>
           <button type="button" class="ghost" id="ipClear">Clear</button>
@@ -5539,7 +5551,7 @@ const IP_FIELDS = {
 };
 const IP_START = ['src', 'dst', 'port'].map((field) => ({ join: 'and', not: false, field, value: '' }));
 const MAX_IP_ROWS = 20;
-const IP_CHECKS = { broader: '#ipBroader', any: '#ipAny', all: '#ipAll' };
+const IP_CHECKS = { broader: '#ipBroader', any: '#ipAny', all: '#ipAll', nogroups: '#ipNoGroups', nofeeds: '#ipNoFeeds' };
 let ipDone = '';  // the search on screen
 let ipRowId = 0;
 
@@ -5583,10 +5595,11 @@ function syncIpRows() {
   }
   $('#ipAdd').disabled = els.length >= MAX_IP_ROWS;
   const filled = ipRows().filter((r) => r.value).map((r) => ({ ...r, values: r.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean) }));
-  $('#ipRead').innerHTML = filled.length ? `Finds policies where ${ipQueryText(filled)}`
+  const ignoring = [$('#ipSkip').value.trim() && `<b>${esc($('#ipSkip').value.trim())}</b>`, $('#ipNoGroups').checked && 'address groups', $('#ipNoFeeds').checked && 'external connectors'].filter(Boolean);
+  $('#ipRead').innerHTML = filled.length ? `Finds policies where ${ipQueryText(filled)}${ignoring.length ? `, ignoring ${ignoring.join(', ')}` : ''}`
     : 'Fill in the conditions you need, the empty ones are ignored. Several values in one condition: any of them, or none of them with “is not”.';
 }
-$('#ipRows').addEventListener('input', syncIpRows);
+for (const sel of ['#ipRows', '#ipSkip', '#ipNoGroups', '#ipNoFeeds']) $(sel).addEventListener('input', syncIpRows);
 $('#ipRows').addEventListener('click', (e) => {
   const row = e.target.closest('[data-iprm]')?.closest('.qrow');
   if (!row) return;
@@ -5601,13 +5614,14 @@ $('#ipAdd').onclick = () => {
   syncIpRows();
   el.querySelector('input[type=search]').focus();
 };
-$('#ipClear').onclick = () => { setIpRows(IP_START); $('#ipRows input[type=search]').focus(); };
+$('#ipClear').onclick = () => { $('#ipSkip').value = ''; $('#ipNoGroups').checked = $('#ipNoFeeds').checked = false; setIpRows(IP_START); $('#ipRows input[type=search]').focus(); };
 
-const makeIpParams = (rows, checked) => new URLSearchParams([
+const makeIpParams = (rows, checked, skip) => new URLSearchParams([
   ...rows.filter((r) => r.value).map((r, i) => ['c', `${i ? `${r.join}:` : ''}${r.not ? 'not:' : ''}${r.field}:${r.value}`]),
   ...Object.keys(IP_CHECKS).map((k) => [k, checked(k) ? '1' : '']),
+  ['skip', skip],
 ]);
-const ipParams = () => makeIpParams(ipRows(), (k) => $(IP_CHECKS[k]).checked);
+const ipParams = () => makeIpParams(ipRows(), (k) => $(IP_CHECKS[k]).checked, $('#ipSkip').value.trim());
 // Addresses and saved searches from before the conditions have q, src, dst, port and op.
 function ipRowsFrom(params) {
   const rows = params.getAll('c').map((c) => /^(?:(and|or):)?(?:(not):)?(any|src|dst|port):([^]*)$/.exec(c)).filter(Boolean)
@@ -5619,9 +5633,10 @@ function applyIpState(params) {
   const rows = ipRowsFrom(params);
   if (!rows.length) return;
   // Rows that already say this stay as they are, with the keyboard focus.
-  if (String(ipParams()) !== String(makeIpParams(rows, (k) => params.get(k) === '1'))) {
-    setIpRows(rows);
+  if (String(ipParams()) !== String(makeIpParams(rows, (k) => params.get(k) === '1', params.get('skip') || ''))) {
     for (const [k, sel] of Object.entries(IP_CHECKS)) $(sel).checked = params.get(k) === '1';
+    $('#ipSkip').value = params.get('skip') || '';
+    setIpRows(rows);
   }
   if (String(ipParams()) !== ipDone) runIpLookup();
 }
@@ -5640,6 +5655,19 @@ for (const sel of ['#ipRows', '#invSearch']) {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
+
+// Ignores a group or threat feed of the results and searches again.
+const ignoreBtn = (name) => `<button type="button" class="ipign" data-ipign="${esc(name)}" title="Search again without ${esc(name)}">Ignore</button>`;
+$('#ipResults').addEventListener('click', (e) => {
+  const name = e.target.closest('[data-ipign]')?.dataset.ipign;
+  if (!name) return;
+  const el = $('#ipSkip');
+  // In quotes, only that name. One that has quotes itself goes as it is.
+  el.value = [el.value.trim().replace(/[,;]$/, ''), name.includes('"') ? name.replace(/[",;]/g, ' ') : `"${name}"`].filter(Boolean).join(', ');
+  syncIpRows();
+  runIpLookup();
+  el.focus();
+});
 
 const ipHasIps = (r) => r.conditions.some((c) => !c.not && c.field !== 'port');
 // Whether a policy can be found without any of the addresses.
@@ -5947,8 +5975,8 @@ function renderIpResults() {
   const narrowed = r.conditions.length > 1 || r.conditions[0].field !== 'any';
   $('#ipMsg').className = 'msg ' + (r.devices.length ? 'ok' : '');
   $('#ipMsg').innerHTML = !r.devices.length
-    ? `${ipQueryText(r.conditions)}: ${ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy matches'}.`
-    : `${ipQueryText(r.conditions)}: ${found} on ${devs.length} firewalls${filtered ? ` (filtered from ${r.totals.objects}${totFeed ? ` / ${totFeed}` : ''} / ${r.totals.policies} / ${r.totals.devices})` : ''}${r.broader ? ' · including broader networks' : ''}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
+    ? `${ipQueryText(r.conditions)}: ${ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy matches'}${r.ignored.length ? `. Ignored: ${esc(shortList(r.ignored))}` : ''}.`
+    : `${ipQueryText(r.conditions)}: ${found} on ${devs.length} firewalls${filtered ? ` (filtered from ${r.totals.objects}${totFeed ? ` / ${totFeed}` : ''} / ${r.totals.policies} / ${r.totals.devices})` : ''}${r.broader ? ' · including broader networks' : ''}${r.ignored.length ? ` · ignored: ${esc(shortList(r.ignored))}` : ''}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
       narrowed && ipHasIps(r) && !r.totals.policies && !$('#ipAny').checked ? '. No policy matches these conditions: tick “Include address all” to add broader networks and “all”' : ' — click a firewall to see its objects and policies'}.`;
   r = { ...r, devices: devs };
     const summary = !r.devices.length ? '' : `<div class="wrap gap"><table data-ipsort="summary"><thead><tr><th scope="col">Firewall</th><th scope="col">Address objects</th><th scope="col">Policies</th><th scope="col">VDOMs</th></tr></thead><tbody>${
@@ -5973,7 +6001,8 @@ function renderIpDevice(d) {
   const addrs = d.objects.filter((o) => o.kind !== 'external');
   const feedHits = d.objects.filter((o) => o.kind === 'external');
     const sec = (title, n, head, rows) => !n ? '' : `<h3>${title} (${n})</h3><div class="wrap"><table data-ipsort="${title}"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-  const how = (p) => p.matches.map((m) => `<div><span class="tag">${esc(m.field)}</span>${p.negated?.includes(m.field) ? ' <span class="pill warn" title="The policy applies to everything except what this field lists">negated</span>' : ''} ${esc(m.origin)}${m.via.length ? ` <span class="ipvia">via ${m.via.map(esc).join(' › ')}</span>` : ''}${ipHits(m)}</div>`).join('') || '<span class="muted">Has none of the values left out</span>';
+  const isFeed = (dev, m) => dev.objects.some((o) => o.kind === 'external' && o.name === m.origin);
+  const how = (p) => p.matches.map((m) => `<div><span class="tag">${esc(m.field)}</span>${p.negated?.includes(m.field) ? ' <span class="pill warn" title="The policy applies to everything except what this field lists">negated</span>' : ''} ${esc(m.origin)}${m.field !== 'service' && isFeed(d, m) ? ignoreBtn(m.origin) : ''}${m.via.length ? ` <span class="ipvia">via ${m.via.map((g) => esc(g) + (m.field === 'service' ? '' : ignoreBtn(g))).join(' › ')}</span>` : ''}${ipHits(m)}</div>`).join('') || '<span class="muted">Has none of the values left out</span>';
   return `<details class="ipdev" id="ipdev-${d.snapshotId}"><summary>${esc(d.hostname)} <span class="pill">${esc(d.model || '')}</span>
       <span class="pill">${addrs.length} objects</span>${feedHits.length ? `<span class="pill warn">${feedHits.length} in threat feeds</span>` : ''}<span class="pill ${pols.length ? 'ok' : ''}">${pols.length} policies</span>
       <span class="sub mono">${esc(d.backupFile)} · ${fmtShort(d.takenAt)}</span></summary><div>

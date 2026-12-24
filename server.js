@@ -15,6 +15,7 @@ const playbook = require('./lib/playbook');
 const { compare, CHECKS } = require('./lib/audit');
 const { auditFile, mitigationFor, policiesFor, findIp } = require('./lib/auditstore');
 const { parseConditions, allIps } = require('./lib/criteria');
+const { parseSkip } = require('./lib/ignore');
 const ipalongside = require('./lib/ipalongside');
 const compliance = require('./lib/compliance');
 const cve = require('./lib/cve');
@@ -554,11 +555,12 @@ async function handle(req, res) {
     // A typing mistake is one error, not one per firewall.
     const ips = allIps(parseConditions(url.searchParams));
     if (!ips.length) return send(res, 200, { canChange: PUSH_ENABLED, ips, devices: [] }); // only ports
+    const ignore = { skip: parseSkip(url.searchParams.get('skip')), noFeeds: url.searchParams.get('nofeeds') === '1' };
     const byHost = new Map((await firewalls.list()).map((f) => [f.host, f.id]));
     const devices = await Promise.all([...backupsByDevice()].map(async ([device, [b]]) => {
       const base = { file: b.file, takenAt: b.mtime, hostname: device, firewallId: byHost.get(b.host) || null };
       try {
-        return { ...base, ...(await findIp(path.join(BACKUP_DIR, b.file), ips, url.searchParams.get('broader') === '1')) };
+        return { ...base, ...(await findIp(path.join(BACKUP_DIR, b.file), ips, url.searchParams.get('broader') === '1', ignore)) };
       } catch (err) {
         return { ...base, places: [], total: 0, error: err.message };
       }
@@ -588,7 +590,8 @@ async function handle(req, res) {
   if (m === 'GET' && p === '/api/inventory/iplookup') {
     const q = url.searchParams;
     try {
-      return send(res, 200, await iplookup.lookup(parseConditions(q), { all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1' }), req);
+      return send(res, 200, await iplookup.lookup(parseConditions(q), { all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1',
+        skip: parseSkip(q.get('skip')), noGroups: q.get('nogroups') === '1', noFeeds: q.get('nofeeds') === '1' }), req);
     } catch (err) {
       if (/^(Enter an IP|Invalid)/.test(err.message)) return send(res, 400, { error: err.message });
       throw err;

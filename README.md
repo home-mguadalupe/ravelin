@@ -281,6 +281,11 @@ by **AND** or **OR**, as you choose:
   NOR. For example, source `10.1.2.3` AND destination port **is not** `443, 80`. It leaves out exactly
   what the same condition with **is** would find, so tick **Include broader networks** or **Include
   address all** to leave out policies through those too.
+- **Ignore** leaves out what adds noise, such as a group with half the network in it. Type names of
+  objects, address groups or external connectors (`fast track` is found in `G-FastTrack`; `"G-FastTrack"`
+  in quotes is only that one), press **Ignore** next to a group in the results, or tick **All address
+  groups** or **External connectors**. A policy is not found through them, but it still is when it also
+  has the address some other way. It does not affect ports or **is not** conditions.
 - **AND** goes before **OR**: source A AND port 443 OR destination B finds (source A AND port 443) OR
   destination B. Conditions joined by AND share a bar at their left, and the line below them says how
   the search is read. A field can be used more than once.
@@ -726,6 +731,7 @@ lib/policydelete.js  deletes policies and documents each one
 lib/policies.js      policies of a backup with their status (Policies tab)
 lib/searches.js      searches saved by each user (database or data/searches.json)
 lib/criteria.js      reads the lists of IPs and ports typed in IP lookup
+lib/ignore.js        names of groups, objects and connectors that IP lookup ignores
 lib/ipplaces.js      every setting of a backup that has an IP (IP lookup)
 lib/ipalongside.js   adds a new address wherever an old one is used
 lib/mitigation.js    fix steps and priority of each risky policy (Mitigation tab)
@@ -812,7 +818,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/routes/snapshots/:id?vdom=&type=&q=&limit=&format=csv` | Routes of one pull (`q` = IP / prefix or text) |
 | DELETE | `/api/routes/snapshots/:id`                  | Delete a stored routing table        |
 | GET    | `/api/routes/lookup?q=&mode=best\|covering\|inside&all=1` | Which route each firewall / VDOM uses for an IP or network |
-| GET    | `/api/inventory/iplookup?c=src:10.1.2.3&c=and:port:443&broader=1&any=1&all=1` | Address objects with any of the IPs, and the policies that match the conditions `c=[and:\|or:][not:]field:values`, with `field` = `any`, `src`, `dst` or `port` (also `q=&src=&dst=&port=&op=and\|or`, all joined alike); `any` includes the address `all`, `all` every snapshot |
+| GET    | `/api/inventory/iplookup?c=src:10.1.2.3&c=and:port:443&broader=1&any=1&all=1&skip=&nogroups=1&nofeeds=1` | Address objects with any of the IPs, and the policies that match the conditions `c=[and:\|or:][not:]field:values`, with `field` = `any`, `src`, `dst` or `port` (also `q=&src=&dst=&port=&op=and\|or`, all joined alike); `skip` (names), `nogroups` and `nofeeds` ignore objects, groups and threat feeds; `any` includes the address `all`, `all` every snapshot |
 | GET    | `/api/inventory/snapshots`                   | List inventory snapshots             |
 | GET    | `/api/inventory/snapshots/:id/:section`      | Rows of one section of a snapshot    |
 | GET    | `/api/inventory/snapshots/:id/xref/:section?vdom=&name=` | Settings, contents and where-used of one object (`name` = policy ID / route seq for policies) |
