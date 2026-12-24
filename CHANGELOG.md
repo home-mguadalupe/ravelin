@@ -5,6 +5,7 @@
 - **IP lookup** takes several IPs, networks and ranges at once, typed or pasted as a list.
 - A search is a list of conditions on source, destination, either of them, or destination port, each
   joined to the one above by **AND** or **OR**, and negated with **is not**. A line below says how the search is read.
+- **Search in** chooses which firewalls to search, with a checkbox for each one, by name or by category.
 - **Ignore** keeps address groups, objects and external connectors, by name or all of them, from
   bringing policies into the results.
 - The result tables of **IP lookup** can be sorted by any column.

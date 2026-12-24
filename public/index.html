@@ -451,11 +451,11 @@
 
   /* firewall filter (popover with the device list) */
   .fwfilter { position:relative; }
-  #fwBtn { max-width:300px; gap:8px; }
-  #fwBtn .k { color:var(--muted); font-weight:400; }
-  #fwBtn .lbl { overflow:hidden; text-overflow:ellipsis; }
-  #fwBtn .chev { width:12px; height:12px; color:var(--muted); }
-  #fwBtn[aria-expanded="true"] { border-color:var(--focus); box-shadow:0 0 0 3px var(--focus-ring); }
+  .fwbtn { max-width:300px; gap:8px; }
+  .fwbtn .k { color:var(--muted); font-weight:400; }
+  .fwbtn .lbl { overflow:hidden; text-overflow:ellipsis; }
+  .fwbtn .chev { width:12px; height:12px; color:var(--muted); }
+  .fwbtn[aria-expanded="true"] { border-color:var(--focus); box-shadow:0 0 0 3px var(--focus-ring); }
   .popover { position:absolute; top:calc(100% + 6px); left:0; z-index:30; width:340px; max-width:calc(100vw - 32px); padding:8px; display:grid; gap:8px; background:var(--surface); border-radius:var(--radius); box-shadow:var(--overlay); }
   .popover[hidden] { display:none; }
   .popover input[type=search] { width:100%; }
@@ -823,7 +823,7 @@
     .toolbar label, .toolbar .narrow { min-width:0; width:auto; flex:1 1 100%; }
     .toolbar select { width:100%; min-width:0; }
     .filters > * { flex:1 1 140px; }
-    .filters select, #fwBtn { max-width:none; width:100%; }
+    .filters select, .fwbtn { max-width:none; width:100%; }
     .filters .searchbox { flex-basis:100%; }
     .page-head > input { width:100%; }
   }
@@ -880,12 +880,14 @@
   .qskip > span { font-size:13.5px; color:var(--muted); }
   .qskip input[type=search] { width:100%; }
   .qskip label.check { flex:none; }
+  .qfw { display:grid; grid-template-columns:92px minmax(0, 1fr); gap:4px 12px; align-items:center; margin-bottom:10px; padding-left:15px; }
+  .qfw > span { font-size:13.5px; color:var(--muted); }
   .ipign { height:18px; min-height:0; padding:0 5px; margin-left:4px; font-size:11.5px; font-weight:400; color:var(--muted); vertical-align:baseline; }
   .qfoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:10px; }
   .qread { flex:1 1 320px; margin:0; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
   .qread b { color:var(--fg); font-weight:600; }
   @media (max-width:700px) {
-    .qskip { grid-template-columns:minmax(0, 1fr); padding-left:0; }
+    .qskip, .qfw { grid-template-columns:minmax(0, 1fr); padding-left:0; }
     .qrow { grid-template-columns:minmax(0, 1fr) 78px 32px; padding-block:6px; }
     .qrow .where, .qrow .join { grid-column:1 / -1; }
     .qrow .join { width:120px; }
@@ -1189,7 +1191,7 @@
       </div>
       <div class="filters" role="search">
         <div class="fwfilter" id="fwFilter">
-          <button type="button" id="fwBtn" aria-haspopup="true" aria-expanded="false" aria-controls="fwPop">
+          <button type="button" class="fwbtn" id="fwBtn" aria-haspopup="true" aria-expanded="false" aria-controls="fwPop">
             <span class="k">Firewall</span><span class="lbl" id="fwBtnLabel"></span>
             <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -1579,6 +1581,21 @@
     <h2 id="ipTitle">IP / network lookup</h2>
     <form class="toolbar" role="search" id="ipForm">
       <div class="qb" role="group" aria-label="Conditions">
+        <div class="qfw">
+          <span>Search in</span>
+          <div class="fwfilter" id="ipFwFilter">
+            <button type="button" class="fwbtn" id="ipFwBtn" aria-haspopup="true" aria-expanded="false" aria-controls="ipFwPop">
+              <span class="k">Firewalls</span><span class="lbl" id="ipFwLabel">All</span>
+              <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="popover" id="ipFwPop" role="group" aria-label="Firewalls to search in" hidden>
+              <input type="search" id="ipFwText" placeholder="Filter firewalls…" autocomplete="off" spellcheck="false" aria-label="Filter firewalls">
+              <div class="catbar" id="ipCats" role="group" aria-label="Filter by category" hidden></div>
+              <label class="check allrow"><input type="checkbox" id="ipFwAll"> <span id="ipFwAllLabel">All firewalls</span></label>
+              <ul class="devlist" id="ipFwList" aria-label="Firewalls"></ul>
+            </div>
+          </div>
+        </div>
         <div id="ipRows"></div>
         <div class="qskip" role="group" aria-label="Ignore">
           <span title="A policy is not found through these">Ignore</span>
@@ -2016,6 +2033,9 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape' && !$('#fwPop').hidden) {
     toggleFwPop(false);
     $('#fwBtn').focus();
+  } else if (e.key === 'Escape' && !$('#ipFwPop').hidden) {
+    toggleIpFwPop(false);
+    $('#ipFwBtn').focus();
   } else if (e.key === 'Escape' && !$('#invDetail').hidden) {
     closeDetail();
   }
@@ -2171,7 +2191,7 @@ const bk = { list: [] };
 // ----- categories -----
 // Each list of firewalls has its own row of category buttons. With several pressed, it
 // shows the firewalls that have any of them.
-const catSel = { ovCats: new Set(), fwCats: new Set(), invCats: new Set(), puCats: new Set() };
+const catSel = { ovCats: new Set(), fwCats: new Set(), invCats: new Set(), puCats: new Set(), ipCats: new Set() };
 const catTags = (f) => f?.categories?.length ? `<span class="cats">${f.categories.map((c) => `<span class="tag" title="${esc(c)}">${esc(c)}</span>`).join('')}</span>` : '';
 const catMatch = (bar, f) => !catSel[bar].size || !!f?.categories.some((c) => catSel[bar].has(c));
 
@@ -2187,7 +2207,7 @@ function renderCatBar(bar, list) {
       `<button type="button" data-cat="${esc(c)}" aria-pressed="${catSel[bar].has(c)}">${esc(c)} <span class="n">${count.get(c)}</span></button>`).join('');
   });
 }
-for (const [bar, render] of [['ovCats', () => renderOverview()], ['fwCats', () => filterFirewalls()], ['invCats', () => renderDevices()], ['puCats', () => renderPushTargets()]]) {
+for (const [bar, render] of [['ovCats', () => renderOverview()], ['fwCats', () => filterFirewalls()], ['invCats', () => renderDevices()], ['puCats', () => renderPushTargets()], ['ipCats', () => renderIpFws()]]) {
   $(`#${bar}`).onclick = (e) => {
     const btn = e.target.closest('button[data-cat]');
     if (!btn) return;
@@ -2450,6 +2470,7 @@ async function loadBackups() {
   $('#bkCount').textContent = list.length;
   renderBackups();
   renderLastBackups();
+  renderIpFws();
 
   const cur = $('#srFile').value;
   $('#srFile').innerHTML = '<option value="@latest">Latest per device</option><option value="">All backups</option>'
@@ -5519,6 +5540,10 @@ document.querySelectorAll('[data-saved]').forEach((el) => {
       $('#ipMsg').className = 'msg err'; $('#ipMsg').textContent = 'Fill in an IP or a port first.';
       return $('#ipRows input[type=search]').focus();
     }
+    if (saved.view === 'iplookup' && ipFwNone()) {
+      $('#ipMsg').className = 'msg err'; $('#ipMsg').textContent = IP_FW_NONE;
+      return $('#ipFwBtn').focus();
+    }
     $('#ssDlg').showModal();
   };
 });
@@ -5554,6 +5579,81 @@ const MAX_IP_ROWS = 20;
 const IP_CHECKS = { broader: '#ipBroader', any: '#ipAny', all: '#ipAll', nogroups: '#ipNoGroups', nofeeds: '#ipNoFeeds' };
 let ipDone = '';  // the search on screen
 let ipRowId = 0;
+
+// The firewalls to search in: name in lower case -> name, or null for all of them, also those
+// added later. By hostname, which backups and the inventory database have in common.
+const ipFw = { picked: null };
+const ipFwNames = () => (ipFw.picked ? [...ipFw.picked.values()].sort(collator.compare) : []);
+const ipFwNone = () => !!ipFw.picked && !ipFw.picked.size;
+const IP_FW_NONE = 'Choose at least one firewall to search in.';
+// Every firewall with a backup or in the database, and those of a link that are in neither.
+function ipFwKnown() {
+  const out = new Map();
+  const add = (name, host, detail) => {
+    const k = String(name).toLowerCase();
+    if (!out.has(k)) out.set(k, { k, name: String(name), detail, fw: fws.list.find((f) => f.host === host) });
+  };
+  for (const d of inv.devices || []) add(d.hostname, d.snaps[0].host, d.model);
+  for (const b of bk.list) add(b.device, b.host, '');
+  return [...out.values()].sort((a, b) => collator.compare(a.name, b.name));
+}
+function ipFwShown() {
+  const f = $('#ipFwText').value.trim().toLowerCase();
+  const known = ipFwKnown(), have = new Set(known.map((x) => x.k));
+  const gone = [...ipFw.picked || []].filter(([k]) => !have.has(k)).map(([k, name]) => ({ k, name, detail: 'no backup' }));
+  return [...known, ...gone].filter((x) => (!f || `${x.name} ${x.detail || ''}`.toLowerCase().includes(f)) && catMatch('ipCats', x.fw));
+}
+function renderIpFws() {
+  const known = ipFwKnown();
+  renderCatBar('ipCats', known.map((x) => x.fw));
+  const list = ipFwShown();
+  const on = (x) => !ipFw.picked || ipFw.picked.has(x.k);
+  const n = list.filter(on).length;
+  $('#ipFwAll').checked = list.length > 0 && n === list.length;
+  $('#ipFwAll').indeterminate = n > 0 && n < list.length;
+  $('#ipFwAllLabel').textContent = $('#ipFwText').value.trim() || catSel.ipCats.size ? `All matching (${list.length})` : `All firewalls (${list.length})`;
+  const names = ipFwNames();
+  $('#ipFwLabel').textContent = !ipFw.picked ? `All${known.length ? ` (${known.length})` : ''}` : !names.length ? 'none' : names.length === 1 ? names[0] : `${names.length} selected`;
+  keepFocus($('#ipFwList'), () => {
+    $('#ipFwList').innerHTML = list.map((x) => `
+    <li class="dev${on(x) ? ' active' : ''}">
+      <input type="checkbox" data-toggle="${esc(x.k)}"${on(x) ? ' checked' : ''} aria-label="Search in ${esc(x.name)}">
+      <button type="button" class="pick" data-dev="${esc(x.k)}" title="Search only in this firewall"><b>${esc(x.name)}</b>${x.detail ? `<small>${esc(x.detail)}</small>` : ''}<span class="only" aria-hidden="true">only</span></button>
+    </li>`).join('') || `<li class="empty">${known.length ? 'No match.' : 'No backups yet.'}</li>`;
+  });
+}
+function pickIpFws(list, on) {
+  const known = ipFwKnown();
+  ipFw.picked ??= new Map(known.map((x) => [x.k, x.name]));
+  for (const x of list) { if (on) ipFw.picked.set(x.k, x.name); else ipFw.picked.delete(x.k); }
+  if (known.length && known.every((x) => ipFw.picked.has(x.k))) ipFw.picked = null;
+  renderIpFws();
+  syncIpRows();
+}
+function toggleIpFwPop(open) {
+  $('#ipFwPop').hidden = !open;
+  $('#ipFwBtn').setAttribute('aria-expanded', open);
+  if (open) { $('#ipFwText').value = ''; renderIpFws(); $('#ipFwText').focus(); }
+}
+$('#ipFwBtn').onclick = () => toggleIpFwPop($('#ipFwPop').hidden);
+$('#ipFwText').oninput = renderIpFws;
+$('#ipFwText').onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); }; // it would search
+$('#ipFwAll').onchange = (e) => pickIpFws(ipFwShown(), e.target.checked);
+$('#ipFwList').onclick = (e) => {
+  const k = e.target.closest('[data-toggle]')?.dataset.toggle ?? e.target.closest('[data-dev]')?.dataset.dev;
+  const x = k != null && ipFwShown().find((o) => o.k === k);
+  if (!x) return;
+  // Its checkbox adds or removes a firewall; its name leaves only that one.
+  if (e.target.matches('[data-toggle]')) return pickIpFws([x], e.target.checked);
+  ipFw.picked = new Map();
+  pickIpFws([x], true);
+  toggleIpFwPop(false);
+  $('#ipFwBtn').focus();
+};
+document.addEventListener('click', (e) => {
+  // A row that was drawn again is no longer in the page.
+  if (!$('#ipFwPop').hidden && e.target.isConnected && !$('#ipFwFilter').contains(e.target)) toggleIpFwPop(false);
+});
 
 function addIpRow({ join, not, field, value }) {
   const id = ++ipRowId;
@@ -5596,7 +5696,7 @@ function syncIpRows() {
   $('#ipAdd').disabled = els.length >= MAX_IP_ROWS;
   const filled = ipRows().filter((r) => r.value).map((r) => ({ ...r, values: r.value.split(/[,;]/).map((x) => x.trim()).filter(Boolean) }));
   const ignoring = [$('#ipSkip').value.trim() && `<b>${esc($('#ipSkip').value.trim())}</b>`, $('#ipNoGroups').checked && 'address groups', $('#ipNoFeeds').checked && 'external connectors'].filter(Boolean);
-  $('#ipRead').innerHTML = filled.length ? `Finds policies where ${ipQueryText(filled)}${ignoring.length ? `, ignoring ${ignoring.join(', ')}` : ''}`
+  $('#ipRead').innerHTML = filled.length ? `Finds policies ${ipFw.picked ? `on <b>${esc(shortList(ipFwNames()) || 'no firewall')}</b> ` : ''}where ${ipQueryText(filled)}${ignoring.length ? `, ignoring ${ignoring.join(', ')}` : ''}`
     : 'Fill in the conditions you need, the empty ones are ignored. Several values in one condition: any of them, or none of them with “is not”.';
 }
 for (const sel of ['#ipRows', '#ipSkip', '#ipNoGroups', '#ipNoFeeds']) $(sel).addEventListener('input', syncIpRows);
@@ -5616,12 +5716,13 @@ $('#ipAdd').onclick = () => {
 };
 $('#ipClear').onclick = () => { $('#ipSkip').value = ''; $('#ipNoGroups').checked = $('#ipNoFeeds').checked = false; setIpRows(IP_START); $('#ipRows input[type=search]').focus(); };
 
-const makeIpParams = (rows, checked, skip) => new URLSearchParams([
+const makeIpParams = (rows, checked, skip, names) => new URLSearchParams([
   ...rows.filter((r) => r.value).map((r, i) => ['c', `${i ? `${r.join}:` : ''}${r.not ? 'not:' : ''}${r.field}:${r.value}`]),
   ...Object.keys(IP_CHECKS).map((k) => [k, checked(k) ? '1' : '']),
   ['skip', skip],
+  ...[...names].sort(collator.compare).map((n) => ['fw', n]),
 ]);
-const ipParams = () => makeIpParams(ipRows(), (k) => $(IP_CHECKS[k]).checked, $('#ipSkip').value.trim());
+const ipParams = () => makeIpParams(ipRows(), (k) => $(IP_CHECKS[k]).checked, $('#ipSkip').value.trim(), ipFwNames());
 // Addresses and saved searches from before the conditions have q, src, dst, port and op.
 function ipRowsFrom(params) {
   const rows = params.getAll('c').map((c) => /^(?:(and|or):)?(?:(not):)?(any|src|dst|port):([^]*)$/.exec(c)).filter(Boolean)
@@ -5633,9 +5734,12 @@ function applyIpState(params) {
   const rows = ipRowsFrom(params);
   if (!rows.length) return;
   // Rows that already say this stay as they are, with the keyboard focus.
-  if (String(ipParams()) !== String(makeIpParams(rows, (k) => params.get(k) === '1', params.get('skip') || ''))) {
+  if (String(ipParams()) !== String(makeIpParams(rows, (k) => params.get(k) === '1', params.get('skip') || '', params.getAll('fw')))) {
     for (const [k, sel] of Object.entries(IP_CHECKS)) $(sel).checked = params.get(k) === '1';
     $('#ipSkip').value = params.get('skip') || '';
+    const names = params.getAll('fw').filter(Boolean);
+    ipFw.picked = names.length ? new Map(names.map((n) => [n.toLowerCase(), n])) : null;
+    renderIpFws();
     setIpRows(rows);
   }
   if (String(ipParams()) !== ipDone) runIpLookup();
@@ -5676,6 +5780,11 @@ const ipHits = (x) => ipData.conditions.flatMap((c) => c.not ? [] : c.values).le
 
 let ipCtl;
 async function runIpLookup() {
+  toggleIpFwPop(false);
+  if (ipFwNone()) {
+    $('#ipMsg').className = 'msg err'; $('#ipMsg').textContent = IP_FW_NONE;
+    return;
+  }
   const params = ipParams();
   setHash('iplookup', params, true);
   if (!params.has('c')) {
@@ -5801,7 +5910,7 @@ function renderIpPlaces() {
   const can = me.role === 'admin' && alTargets().length;
   $('#ipPlaces').innerHTML = `<div class="ip-head"><h3>Where it is configured</h3>${can ? `<button type="button" id="alOpen">Add a new IP next to it</button>` : ''}</div>`
     + (rows.length ? `<div class="wrap gap"><table data-ipsort="places"><thead><tr><th scope="col">Firewall</th><th scope="col">VDOM</th><th scope="col">Section</th><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">Match</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
-      : `<p class="empty">${ipPlaces.devices.some((d) => d.total) ? 'Nothing matches the filters.' : `Not in the newest backup of any firewall${$('#ipBroader').checked ? '' : ' (try “Include broader networks”)'}.`}</p>`);
+      : `<p class="empty">${ipPlaces.devices.some((d) => d.total) ? 'Nothing matches the filters.' : `Not in the newest backup of ${ipPlaces.done.includes('&fw=') ? 'the chosen firewalls' : 'any firewall'}${$('#ipBroader').checked ? '' : ' (try “Include broader networks”)'}.`}</p>`);
   if (can) $('#alOpen').onclick = openAlongside;
   sortIpTables($('#ipPlaces'));
   renderIpExport();
@@ -5972,11 +6081,12 @@ function renderIpResults() {
   const totFeed = r.totals.feedEntries || 0;
   const filtered = devs.length !== r.devices.length || nObj !== r.totals.objects || nFeed !== totFeed || nPol !== r.totals.policies;
   const found = [ipHasIps(r) && `${nObj} address objects`, totFeed && `${nFeed} threat feed entries`, `${nPol} policies`].filter(Boolean).join(', ');
+  const where = r.hostnames.length ? ` · searched only in ${esc(shortList(r.hostnames))}` : '';
   const narrowed = r.conditions.length > 1 || r.conditions[0].field !== 'any';
   $('#ipMsg').className = 'msg ' + (r.devices.length ? 'ok' : '');
   $('#ipMsg').innerHTML = !r.devices.length
-    ? `${ipQueryText(r.conditions)}: ${ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy matches'}${r.ignored.length ? `. Ignored: ${esc(shortList(r.ignored))}` : ''}.`
-    : `${ipQueryText(r.conditions)}: ${found} on ${devs.length} firewalls${filtered ? ` (filtered from ${r.totals.objects}${totFeed ? ` / ${totFeed}` : ''} / ${r.totals.policies} / ${r.totals.devices})` : ''}${r.broader ? ' · including broader networks' : ''}${r.ignored.length ? ` · ignored: ${esc(shortList(r.ignored))}` : ''}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
+    ? `${ipQueryText(r.conditions)}: ${ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy matches'}${r.ignored.length ? `. Ignored: ${esc(shortList(r.ignored))}` : ''}${where}.`
+    : `${ipQueryText(r.conditions)}: ${found} on ${devs.length} firewalls${filtered ? ` (filtered from ${r.totals.objects}${totFeed ? ` / ${totFeed}` : ''} / ${r.totals.policies} / ${r.totals.devices})` : ''}${r.broader ? ' · including broader networks' : ''}${where}${r.ignored.length ? ` · ignored: ${esc(shortList(r.ignored))}` : ''}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
       narrowed && ipHasIps(r) && !r.totals.policies && !$('#ipAny').checked ? '. No policy matches these conditions: tick “Include address all” to add broader networks and “all”' : ' — click a firewall to see its objects and policies'}.`;
   r = { ...r, devices: devs };
     const summary = !r.devices.length ? '' : `<div class="wrap gap"><table data-ipsort="summary"><thead><tr><th scope="col">Firewall</th><th scope="col">Address objects</th><th scope="col">Policies</th><th scope="col">VDOMs</th></tr></thead><tbody>${
