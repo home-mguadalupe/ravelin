@@ -883,6 +883,7 @@
   .qfw { display:grid; grid-template-columns:92px minmax(0, 1fr); gap:4px 12px; align-items:center; margin-bottom:10px; padding-left:15px; }
   .qfw > span { font-size:13.5px; color:var(--muted); }
   .ipign { height:18px; min-height:0; padding:0 5px; margin-left:4px; font-size:11.5px; font-weight:400; color:var(--muted); vertical-align:baseline; }
+  .tag.gone { opacity:.55; }
   .qfoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:10px; }
   .qread { flex:1 1 320px; margin:0; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
   .qread b { color:var(--fg); font-weight:600; }
@@ -6068,7 +6069,7 @@ function filterIp() {
     const policies = d.policies.filter((p) => !f.ipfVdom || p.vdom.toLowerCase() === f.ipfVdom)
       .map((p) => ({ ...p, plain: !p.matches.length, matches: p.matches.filter((m) => m.field === 'service' || (has(p, m) && (!f.ipfField || m.field === f.ipfField))) }))
       .filter((p) => (byPort ? p.plain || p.matches.length : p.matches.some((m) => m.field !== 'service')) && (!f.ipfAction || p.action === f.ipfAction) && (!f.ipfStatus || (p.status || 'enable') === f.ipfStatus)
-        && (!f.ipfText || JSON.stringify([p.ref_id, p.policy_name, p.comments, p.srcintf, p.dstintf, p.srcaddr, p.dstaddr, p.service, p.matches]).toLowerCase().includes(f.ipfText)));
+        && (!f.ipfText || JSON.stringify([p.ref_id, p.policy_name, p.comments, p.srcintf, p.dstintf, ...[p.srcaddr, p.dstaddr].map((l) => (l || []).filter((x) => !p.ignored?.includes(x))), p.service, p.matches]).toLowerCase().includes(f.ipfText)));
     return { ...d, objects, policies };
   }).filter((d) => (d.objects.length || d.policies.length) && (!f.ipfWithPol || d.policies.length));
 }
@@ -6081,13 +6082,14 @@ function renderIpResults() {
   const totFeed = r.totals.feedEntries || 0;
   const filtered = devs.length !== r.devices.length || nObj !== r.totals.objects || nFeed !== totFeed || nPol !== r.totals.policies;
   const found = [ipHasIps(r) && `${nObj} address objects`, totFeed && `${nFeed} threat feed entries`, `${nPol} policies`].filter(Boolean).join(', ');
+  const left = r.leftOut ? ` · ${r.leftOut} ${r.leftOut === 1 ? 'policy' : 'policies'} left out by Ignore` : '';
   const where = r.hostnames.length ? ` · searched only in ${esc(shortList(r.hostnames))}` : '';
   const narrowed = r.conditions.length > 1 || r.conditions[0].field !== 'any';
   $('#ipMsg').className = 'msg ' + (r.devices.length ? 'ok' : '');
   $('#ipMsg').innerHTML = !r.devices.length
-    ? `${ipQueryText(r.conditions)}: ${ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy matches'}${r.ignored.length ? `. Ignored: ${esc(shortList(r.ignored))}` : ''}${where}.`
-    : `${ipQueryText(r.conditions)}: ${found} on ${devs.length} firewalls${filtered ? ` (filtered from ${r.totals.objects}${totFeed ? ` / ${totFeed}` : ''} / ${r.totals.policies} / ${r.totals.devices})` : ''}${r.broader ? ' · including broader networks' : ''}${where}${r.ignored.length ? ` · ignored: ${esc(shortList(r.ignored))}` : ''}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
-      narrowed && ipHasIps(r) && !r.totals.policies && !$('#ipAny').checked ? '. No policy matches these conditions: tick “Include address all” to add broader networks and “all”' : ' — click a firewall to see its objects and policies'}.`;
+    ? `${ipQueryText(r.conditions)}: ${ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy matches'}${r.ignored.length ? `. Ignored: ${esc(shortList(r.ignored))}` : ''}${where}${left}.`
+    : `${ipQueryText(r.conditions)}: ${found} on ${devs.length} firewalls${filtered ? ` (filtered from ${r.totals.objects}${totFeed ? ` / ${totFeed}` : ''} / ${r.totals.policies} / ${r.totals.devices})` : ''}${r.broader ? ' · including broader networks' : ''}${where}${r.ignored.length ? ` · ignored: ${esc(shortList(r.ignored))}` : ''}${left}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
+      narrowed && ipHasIps(r) && !r.totals.policies && !r.leftOut && !$('#ipAny').checked ? '. No policy matches these conditions: tick “Include address all” to add broader networks and “all”' : ' — click a firewall to see its objects and policies'}.`;
   r = { ...r, devices: devs };
     const summary = !r.devices.length ? '' : `<div class="wrap gap"><table data-ipsort="summary"><thead><tr><th scope="col">Firewall</th><th scope="col">Address objects</th><th scope="col">Policies</th><th scope="col">VDOMs</th></tr></thead><tbody>${
       r.devices.map((d) => `<tr><td><a href="#ipdev-${d.snapshotId}" data-ipdev="${d.snapshotId}"><b>${esc(d.hostname)}</b></a></td><td>${d.objects.filter((o) => !isFeed(o)).length}${
@@ -6112,6 +6114,8 @@ function renderIpDevice(d) {
   const feedHits = d.objects.filter((o) => o.kind === 'external');
     const sec = (title, n, head, rows) => !n ? '' : `<h3>${title} (${n})</h3><div class="wrap"><table data-ipsort="${title}"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   const isFeed = (dev, m) => dev.objects.some((o) => o.kind === 'external' && o.name === m.origin);
+  // What is ignored stays visible, since the policy does have it, but crossed out.
+  const addrsOf = (p, list) => (list || []).map((x) => p.ignored?.includes(x) ? `<span class="tag gone" title="Ignored in this search"><s>${esc(x)}</s></span>` : `<span class="tag">${esc(x)}</span>`).join(' ');
   const how = (p) => p.matches.map((m) => `<div><span class="tag">${esc(m.field)}</span>${p.negated?.includes(m.field) ? ' <span class="pill warn" title="The policy applies to everything except what this field lists">negated</span>' : ''} ${esc(m.origin)}${m.field !== 'service' && isFeed(d, m) ? ignoreBtn(m.origin) : ''}${m.via.length ? ` <span class="ipvia">via ${m.via.map((g) => esc(g) + (m.field === 'service' ? '' : ignoreBtn(g))).join(' › ')}</span>` : ''}${ipHits(m)}</div>`).join('') || '<span class="muted">Has none of the values left out</span>';
   return `<details class="ipdev" id="ipdev-${d.snapshotId}"><summary>${esc(d.hostname)} <span class="pill">${esc(d.model || '')}</span>
       <span class="pill">${addrs.length} objects</span>${feedHits.length ? `<span class="pill warn">${feedHits.length} in threat feeds</span>` : ''}<span class="pill ${pols.length ? 'ok' : ''}">${pols.length} policies</span>
@@ -6123,7 +6127,7 @@ function renderIpDevice(d) {
     ${sec('Firewall policies', pols.length, ['VDOM', 'ID', 'Name', 'Action', 'From → To', 'Source', 'Destination', 'Service', 'Matched by'], pols.map((p) =>
       `<tr${p.status === 'disable' ? ' class="off" title="disabled"' : ''}><td>${esc(p.vdom)}</td><td class="mono"><b>${esc(p.ref_id)}</b>${p.status === 'disable' ? ' <span class="tag">disabled</span>' : ''}</td><td>${esc(p.policy_name || '')}${p.comments ? `<div class="ipvia">${esc(p.comments)}</div>` : ''}</td>
         <td><span class="pill ${p.action === 'accept' ? 'ok' : ''}">${esc(p.action || '')}</span>${p.nat ? ' <span class="tag">NAT</span>' : ''}</td>
-        <td>${ipList(p.srcintf)} → ${ipList(p.dstintf)}</td><td>${ipList(p.srcaddr)}</td><td>${ipList(p.dstaddr)}</td><td>${ipList(p.service)}</td><td>${how(p)}</td></tr>`).join(''))}
+        <td>${ipList(p.srcintf)} → ${ipList(p.dstintf)}</td><td>${addrsOf(p, p.srcaddr)}</td><td>${addrsOf(p, p.dstaddr)}</td><td>${ipList(p.service)}</td><td>${how(p)}</td></tr>`).join(''))}
   </div></details>`;
 }
 $('#ipForm').onsubmit = (e) => { e.preventDefault(); runIpLookup(); };

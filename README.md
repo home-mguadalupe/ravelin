@@ -288,7 +288,9 @@ by **AND** or **OR**, as you choose:
   objects, address groups or external connectors (`fast track` is found in `G-FastTrack`; `"G-FastTrack"`
   in quotes is only that one), press **Ignore** next to a group in the results, or tick **All address
   groups** or **External connectors**. A policy is not found through them, but it still is when it also
-  has the address some other way. It does not affect ports or **is not** conditions.
+  has the address some other way. A policy whose source or destination has nothing but ignored things is left
+  out, however it was found, and the message above the results says how many were. In the other policies
+  they are crossed out. It does not affect services.
 - **AND** goes before **OR**: source A AND port 443 OR destination B finds (source A AND port 443) OR
   destination B. Conditions joined by AND share a bar at their left, and the line below them says how
   the search is read. A field can be used more than once.
