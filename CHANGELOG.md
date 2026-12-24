@@ -4,7 +4,7 @@
 
 - **IP lookup** takes several IPs, networks and ranges at once, typed or pasted as a list.
 - A search is a list of conditions on source, destination, either of them, or destination port, each
-  joined to the one above by **AND** or **OR**. A line below says how the search is read.
+  joined to the one above by **AND** or **OR**, and negated with **is not**. A line below says how the search is read.
 - The result tables of **IP lookup** can be sorted by any column.
 - **Export CSV** in **IP lookup** and **Inventory**, with the filters and the order on screen.
 - **Include address all** also lists the address `all` and the policies using it. Negated fields are marked.

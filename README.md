@@ -277,6 +277,10 @@ by **AND** or **OR**, as you choose:
 
 - Several values in one condition, separated by commas or pasted as a list, mean **any** of them. A
   search can have up to 20 conditions and 100 values. Empty conditions are ignored.
+- **is not** negates a condition: the policy must have none of its values, so several values work as a
+  NOR. For example, source `10.1.2.3` AND destination port **is not** `443, 80`. It leaves out exactly
+  what the same condition with **is** would find, so tick **Include broader networks** or **Include
+  address all** to leave out policies through those too.
 - **AND** goes before **OR**: source A AND port 443 OR destination B finds (source A AND port 443) OR
   destination B. Conditions joined by AND share a bar at their left, and the line below them says how
   the search is read. A field can be used more than once.
@@ -808,7 +812,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/routes/snapshots/:id?vdom=&type=&q=&limit=&format=csv` | Routes of one pull (`q` = IP / prefix or text) |
 | DELETE | `/api/routes/snapshots/:id`                  | Delete a stored routing table        |
 | GET    | `/api/routes/lookup?q=&mode=best\|covering\|inside&all=1` | Which route each firewall / VDOM uses for an IP or network |
-| GET    | `/api/inventory/iplookup?c=src:10.1.2.3&c=and:port:443&broader=1&any=1&all=1` | Address objects with any of the IPs, and the policies that match the conditions `c=[and:\|or:]field:values`, with `field` = `any`, `src`, `dst` or `port` (also `q=&src=&dst=&port=&op=and\|or`, all joined alike); `any` includes the address `all`, `all` every snapshot |
+| GET    | `/api/inventory/iplookup?c=src:10.1.2.3&c=and:port:443&broader=1&any=1&all=1` | Address objects with any of the IPs, and the policies that match the conditions `c=[and:\|or:][not:]field:values`, with `field` = `any`, `src`, `dst` or `port` (also `q=&src=&dst=&port=&op=and\|or`, all joined alike); `any` includes the address `all`, `all` every snapshot |
 | GET    | `/api/inventory/snapshots`                   | List inventory snapshots             |
 | GET    | `/api/inventory/snapshots/:id/:section`      | Rows of one section of a snapshot    |
 | GET    | `/api/inventory/snapshots/:id/xref/:section?vdom=&name=` | Settings, contents and where-used of one object (`name` = policy ID / route seq for policies) |
