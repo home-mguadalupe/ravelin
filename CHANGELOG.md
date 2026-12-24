@@ -4,7 +4,9 @@
 
 - **IP lookup** takes several IPs, networks and ranges at once, typed or pasted as a list.
 - New fields **Source IPs**, **Destination IPs** and **Destination ports**. A policy has to match every
-  field filled in, with any of its values.
+  field filled in (**AND**) or at least one (**OR**), with any of its values.
+- The result tables of **IP lookup** can be sorted by any column.
+- **Export CSV** in **IP lookup** and **Inventory**, with the filters and the order on screen.
 - **Include address all** also lists the address `all` and the policies using it. Negated fields are marked.
 - **Save this search**, in **IP lookup** and **Inventory**, keeps a search under a name. Each user has their own.
   New: `/api/searches` and the table `saved_searches`.

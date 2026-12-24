@@ -584,11 +584,12 @@ async function handle(req, res) {
   }
 
   // IP / network lookup: address objects, and the policies using them. ?q=&src=&dst=&port= are
-  // lists: q is an address in any role, src / dst / port narrow the policies down.
+  // lists: q is an address in any role, src / dst / port narrow the policies down
+  // (op=or: a policy needs only one of the fields).
   if (m === 'GET' && p === '/api/inventory/iplookup') {
     const q = url.searchParams;
     try {
-      return send(res, 200, await iplookup.lookup(Object.fromEntries(q), { all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1' }), req);
+      return send(res, 200, await iplookup.lookup(Object.fromEntries(q), { all: q.get('all') === '1', includeAny: q.get('any') === '1', broader: q.get('broader') === '1', or: q.get('op') === 'or' }), req);
     } catch (err) {
       if (/^(Enter an IP|Invalid)/.test(err.message)) return send(res, 400, { error: err.message });
       throw err;

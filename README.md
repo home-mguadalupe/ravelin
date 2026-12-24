@@ -256,6 +256,8 @@ password, does not change the firewalls already set up with it.
   group, policy or policy route references.
 - Policies are listed in evaluation order (config order), not by ID. Large tables show
   the first 1000 matching rows; search or pick a VDOM to narrow down.
+- **Export CSV** downloads every row of the section that matches the search, also beyond the first
+  1000, with full member lists.
 - **Save this search** keeps the firewalls, section, filters and search under a name (see IP lookup).
 - The view state lives in the URL (e.g. `#inventory?dev=1&sec=vips&q=172.30`), so
   you can bookmark or share a view and the browser back button works.
@@ -272,10 +274,15 @@ Several values can be searched at once: separate them with commas or spaces, or 
 | Source IPs / Destination IPs | the same, only in that side of a policy |
 | Destination ports | `443`, `8000-8100`, `tcp/443`, `udp/53`: policies with a service that includes the port, directly, through service groups or with `ALL` |
 
-A policy is listed when it matches **every field** filled in, with **any** of its values. Up to 100
+Within a field, **any** of its values is enough. **Between fields** chooses whether a policy has to
+match every field filled in (**AND**, the default) or at least one (**OR**). Click a column header of
+the results to sort (ascending → descending → original order; policies start in evaluation order). Up to 100
 values can be searched. To see everything that could apply to a connection, tick **Include address all**: it
 adds broader networks and the address `all`. A field that is negated in the policy is marked. VIPs
 used as a destination and policies by internet service are not matched.
+
+**Export CSV** downloads the policies, the address objects or where they are configured, as shown:
+with the filters and the order on screen. The file opens in Excel.
 
 **Save this search** keeps what is filled in under a name, to run it again with one click. Saved
 searches are personal, also for read-only users; the same name again replaces the search.
@@ -795,7 +802,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/routes/snapshots/:id?vdom=&type=&q=&limit=&format=csv` | Routes of one pull (`q` = IP / prefix or text) |
 | DELETE | `/api/routes/snapshots/:id`                  | Delete a stored routing table        |
 | GET    | `/api/routes/lookup?q=&mode=best\|covering\|inside&all=1` | Which route each firewall / VDOM uses for an IP or network |
-| GET    | `/api/inventory/iplookup?q=&src=&dst=&port=&broader=1&any=1&all=1` | Address objects with any of the IPs, and the policies that match every field given (each one a list); `any` includes the address `all`, `all` every snapshot |
+| GET    | `/api/inventory/iplookup?q=&src=&dst=&port=&op=or&broader=1&any=1&all=1` | Address objects with any of the IPs, and the policies that match every field given (each one a list), or any of them with `op=or`; `any` includes the address `all`, `all` every snapshot |
 | GET    | `/api/inventory/snapshots`                   | List inventory snapshots             |
 | GET    | `/api/inventory/snapshots/:id/:section`      | Rows of one section of a snapshot    |
 | GET    | `/api/inventory/snapshots/:id/xref/:section?vdom=&name=` | Settings, contents and where-used of one object (`name` = policy ID / route seq for policies) |
