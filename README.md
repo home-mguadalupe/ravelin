@@ -473,8 +473,11 @@ Creates or updates configuration on one or more firewalls through the REST API:
 (TCP/UDP/SCTP ports, ICMP or IP protocol), **Service group**, **Recurring schedule**,
 **One-time schedule**, **External connector** (threat feeds), **Administrator** and **API administrator**.
 
-The form follows the FortiOS editor: one row per setting, ACCEPT / DENY buttons, switches,
-and entry boxes that open a **Select Entries** panel.
+The page has three steps: **Firewalls**, **What to push**, and **Preview, then push**. The form uses
+the FortiOS names: ACCEPT / DENY buttons, switches, and entry boxes that open a **Select Entries**
+panel. A policy shows where the traffic comes from and where it goes on each side of the firewall.
+The bar at the bottom always says what will be pushed, to how many firewalls, and which required
+fields are still empty; click one to go to it.
 
 - Tick one or more firewalls, then tick one or more **VDOMs**. The VDOM list shows every
   VDOM of the ticked firewalls (with several ticked, `2/3` = on how many of them it

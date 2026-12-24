@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-23 — Push: new layout
+
+- **Push** is laid out in three steps: firewalls, what to push, and preview, then push. The firewalls
+  stay in view while the form scrolls, and the object types are grouped by family.
+- A policy shows its source and destination on each side of the firewall, open for ACCEPT and
+  closed for DENY.
+- A bar at the bottom always shows what will be pushed and where, links to the required fields that
+  are still empty, and says when the form has changed since the preview.
+- **Select Entries** opens on the left, so on a wide window it no longer covers the form.
+- Fixed: **Preview** failed with "Cannot destructure property 'devices'" since the action plan was
+  added, so nothing could be pushed.
+- Fixed: after a push, the **Push** button could be used again without a new preview.
+
 ## 2026-12-23 — Push: REST API administrators
 
 - **Push** can list, create, edit and delete REST API administrators on several firewalls at once,
