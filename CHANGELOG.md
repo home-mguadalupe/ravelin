@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-24 — Playbooks
+
+- New **Playbooks** page under **Administration**: a list of steps, similar to Ansible, that
+  brings several firewalls to the same objects and policies. Steps are made with the forms of Push, or
+  written in YAML. **Check** shows what differs, **Run**
+  changes only that. It has variables, values per firewall, loops, and firewalls chosen by category.
+- **Push** has **Add to playbook**, which turns the form into a task.
+- **Recent pushes** names the playbook a change came from.
+- New dependency: `yaml`. New: `/api/playbooks`, `POST /api/playbooks/run`, `/edit` and `/add`.
+
 ## 2026-12-23 — Push: new layout
 
 - **Push** is laid out in three steps: firewalls, what to push, and preview, then push. The firewalls

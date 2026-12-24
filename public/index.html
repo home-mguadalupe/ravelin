@@ -732,6 +732,65 @@
   .pubar .state button { height:auto; padding:0; border:none; background:none; color:var(--link); font-size:inherit; text-decoration:underline; text-underline-offset:2px; }
   #puCheck { scroll-margin-top:12px; }
   #puCheck .msg { margin:0; }
+  /* ---------- playbooks (same three parts as Push: list, editor, bar) ---------- */
+  .pblist { display:grid; gap:1px; margin:0; padding:0; list-style:none; }
+  .pblist button { width:100%; height:auto; min-height:36px; padding:6px 10px; justify-content:flex-start; border:none; background:none; text-align:left; font-weight:450; white-space:normal; overflow-wrap:anywhere; }
+  .pblist button:hover { background:var(--surface-2); }
+  .pblist button[aria-current="true"] { background:var(--accent-soft); font-weight:600; }
+  .pblist .empty { padding:4px 0; font-size:13px; }
+  .pbtools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
+  .pbtools label { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; }
+  #pbSource { width:100%; height:auto; min-height:360px; max-height:70vh; field-sizing:content; padding:12px 14px; border:1px solid var(--line-strong); border-radius:var(--radius-sm);
+    background:var(--surface); color:var(--fg); font:13px/1.6 var(--mono); word-spacing:0; white-space:pre; overflow:auto; resize:vertical; tab-size:2; }
+  #pbSource:focus { outline:2px solid transparent; border-color:var(--focus); box-shadow:0 0 0 3px var(--focus-ring); }
+  #pbOut { scroll-margin-top:12px; }
+  #pbOut .msg { margin:0; }
+  .pbtask { border:1px solid var(--line); border-radius:var(--radius-sm); }
+  .pbtask + .pbtask { margin-top:8px; }
+  .pbtask summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:8px 12px; cursor:pointer; }
+  .pbtask summary b { flex:1 1 200px; min-width:0; overflow-wrap:anywhere; }
+  .pbtask[open] summary { border-bottom:1px solid var(--line); }
+  .pbtask tbody tr:last-child > td { border-bottom:none; }
+  .pbtask td, #pbRecap td { vertical-align:middle; font-size:13px; }
+  #pbRecap .num, #pbRecap th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pbname { display:grid; gap:4px; flex:1 1 260px; font-size:13px; font-weight:600; }
+  .pbname input { width:100%; max-width:480px; font-size:15px; font-weight:600; }
+  .pbchips { display:flex; flex-wrap:wrap; gap:6px; max-height:172px; overflow:auto; padding:2px; }
+  .pbchips button { height:30px; padding:0 11px; font-size:13px; font-weight:450; }
+  .pbchips button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); font-weight:600; }
+  .pbchips button.gone { border-color:var(--err); color:var(--err); }
+  .pbwhere { display:grid; gap:10px; }
+  .pbwhere .row { display:grid; grid-template-columns:96px minmax(0, 1fr); gap:4px 12px; }
+  .pbwhere .row > span { font-size:13px; line-height:34px; color:var(--muted); }
+  .pbwhere p { margin:0; font-size:13px; color:var(--muted); }
+  .pbsteps { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+  .pbsteps > li { display:grid; grid-template-columns:26px minmax(0, 1fr) auto; gap:4px 12px; align-items:center; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-sm); }
+  .pbsteps > li.open { display:block; padding:16px; border-color:var(--accent); }
+  .pbsteps .n { font-size:13px; text-align:center; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .pbsteps .t { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; font-weight:600; overflow-wrap:anywhere; }
+  .pbsteps .d { font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+  .pbsteps .btns { display:flex; gap:4px; }
+  .pbsteps .formbtns { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+  .pbsteps .msg { margin:12px 0 0; }
+  .pbsteps .msg:empty { display:none; }
+  .pbres { grid-column:2 / -1; min-width:0; }
+  .pbres summary { display:flex; flex-wrap:wrap; gap:4px 12px; width:max-content; max-width:100%; min-height:24px; align-items:center; font-size:13px; cursor:pointer; }
+  .pbres summary::after { content:"details"; color:var(--link); text-decoration:underline; text-underline-offset:2px; }
+  .pbres td { font-size:13px; vertical-align:middle; }
+  .pctl textarea.pbmany { min-height:160px; field-sizing:content; max-height:50vh; font-family:var(--mono); word-spacing:0; }
+  .pbvars { display:grid; gap:10px; }
+  .pbvar { display:grid; gap:6px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-sm); }
+  .pbvar .line { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:13px; }
+  .pbvar .line > :first-child { flex:0 1 180px; min-width:0; overflow-wrap:anywhere; }
+  .pbvar .line input { flex:1 1 180px; max-width:320px; }
+  .pbexamples { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
+  .pbadd { display:grid; gap:6px; padding:12px; border:1px dashed var(--line-strong); border-radius:var(--radius-sm); }
+  .pbadd > b { font-size:13px; }
+  @media (max-width:600px) {
+    .pbwhere .row { grid-template-columns:minmax(0, 1fr); }
+    .pbsteps > li .btns { grid-column:2 / -1; }
+  }
+  .pbhelp ul { margin:8px 0 0; padding-left:18px; font-size:13px; }
   .puhint { margin:0; max-width:72ch; font-size:13.5px; color:var(--muted); }
   #puCheck:has(#puMsg:not([hidden]), #puPlan:not([hidden])) .puhint { display:none; }
   .plan { display:grid; grid-template-columns:minmax(0, 1fr); gap:14px; }
@@ -945,6 +1004,7 @@
     </details>
     <h3 class="admin-only">Administration</h3>
     <a href="#push" data-view="push" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5M5 3h14"/></svg>Push</a>
+    <a href="#playbooks" data-view="playbooks" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9.5 8.5H15M9.5 12H15M9.5 15.5H13"/></svg>Playbooks</a>
     <a href="#users" data-view="users" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2 .8 3 2.8 3 5.5"/></svg>Users</a>
   </nav>
   <div class="sidemenu-foot">
@@ -1180,29 +1240,13 @@
         <div class="pubar">
           <div class="order"><span id="puOrder"></span><span class="state" id="puState"></span></div>
           <div class="btns">
+            <button type="button" id="puToPb" title="Add this change as a task to a playbook">Add to playbook</button>
             <button type="button" id="puPreview">Preview</button>
             <button type="button" id="puGo" disabled>Push</button>
           </div>
         </div>
       </div>
     </div>
-    <datalist id="pu-dl-interfaces"></datalist><datalist id="pu-dl-categories"></datalist>
-    <aside class="pick" id="puPick" role="dialog" aria-labelledby="puPickT" hidden>
-      <div class="pick-head">
-        <button type="button" class="ghost small" id="puPickBack" aria-label="Back" title="Back" hidden>‹</button>
-        <h3 id="puPickT" style="flex:1"></h3>
-        <button type="button" class="ghost small" id="puPickX" aria-label="Close">✕</button>
-      </div>
-      <div class="pick-q"><input type="search" id="puPickQ" placeholder="Search or type a name" aria-label="Search entries" role="combobox"
-        aria-controls="puPickList" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false"></div>
-      <div class="pick-new" id="puPickNew"></div>
-      <div class="pick-list" id="puPickList" role="listbox" aria-multiselectable="true" aria-label="Entries"></div>
-      <form class="puform pick-form" id="puPickForm" novalidate hidden></form>
-      <div class="msg" id="puPickMsg" role="alert" hidden></div>
-      <div class="pick-foot"><span id="puPickNote"></span>
-        <div class="btns"><button type="button" id="puPickClose">Close</button><button type="button" class="primary" id="puPickAdd" hidden>Add</button></div>
-      </div>
-    </aside>
   </section>
 
   <section aria-labelledby="puHistTitle">
@@ -1220,6 +1264,85 @@
     </div>
   </section>
 </div>
+<div class="view" data-view="playbooks" hidden>
+  <div class="banner" id="pbOff" role="note" hidden>
+    Changing firewalls is disabled on this server: <b>Check</b> works (it only reads from the firewalls), <b>Run</b> does not.
+    Restart the server with <code>ENABLE_PUSH=1</code> to allow changes.
+  </div>
+  <section aria-labelledby="pbTitle">
+    <div class="page-head">
+      <div>
+        <h2 id="pbTitle">Playbooks</h2>
+        <div class="sub">Choose firewalls and list the steps to make on them. A run changes only what is different, so it can be repeated.</div>
+      </div>
+      <div class="btns"><button type="button" id="pbNew">New playbook</button></div>
+    </div>
+    <div class="push">
+      <div class="targets" role="group" aria-labelledby="pbListT">
+        <h3 class="pustep" id="pbListT">Saved</h3>
+        <ul class="pblist" id="pbList" aria-labelledby="pbListT"></ul>
+      </div>
+      <div class="pupanel">
+        <div class="pupart">
+          <div class="pbtools">
+            <label class="pbname">Name <input id="pbName" maxlength="100" autocomplete="off" spellcheck="false"></label>
+            <div class="seg" role="radiogroup" id="pbMode" data-v="steps" aria-label="Edit as"><button type="button" role="radio" data-v="steps" aria-checked="true">Steps</button><button type="button" role="radio" data-v="yaml" aria-checked="false">YAML</button></div>
+          </div>
+        </div>
+        <div class="pupart" data-mode="steps" role="group" aria-labelledby="pbWhereT">
+          <h3 class="pustep"><span class="no">1</span><span id="pbWhereT">Which firewalls</span></h3>
+          <div class="pbwhere" id="pbWhere"></div>
+        </div>
+        <div class="pupart" data-mode="steps" role="group" aria-labelledby="pbStepsT">
+          <h3 class="pustep"><span class="no">2</span><span id="pbStepsT">Steps, in order</span></h3>
+          <ol class="pbsteps" id="pbSteps"></ol>
+          <div class="msg" id="pbUndo" role="status" hidden></div>
+          <div class="pbadd" id="pbAdd"><b id="pbAddT">Add a step</b><div class="putypes" role="group" aria-labelledby="pbAddT" id="pbTypes"></div>
+            <div class="pbexamples" id="pbExamples"><span>Or start from an example:</span></div></div>
+          <details class="cmds" id="pbVarBox"><summary id="pbVarT"></summary>
+            <p class="puhint">For a value that is not the same everywhere, such as each site's DNS server. Write <code>{{ name }}</code> in a text field of a step, and it is replaced on each firewall.</p>
+            <div class="pbvars" id="pbVars"></div>
+            <form class="pbexamples" id="pbVarNew"><input name="name" placeholder="Name, e.g. dns" aria-label="Name of the new value" autocomplete="off" spellcheck="false"><input name="value" placeholder="Value, e.g. 10.0.0.53" aria-label="Value" autocomplete="off" spellcheck="false"><button>Add value</button></form>
+          </details>
+        </div>
+        <div class="pupart" data-mode="yaml" hidden>
+          <div class="pbtools">
+            <h3 class="pustep"><label for="pbSource">Playbook as YAML</label></h3>
+            <label>Insert task <select id="pbInsert"></select></label>
+          </div>
+          <textarea id="pbSource" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="pbState"></textarea>
+          <details class="cmds pbhelp"><summary>How to write a playbook</summary>
+            <ul>
+              <li><b>hosts</b>: firewall names, <code>category: name</code>, or <code>all</code>. <b>vdoms</b>: names or <code>all</code>; root if left out.</li>
+              <li><b>state</b> of a task: <code>present</code> (create or update, the default), <code>absent</code> (delete) or <code>append</code> (add members to a group).</li>
+              <li><b>Variables</b>: <code>"{{ name }}"</code>, in quotes. Set them in <b>vars</b>, or per firewall in <b>host_vars</b>. <code>{{ firewall }}</code>, <code>{{ host }}</code> and <code>{{ vdom }}</code> are always there.</li>
+              <li><b>loop</b>: repeats a task for each entry of a list, as <code>{{ item }}</code> or <code>{{ item.field }}</code>.</li>
+              <li>Settings a task leaves out stay as they are on the firewall, except the defaults: a policy is enabled, without NAT, on schedule always, and logs security events. On a policy that already exists, write down the ones that are different.</li>
+              <li>After a failure, the remaining tasks are skipped on that firewall and VDOM. The others go on.</li>
+            </ul>
+          </details>
+        </div>
+        <div class="pupart" id="pbOut" role="group" aria-labelledby="pbOutT">
+          <h3 class="pustep"><span class="no">3</span><span id="pbOutT">Check, then run</span></h3>
+          <p class="puhint" id="pbHint">Check compares the firewalls with the steps and shows what would change. Nothing changes until you run it.</p>
+          <div class="msg" id="pbMsg" role="status" aria-live="polite" hidden></div>
+          <div class="plan" id="pbPlan" hidden></div>
+        </div>
+        <div class="pubar">
+          <div class="order"><span class="state" id="pbState"></span></div>
+          <div class="btns">
+            <button type="button" id="pbDel" hidden>Delete</button>
+            <button type="button" id="pbCopy" hidden>Copy</button>
+            <button type="button" id="pbSave">Save</button>
+            <button type="button" id="pbCheck">Check</button>
+            <button type="button" id="pbRun" disabled>Run</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
 <div class="view" data-view="plan" hidden>
   <section aria-labelledby="planTitle" class="planpage">
     <div class="page-head">
@@ -1458,6 +1581,24 @@
 </div>
 
 </main>
+<!-- Select Entries, for the forms of Push and Playbooks -->
+    <datalist id="pu-dl-interfaces"></datalist><datalist id="pu-dl-categories"></datalist>
+    <aside class="pick" id="puPick" role="dialog" aria-labelledby="puPickT" hidden>
+      <div class="pick-head">
+        <button type="button" class="ghost small" id="puPickBack" aria-label="Back" title="Back" hidden>‹</button>
+        <h3 id="puPickT" style="flex:1"></h3>
+        <button type="button" class="ghost small" id="puPickX" aria-label="Close">✕</button>
+      </div>
+      <div class="pick-q"><input type="search" id="puPickQ" placeholder="Search or type a name" aria-label="Search entries" role="combobox"
+        aria-controls="puPickList" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false"></div>
+      <div class="pick-new" id="puPickNew"></div>
+      <div class="pick-list" id="puPickList" role="listbox" aria-multiselectable="true" aria-label="Entries"></div>
+      <form class="puform pick-form" id="puPickForm" novalidate hidden></form>
+      <div class="msg" id="puPickMsg" role="alert" hidden></div>
+      <div class="pick-foot"><span id="puPickNote"></span>
+        <div class="btns"><button type="button" id="puPickClose">Close</button><button type="button" class="primary" id="puPickAdd" hidden>Add</button></div>
+      </div>
+    </aside>
 <dialog class="confirm" id="pwDlg" aria-labelledby="pwTitle" closedby="any">
   <h2 id="pwTitle">Change password</h2>
   <p id="pwFor"></p>
@@ -1704,8 +1845,8 @@ syncThemeBtn();
 // ---------- routing ----------
 // The hash holds the view plus its state, e.g. #inventory?dev=2&sec=vips&q=10.1
 // so links can be shared and the back button works.
-const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'users'];
-const ADMIN_VIEWS = ['push', 'users'];
+const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'playbooks', 'users'];
+const ADMIN_VIEWS = ['push', 'playbooks', 'users'];
 const route = () => {
   const [view, qs] = location.hash.slice(1).split('?');
   const ok = VIEWS.includes(view) && (me.role === 'admin' || !ADMIN_VIEWS.includes(view));
@@ -1722,6 +1863,7 @@ function setHash(view, params, push) {
 }
 
 function showView() {
+  closePick(false);
   const { view, params } = route();
   document.querySelectorAll('.view').forEach((el) => { el.hidden = el.dataset.view !== view; });
   document.querySelectorAll('#nav a').forEach((a) => {
@@ -1735,11 +1877,12 @@ function showView() {
   if ($('#navMore a[aria-current]')) $('#navMore').open = true;
   if ($('#sidemenu').open) $('#sidemenu').close();
   // Inventory tables and search results need more room.
-  $('main').classList.toggle('wide', !['overview', 'firewalls', 'push', 'users'].includes(view));
+  $('main').classList.toggle('wide', !['overview', 'firewalls', 'push', 'playbooks', 'users'].includes(view));
   if (view === 'overview') applyOverview();
   if (view === 'inventory') applyInvState(params);
   if (view === 'backups') applySearchState(params);
   if (view === 'push') loadPushHistory();
+  if (view === 'playbooks') applyPbState(params);
   if (view === 'users') loadUsers();
   if (view === 'iplookup') applyIpState(params);
   if (view === 'plan') applyPlanState(params);
@@ -2113,6 +2256,7 @@ async function loadFirewalls() {
   filterFirewalls();
   renderLastBackups();
   renderPushTargets();
+  renderPbBuilder();
   renderDevices();
   renderAuto();
   loadProxies().catch((err) => setMsg($('#addMsg'), false, esc(err.message)));
@@ -3393,7 +3537,9 @@ async function loadPushStatus() {
     Object.assign(pu, { enabled: s.enabled, types: policy ? { policy, ...rest } : rest, global: s.global || [], noVdoms: s.noVdoms || [], listable: s.listable || [], appendable: s.appendable || [] });
     if (!pu.types[pu.type]) pu.type = Object.keys(pu.types)[0];
   } catch {}
-  $('#puOff').hidden = pu.enabled;
+  $('#puOff').hidden = $('#pbOff').hidden = pu.enabled;
+  renderPbBuilder();
+  syncPb();
   // A type without a family of its own still gets a button.
   const families = [...TYPE_FAMILIES, ...Object.keys(pu.types).filter((k) => !TYPE_FAMILIES.flat().includes(k)).map((k) => [k])];
   $('#puTypes').innerHTML = families.map((f) => f.filter((k) => pu.types[k])).filter((f) => f.length).map((f) => `<div role="presentation">${f.map((k) =>
@@ -3605,10 +3751,12 @@ const FAMILY = { address: 'addresses', addrgrp: 'addresses', service: 'services'
 const CREATABLE = { addresses: ['address', 'addrgrp'], services: ['service', 'servicegrp'], schedules: ['schedule', 'schedonce'] };
 const NEW_KIND = { address: 'address', addrgrp: 'group', service: 'service', servicegrp: 'group', schedule: 'schedule', schedonce: 'schedule' };
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const newObj = (src, v) => pu.newObjs.find((o) => FAMILY[o.type] === src && o.data.name === v);
+// The names the open form can use: those of Push, or those of the playbook step (pbNames).
+const formNames = () => (route().view === 'playbooks' ? pbNames : pu);
+const newObj = (src, v) => formNames().newObjs.find((o) => FAMILY[o.type] === src && o.data.name === v);
 function entryKind(src, v) {
   if (newObj(src, v)) return NEW_KIND[newObj(src, v).type];
-  for (const [label, list] of pu.cur?.groups?.[src] || []) if (list.includes(v)) return OBJ_KIND[label] || 'other';
+  for (const [label, list] of formNames().cur?.groups?.[src] || []) if (list.includes(v)) return OBJ_KIND[label] || 'other';
   return 'other';
 }
 
@@ -3708,13 +3856,13 @@ function applyWhen(root = $('#puForm'), type = pu.type, p = 'pu') {
     const [k, v] = f.when;
     root.querySelector(`[data-k="${f.k}"]`).hidden = ![].concat(v).includes(ctlVal(k, p));
   }
-  if (p !== 'pu') return;
+  if (p === 'pk') return;
   // As in FortiOS: a deny policy logs violations (on / off), an accept policy picks what to log.
-  const log = $('#pu-logtraffic');
+  const log = $(`#${p}-logtraffic`);
   if (log) {
-    const deny = ctlVal('action') === 'deny';
-    $('#pu-logtraffic-l').textContent = deny ? 'Log Violation Traffic' : 'Log Allowed Traffic';
-    $('#pu-logtraffic-mode').hidden = deny || !log.checked;
+    const deny = ctlVal('action', p) === 'deny';
+    $(`#${p}-logtraffic-l`).textContent = deny ? 'Log Violation Traffic' : 'Log Allowed Traffic';
+    $(`#${p}-logtraffic-mode`).hidden = deny || !log.checked;
   }
 }
 
@@ -3962,7 +4110,7 @@ function toggleEntry(box, v) {
 }
 
 // New objects the form really uses: named in one of its entry boxes, or a member of one that is.
-function usedNewObjs() {
+function usedNewObjs(root = $('#puForm')) {
   const out = [];
   const visit = (src, list) => {
     for (const v of list || []) {
@@ -3972,7 +4120,7 @@ function usedNewObjs() {
       visit(src, o.data.member);
     }
   };
-  for (const box of document.querySelectorAll('#puForm .entries')) visit(box.dataset.src, entryNames(box));
+  for (const box of root.querySelectorAll('.entries')) visit(box.dataset.src, entryNames(box));
   return out;
 }
 
@@ -4042,7 +4190,7 @@ async function pickAdd() {
   const src = FAMILY[type];
   const data = objData($('#puPickForm'), type, 'pk');
   try {
-    if ((pu.cur?.groups?.[src] || []).some(([, list]) => list.includes(data.name))) {
+    if ((formNames().cur?.groups?.[src] || []).some(([, list]) => list.includes(data.name))) {
       throw new Error(`"${data.name}" already exists on the firewall. Pick it from the list instead.`);
     }
     await api('POST', '/api/push/validate', { type, data });
@@ -4050,8 +4198,9 @@ async function pickAdd() {
     $('#puPickMsg').hidden = false;
     return setMsg($('#puPickMsg'), false, esc(err.message));
   }
-  pu.newObjs = pu.newObjs.filter((o) => o !== newObj(src, data.name));
-  pu.newObjs.push({ type, data });
+  const names = formNames();
+  names.newObjs = names.newObjs.filter((o) => o !== newObj(src, data.name));
+  names.newObjs.push({ type, data });
   if (!entryNames(pick.box).includes(data.name)) toggleEntry(pick.box, data.name);
   if (pick.box.dataset.single != null) return closePick();
   pick.form = null;
@@ -4078,7 +4227,7 @@ function renderPick() {
   $('#puPickNew').hidden = !types.length;
   $('#puPickNew').innerHTML = types.length ? `Create ${types.map((t) => `<button type="button" class="small" data-new="${t}">+ ${esc(pu.types[t])}</button>`).join('')}` : '';
   if (inForm) {
-    $('#puPickNote').textContent = 'Created with the push, where it is missing.';
+    $('#puPickNote').textContent = formNames() === pu ? 'Created with the push, where it is missing.' : 'Added to the playbook as a step before this one.';
     return;
   }
 
@@ -4086,16 +4235,17 @@ function renderPick() {
   const ql = q.toLowerCase();
   const match = (x) => !ql || x.toLowerCase().includes(ql);
   const sel = new Set(entryNames(box));
-  const groups = pu.cur?.groups?.[src] || [];
+  const names = formNames();
+  const groups = names.cur?.groups?.[src] || [];
   let n = 0;
   const opt = (v, kind, inner) => `<div class="opt" role="option" id="pko-${n++}" data-v="${esc(v)}" aria-selected="${sel.has(v)}">${objIcon(kind)}${inner}</div>`;
   const group = (label, rows, total) => `<div role="group" aria-label="${esc(label)}"><div class="pick-gh">${esc(label)} (${total})</div>${rows}</div>`;
-  const fresh = pu.newObjs.filter((o) => FAMILY[o.type] === src);
+  const fresh = names.newObjs.filter((o) => FAMILY[o.type] === src);
   const all = new Set([...groups.flatMap(([, list]) => list), ...fresh.map((o) => o.data.name)]);
   let html = '';
   const freshHits = fresh.filter((o) => match(o.data.name));
   if (freshHits.length) {
-    html += group('New', freshHits.map((o) => opt(o.data.name, NEW_KIND[o.type], `<span>${esc(o.data.name)}</span><i class="tag-new">new</i>`)).join(''), freshHits.length);
+    html += group(names === pu ? 'New' : 'From this playbook', freshHits.map((o) => opt(o.data.name, NEW_KIND[o.type], `<span>${esc(o.data.name)}</span><i class="tag-new">new</i>`)).join(''), freshHits.length);
   }
   html += groups.map(([label, list]) => {
     const hits = list.filter(match);
@@ -4108,14 +4258,14 @@ function renderPick() {
   if (extra.length) html += group('Typed', extra.map((x) => opt(x, 'other', `<span>${esc(x)}</span>`)).join(''), extra.length);
   if (q && !all.has(q)) html += opt(q, 'other', `<span>Use “${esc(q)}” as it is</span>`);
   if (!n) {
-    html = `<div class="empty">${!pu.selected.size ? 'Tick a firewall under Target to list its objects, or type a name and press Enter.'
-      : !pu.cur ? 'Object names are not loaded (yet). Type a name and press Enter.' : 'Nothing to pick here. Type a name and press Enter.'}</div>`;
+    html = `<div class="empty">${names === pu && !pu.selected.size ? 'Tick a firewall under Target to list its objects, or type a name and press Enter.'
+      : !names.cur ? 'Object names are not loaded (yet). Type a name and press Enter.' : 'Nothing to pick here. Type a name and press Enter.'}</div>`;
   }
   $('#puPickList').innerHTML = html;
   pick.active = Math.max(0, Math.min(pick.active, n - 1));
   markPick(false);
-  const fw = fws.list.find((x) => x.id === pushTargets()[0]?.firewall);
-  $('#puPickNote').textContent = `${sel.size} selected${fw && pu.cur ? ` · names from ${fw.name}` : ''}`;
+  const fw = fws.list.find((x) => x.id === (names === pu ? pushTargets()[0]?.firewall : names.fw));
+  $('#puPickNote').textContent = `${sel.size} selected${fw && names.cur ? ` · names from ${fw.name}` : ''}`;
 }
 
 function markPick(scroll = true) {
@@ -4254,6 +4404,8 @@ function syncPushBtn() {
   btn.textContent = req.targets.length ? `Push to ${targetsText(req.targets)}` : 'Push';
   btn.title = !pu.enabled ? 'Pushing is disabled on the server (ENABLE_PUSH=1)' : !fresh ? 'Preview the current changes first' : '';
   $('#puPreview').disabled = !req.targets.length;
+  // Administrators have passwords and keys, which a playbook does not keep.
+  $('#puToPb').hidden = ['admin', 'apiuser'].includes(pu.type);
   $('#puPreview').title = !pu.selected.size ? 'Select at least one firewall' : !req.targets.length ? 'Tick at least one VDOM' : '';
   // The next step is the button that stands out.
   btn.classList.toggle('primary', fresh);
@@ -4439,6 +4591,768 @@ $('#puGo').onclick = async (e) => {
   syncPushBtn();  // after busy(), which enables the button again: a second push needs its own preview
 };
 
+// ---------- playbooks ----------
+const pb = {
+  list: [], id: null,          // the open one; null = not saved yet
+  saved: '',                   // its text as saved
+  checked: null,               // { source, digest, ready } of the last check
+  opened: false, busy: false,
+  mode: 'steps', model: null,  // steps | yaml; the text as the server reads it (null = it cannot)
+  result: null,                // { source, r }: the last check or run, shown on the steps
+  step: null,                  // the open step form: { index (null = new), type, back }
+  queue: Promise.resolve(),    // changes are made one after the other
+};
+const PB_NEW = 'name: New playbook\nhosts: []\ntasks: []\n';
+const PB_TASKS = {
+  address: ['Address', `  - name: Create an address
+    address:
+      name: SRV-DNS
+      subnet: 10.0.0.53/32
+`],
+  address_group: ['Address group', `  - name: Add an address to a group
+    address_group:
+      name: Servers
+      member: [SRV-DNS]
+    state: append
+`],
+  service: ['Service', `  - name: Create a service
+    service:
+      name: WEB-8443
+      tcp-portrange: 443 8443
+`],
+  service_group: ['Service group', `  - name: Create a service group
+    service_group:
+      name: Web
+      member: [HTTP, HTTPS]
+`],
+  policy: ['Policy', `  - name: Allow web access
+    policy:
+      name: Web out
+      srcintf: [internal]
+      dstintf: [wan1]
+      srcaddr: [all]
+      dstaddr: [all]
+      service: [HTTP, HTTPS]
+      action: accept
+      nat: true
+`],
+  schedule: ['Recurring schedule', `  - name: Create a schedule
+    schedule:
+      name: Office hours
+      day: [monday, tuesday, wednesday, thursday, friday]
+      start: "08:00"
+      end: "18:00"
+`],
+  onetime_schedule: ['One-time schedule', `  - name: Create a one-time schedule
+    onetime_schedule:
+      name: Maintenance
+      start: "2027-01-15T22:00"
+      end: "2027-01-16T02:00"
+`],
+  external_connector: ['External connector', `  - name: Create a block list
+    external_connector:
+      name: g-blocklist
+      type: address
+      resource: https://feeds.example.com/block.txt
+      refresh-rate: 60
+`],
+  loop: ['Several objects (loop)', `  - name: Create several addresses
+    address:
+      name: "{{ item.name }}"
+      subnet: "{{ item.ip }}"
+    loop:
+      - { name: SRV-1, ip: 10.0.0.11 }
+      - { name: SRV-2, ip: 10.0.0.12 }
+`],
+  absent: ['Delete an object', `  - name: Delete an address
+    address:
+      name: OLD-SERVER
+    state: absent
+`],
+};
+$('#pbInsert').innerHTML = '<option value="">Choose…</option>' + Object.entries(PB_TASKS).map(([k, [label]]) => `<option value="${k}">${label}</option>`).join('');
+
+const pbRenamed = () => !!pb.model && $('#pbName').value.trim() !== pb.model.name;
+const pbDirty = () => pb.opened && ($('#pbSource').value !== pb.saved || pbRenamed() || !!pb.step);
+const pbFresh = () => pb.checked?.source === $('#pbSource').value && !pbRenamed() && !pb.step;
+
+function syncPb() {
+  const text = $('#pbSource').value;
+  const fresh = pbFresh();
+  const dirty = pbDirty();
+  const ready = fresh && pb.checked.ready;
+  // What is still missing, in the order of the page. The YAML is only read by the check.
+  const todo = pb.step ? 'Finish the open step first.' : pb.mode !== 'steps' || !pb.model ? ''
+    : !pb.model.hosts.length ? 'Choose the firewalls.' : !pb.model.tasks.length ? 'Add a step.' : '';
+  $('#pbDel').hidden = $('#pbCopy').hidden = !pb.id;
+  $('#pbCopy').disabled = pb.busy || !!pb.step;
+  $('#pbSave').disabled = pb.busy || !!pb.step || !text.trim() || (!dirty && !!pb.id);
+  $('#pbCheck').disabled = pb.busy || !text.trim() || !!todo;
+  $('#pbRun').disabled = pb.busy || !pu.enabled || !ready;
+  $('#pbRun').title = !pu.enabled ? 'Changing firewalls is disabled on the server (ENABLE_PUSH=1)' : !fresh ? 'Check the playbook first' : '';
+  $('#pbRun').classList.toggle('primary', ready);
+  $('#pbCheck').classList.toggle('primary', !ready);
+  $('#pbPlan').classList.toggle('loading', !!pb.checked && !fresh);
+  $('#pbHint').hidden = !$('#pbMsg').hidden || !$('#pbPlan').hidden;
+  const [cls, msg] = todo ? ['', todo] : fresh ? (ready ? ['ready', 'Checked. Ready to run.'] : ['', 'Checked. There is nothing to change.'])
+    : pb.checked ? ['stale', 'Changed since the check. Check it again.'] : ['', 'Check it next. Nothing changes until you run it.'];
+  $('#pbState').className = `state ${cls}`;
+  $('#pbState').textContent = `${dirty || !pb.id ? 'Not saved. ' : ''}${msg}`;
+}
+
+function renderPbList() {
+  keepFocus($('#pbList'), () => {
+    $('#pbList').innerHTML = pb.list.map((p) => `<li><button type="button" data-key="${esc(p.id)}" aria-current="${p.id === pb.id}">${esc(p.name)}</button></li>`).join('')
+      || '<li class="empty">No playbooks yet.</li>';
+  });
+}
+
+// Shows a playbook in the editor; `saved` is what is stored of it.
+async function showPb(id, source, saved = source) {
+  await pb.queue;
+  Object.assign(pb, { id, saved, checked: null, result: null, opened: true, step: null, model: null });
+  $('#pbSource').value = source;
+  $('#pbName').value = pb.list.find((p) => p.id === id)?.name || '';
+  $('#pbMsg').hidden = $('#pbPlan').hidden = $('#pbUndo').hidden = true;
+  setHash('playbooks', new URLSearchParams(id ? { id } : {}));
+  renderPbList();
+  await readPb('steps');
+}
+const newPb = () => showPb(null, PB_NEW);
+
+const pbLeave = async () => !pbDirty()
+  || ask({ title: 'Discard the changes?', body: 'This playbook has changes that are not saved.', ok: 'Discard', danger: true });
+
+function pbMsg(ok, html) {
+  $('#pbMsg').hidden = false;
+  $('#pbHint').hidden = true;
+  setMsg($('#pbMsg'), ok, html);
+  $('#pbOut').scrollIntoView({ block: 'nearest' });
+}
+
+async function openPb(id) {
+  try {
+    await showPb(id, (await api('GET', `/api/playbooks/${encodeURIComponent(id)}`)).source);
+  } catch (err) {
+    await newPb();
+    pbMsg(false, esc(err.message));
+  }
+}
+
+// What is being written stays when the page is left and opened again.
+async function applyPbState(params) {
+  renderPbBuilder();  // the firewalls may have changed
+  try { pb.list = await api('GET', '/api/playbooks'); } catch (err) { return pbMsg(false, esc(err.message)); }
+  const id = params.get('id');
+  if (!pb.opened) {
+    if (id) await openPb(id);
+    else if (pb.list.length) await openPb(pb.list[0].id);
+    else await newPb();
+  } else if (id && id !== pb.id) {
+    if (await pbLeave()) await openPb(id);
+    else setHash('playbooks', new URLSearchParams(pb.id ? { id: pb.id } : {}));
+  }
+  renderPbList();
+  syncPb();
+}
+
+// ----- the steps view: every change is made in the YAML by the server, which keeps its comments -----
+const pbNames = { cur: null, newObjs: [], fw: null };  // names the open step can pick from
+
+// Reads the text for the steps view. A text that cannot be read stays in the YAML view.
+async function readPb(mode = pb.mode) {
+  try {
+    pb.model = (await api('POST', '/api/playbooks/edit', { source: $('#pbSource').value })).model;
+    $('#pbName').value = pb.model.name;
+  } catch (err) {
+    pb.model = null;
+    if (mode === 'steps') pbMsg(false, `The steps cannot be shown until this is corrected: ${esc(err.message)}`);
+    mode = 'yaml';
+  }
+  pb.mode = mode;
+  renderPbBuilder();
+  syncPb();
+}
+
+// Makes one change. Resolves to an error message, or '' when it was made.
+function pbEdit(change) {
+  const run = async () => {
+    try {
+      const r = await api('POST', '/api/playbooks/edit', { source: $('#pbSource').value, ...change });
+      $('#pbSource').value = r.source;
+      pb.model = r.model;
+      $('#pbUndo').hidden = true;
+      return '';
+    } catch (err) {
+      return err.message;
+    }
+  };
+  return (pb.queue = pb.queue.then(run));
+}
+// The name is written into the text when the field is left, or before the text is used.
+async function flushPb() {
+  await pb.queue;
+  if (!pbRenamed()) return true;
+  const failed = await pbEdit({ op: 'set', name: $('#pbName').value });
+  if (failed) pbMsg(false, esc(failed));
+  else $('#pbName').value = pb.model.name;
+  if (!failed && !pb.step) renderPbSteps();
+  syncPb();
+  return !failed;
+}
+$('#pbName').addEventListener('input', syncPb);
+$('#pbName').addEventListener('change', flushPb);
+
+const pbSame = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+const pbHostOf = (f) => (fws.list.some((o) => o !== f && pbSame(o.name, f.name)) ? f.host : f.name);
+const pbIsFw = (h, f) => typeof h !== 'object' && (pbSame(h, f.name) || pbSame(h, f.host));
+const pbCats = (h) => (h && typeof h === 'object' ? [].concat(h.category ?? []) : []);
+const pbAll = () => pb.model.hosts.some((h) => typeof h !== 'object' && pbSame(h, 'all'));
+const pbFirewalls = () => fws.list.filter((f) => pbAll() || pb.model.hosts.some((h) => pbIsFw(h, f) || pbCats(h).some((c) => (f.categories || []).some((x) => pbSame(x, c)))));
+
+function renderPbWhere() {
+  const { hosts, vdoms } = pb.model;
+  const all = pbAll();
+  const chip = (key, label, on, cls = '') => `<button type="button" data-key="${esc(key)}" aria-pressed="${on}" ${cls && `class="${cls}"`}>${esc(label)}</button>`;
+  const cats = [...new Set([...fws.list.flatMap((f) => f.categories || []), ...hosts.flatMap(pbCats)])].sort(collator.compare);
+  const lost = hosts.filter((h) => typeof h !== 'object' && !pbSame(h, 'all') && !fws.list.some((f) => pbIsFw(h, f)));
+  const mine = pbFirewalls();
+  const known = [...new Set(['root', ...mine.flatMap((f) => fwVdoms(f)?.vdoms || []), ...vdoms.filter((v) => !pbSame(v, 'all'))])].sort(byVdomName);
+  const allV = vdoms.some((v) => pbSame(v, 'all'));
+  keepFocus($('#pbWhere'), () => {
+    $('#pbWhere').innerHTML = `
+      <div class="row"><span id="pbW1">Firewalls</span><div class="pbchips" role="group" aria-labelledby="pbW1">${chip('all', 'All firewalls', all)}${
+        fws.list.map((f) => chip(`fw:${f.id}`, f.name, !all && hosts.some((h) => pbIsFw(h, f)))).join('')}${lost.map((h) => chip(`lost:${h}`, `${h}: not found`, true, 'gone')).join('')}</div></div>
+      ${cats.length ? `<div class="row"><span id="pbW2">Categories</span><div class="pbchips" role="group" aria-labelledby="pbW2">${cats.map((c) => chip(`cat:${c}`, c, !all && hosts.some((h) => pbCats(h).some((x) => pbSame(x, c))))).join('')}</div></div>` : ''}
+      <div class="row"><span id="pbW3">VDOMs</span><div class="pbchips" role="group" aria-labelledby="pbW3">${known.map((v) => chip(`vdom:${v}`, v, !allV && vdoms.includes(v))).join('')}${chip('vdoms', 'All VDOMs', allV)}</div></div>
+      <p>${mine.length ? `Applies to ${plural(mine.length, 'firewall')}${mine.length <= 6 && !all ? `: ${esc(mine.map((f) => f.name).join(', '))}` : ''}.${
+        !all && hosts.some((h) => pbCats(h).length) ? ' Firewalls added to a category later are included too.' : ''}` : fws.list.length ? 'Choose at least one firewall or category.' : 'There are no firewalls yet: add one in <a href="#firewalls">Firewalls</a>.'}</p>`;
+  });
+}
+$('#pbWhere').onclick = async (e) => {
+  const key = e.target.closest('button')?.dataset.key;
+  if (!key) return;
+  await pb.queue;
+  const [, kind, v] = key.match(/^(\w+):?(.*)$/s);
+  let { hosts, vdoms } = pb.model;
+  if (kind === 'all') hosts = pbAll() ? [] : ['all'];
+  else if (kind === 'vdoms') vdoms = vdoms.some((x) => pbSame(x, 'all')) ? ['root'] : ['all'];
+  else if (kind === 'vdom') {
+    vdoms = vdoms.filter((x) => !pbSame(x, 'all'));
+    vdoms = vdoms.includes(v) ? vdoms.filter((x) => x !== v) : [...vdoms, v];
+  } else {
+    const fw = kind === 'fw' && fws.list.find((f) => f.id === v);
+    const cats = hosts.flatMap(pbCats);
+    const plain = hosts.filter((h) => typeof h !== 'object' && !pbSame(h, 'all'));
+    const has = kind === 'cat' ? cats.some((c) => pbSame(c, v)) : plain.some((h) => (fw ? pbIsFw(h, fw) : pbSame(h, v)));
+    const newCats = kind !== 'cat' ? cats : has ? cats.filter((c) => !pbSame(c, v)) : [...cats, v];
+    const newPlain = kind === 'cat' ? plain : has ? plain.filter((h) => !(fw ? pbIsFw(h, fw) : pbSame(h, v))) : [...plain, pbHostOf(fw)];
+    hosts = [...newCats.map((category) => ({ category })), ...newPlain];
+  }
+  const failed = await pbEdit({ op: 'set', hosts, vdoms });
+  if (failed) pbMsg(false, esc(failed));
+  renderPbWhere();
+  if (pb.step) loadPbNames();
+  syncPb();
+};
+
+// What a step does, in one line.
+function pbStepText(t) {
+  const d = t.data;
+  const list = (v) => (v || []).join(', ');
+  if (t.state === 'absent') return t.many ? 'Deletes them where they exist' : 'Deletes it where it exists';
+  if (t.many) return t.many.slice(0, 4).map((x) => x.ip).join(', ') + (t.many.length > 4 ? '…' : '');
+  if (t.type === 'address') return d.fqdn || (d['start-ip'] ? `${d['start-ip']} – ${d['end-ip'] || '?'}` : d.subnet);
+  if (t.state === 'append') return `Adds ${list(d.member)}, and keeps the members it has`;
+  if (d.member) return `Members: ${list(d.member)}`;
+  if (t.type === 'service') return [['tcp', 'TCP'], ['udp', 'UDP'], ['sctp', 'SCTP']].filter(([k]) => d[`${k}-portrange`]).map(([k, l]) => `${l} ${d[`${k}-portrange`]}`).join(' · ') || d.protocol;
+  if (t.type === 'schedule') return `${(d.day || []).map((x) => x[0].toUpperCase() + x.slice(1, 3)).join(', ')} · ${d.start || '00:00'}–${d.end || '00:00'}`;
+  if (t.type === 'schedonce') return `${(d.start || '').replace('T', ' ')} – ${(d.end || '').replace('T', ' ')}`;
+  if (t.type === 'feed') return d.resource;
+  return `${list(d.srcaddr)} (${list(d.srcintf)}) → ${list(d.dstaddr)} (${list(d.dstintf)}) · ${list(d.service)} · ${d.action === 'deny' ? 'DENY' : 'ACCEPT'}${d.status ? '' : ' · disabled'}`;
+}
+
+function renderPbSteps() {
+  const { tasks, vars } = pb.model;
+  const last = tasks.length - 1;
+  const form = '<li class="open" id="pbFormBox"></li>';
+  const verb = { append: 'Add to ', absent: 'Delete ' };
+  const btn = (act, i, label, html, off) => `<button type="button" class="ghost small" data-act="${act}" data-key="${act}${i}" data-i="${i}" aria-label="${label} step ${i + 1}" title="${label}" ${off || pb.step ? 'disabled' : ''}>${html}</button>`;
+  keepFocus($('#pbSteps'), () => {
+    $('#pbSteps').innerHTML = tasks.map((t, i) => (pb.step?.index === i ? form : `<li>
+      <span class="n">${i + 1}</span>
+      <div><div class="t">${objIcon(TYPE_ICON[t.type] || 'other')}<span>${verb[t.state] || ''}${esc(pu.types[t.type] || t.type)} ${esc(t.many ? t.makes.slice(0, 4).join(', ') + (t.makes.length > 4 ? ` and ${t.makes.length - 4} more` : '') : t.data.name || '')}</span>${
+        t.loop == null || t.many ? '' : `<span class="tag">${typeof t.loop === 'number' ? `repeats ${t.loop}×` : 'repeats'}</span>`}</div>
+        <div class="d">${t.name ? `${esc(t.name)} · ` : ''}${esc(pbStepText(t) || '')}</div></div>
+      <div class="btns">${btn('up', i, 'Move up', '↑', !i)}${btn('down', i, 'Move down', '↓', i === last)}${btn('edit', i, 'Edit', 'Edit')}${btn('remove', i, 'Remove', '✕')}</div>${pbStepResult(i)}</li>`)).join('')
+      + (pb.step && pb.step.index === null ? form : '');
+  });
+  $('#pbAdd').hidden = !!pb.step;
+  $('#pbAddT').textContent = tasks.length ? 'Add another step' : 'Add the first step: what should be on these firewalls?';
+  $('#pbExamples').hidden = !!tasks.length;
+  renderPbVars(vars);
+}
+
+// ----- values that change per firewall -----
+function renderPbVars(vars = pb.model.vars) {
+  $('#pbVarT').textContent = `Values that change per firewall${vars.length ? ` (${vars.length})` : ''}`;
+  const input = (v, name, host, value) => (value === null ? '<span class="muted">a list: edit it in the YAML view</span>'
+    : `<input value="${esc(value)}" data-key="${esc(`${name}|${host ?? ''}`)}" data-var="${esc(name)}" ${host == null ? '' : `data-host="${esc(host)}"`} aria-label="${esc(name)}${host == null ? '' : ` on ${esc(host)}`}" autocomplete="off" spellcheck="false">`);
+  const del = (name, host) => `<button type="button" class="ghost small" data-delvar="${esc(name)}" ${host == null ? '' : `data-host="${esc(host)}"`} aria-label="Remove ${esc(name)}${host == null ? '' : ` on ${esc(host)}`}" title="Remove">✕</button>`;
+  keepFocus($('#pbVars'), () => {
+    $('#pbVars').innerHTML = vars.map((v) => {
+      const free = fws.list.filter((f) => !v.hosts.some((h) => pbIsFw(h.host, f)));
+      return `<div class="pbvar"><div class="line"><code>{{ ${esc(v.name)} }}</code>${input(v, v.name, null, v.value)}${del(v.name)}</div>
+        ${v.hosts.map((h) => `<div class="line"><span>on ${esc(h.host)}</span>${input(v, v.name, h.host, h.value)}${del(v.name, h.host)}</div>`).join('')}
+        ${free.length ? `<div class="line"><select data-addhost="${esc(v.name)}" aria-label="Different value of ${esc(v.name)} on a firewall"><option value="">Different value on…</option>${free.map((f) => `<option value="${esc(pbHostOf(f))}">${esc(f.name)}</option>`).join('')}</select></div>` : ''}</div>`;
+    }).join('');
+  });
+}
+async function pbSetVar(change) {
+  const failed = await pbEdit({ op: 'var', ...change });
+  if (failed) pbMsg(false, esc(failed));
+  if (!pb.step) renderPbSteps(); else renderPbVars();
+  syncPb();
+  return !failed;
+}
+$('#pbVars').addEventListener('change', async (e) => {
+  const { var: name, addhost, host } = e.target.dataset;
+  if (name) return pbSetVar({ name, host, value: e.target.value.trim() });
+  if (!addhost || !e.target.value) return;
+  const on = e.target.value;
+  const start = pb.model.vars.find((v) => v.name === addhost)?.value || '';
+  if (await pbSetVar({ name: addhost, host: on, value: start })) $(`#pbVars input[data-key="${CSS.escape(`${addhost}|${on}`)}"]`)?.select();
+});
+$('#pbVars').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-delvar]');
+  if (b) pbSetVar({ name: b.dataset.delvar, host: b.dataset.host, remove: true });
+});
+$('#pbVarNew').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget;
+  const name = f.elements.name.value.trim();
+  if (!name) return f.elements.name.focus();
+  if (pb.model.vars.some((v) => v.name === name)) return pbMsg(false, `There is already a value called ${esc(name)}.`);
+  if (await pbSetVar({ name, value: f.elements.value.value.trim() })) f.reset();
+};
+
+// ----- examples for an empty playbook -----
+const PB_EXAMPLES = [
+  ['Servers and their group', [
+    { type: 'address', many: [{ name: 'SRV-1', ip: '10.0.0.11' }, { name: 'SRV-2', ip: '10.0.0.12' }], data: {} },
+    { type: 'addrgrp', state: 'append', data: { name: 'Servers', member: ['SRV-1', 'SRV-2'] } }]],
+  ['A service and its group', [
+    { type: 'service', data: { name: 'WEB-8443', protocol: 'TCP/UDP/SCTP', 'tcp-portrange': '8443' } },
+    { type: 'servicegrp', state: 'append', data: { name: 'Web services', member: ['HTTPS', 'WEB-8443'] } }]],
+  ['Internet access policy', [
+    { type: 'policy', data: { name: 'Internet access', srcintf: ['internal'], dstintf: ['wan1'], srcaddr: ['all'], dstaddr: ['all'], service: ['HTTP', 'HTTPS', 'DNS'], schedule: 'always', action: 'accept', nat: true, status: true, logtraffic: 'utm' } }]],
+];
+$('#pbExamples').insertAdjacentHTML('beforeend', PB_EXAMPLES.map(([label], i) => `<button type="button" class="small" data-i="${i}">${label}</button>`).join(''));
+$('#pbExamples').onclick = async (e) => {
+  const i = e.target.closest('button')?.dataset.i;
+  if (!i) return;
+  let failed = '';
+  for (const step of PB_EXAMPLES[i][1]) failed ||= await pbEdit({ op: 'add', step });
+  if (failed) pbMsg(false, esc(failed));
+  renderPbSteps();
+  syncPb();
+  $('#pbSteps [data-key="edit0"]')?.focus();
+};
+
+$('#pbCopy').onclick = async () => {
+  if (!await flushPb()) return;
+  const r = await api('POST', '/api/playbooks/edit', { source: $('#pbSource').value, op: 'set', name: `Copy of ${pb.list.find((p) => p.id === pb.id)?.name || 'playbook'}` }).catch((err) => { pbMsg(false, esc(err.message)); });
+  if (!r || !await pbLeave()) return;
+  await showPb(null, r.source, '');
+  $('#pbName').select();
+};
+
+function renderPbBuilder() {
+  setSeg($('#pbMode'), pb.mode);
+  document.querySelectorAll('.pupart[data-mode]').forEach((el) => { el.hidden = el.dataset.mode !== pb.mode; });
+  $('#pbName').readOnly = !pb.model;
+  $('#pbTypes').innerHTML = TYPE_FAMILIES.map((f) => f.filter((k) => pu.types[k] && !['admin', 'apiuser'].includes(k))).filter((f) => f.length).map((f) => `<div>${f.map((k) =>
+    `<button type="button" data-type="${k}">${objIcon(TYPE_ICON[k])}${esc(pu.types[k])}</button>`).join('')}</div>`).join('');
+  const tasks = $('#pbPlan [data-tasks]');
+  if (tasks) tasks.hidden = pb.mode === 'steps';  // there they are on the steps
+  if (pb.mode !== 'steps' || !pb.model) return;
+  renderPbWhere();
+  if (!pb.step) renderPbSteps();  // an open form keeps what was typed
+}
+
+$('#pbMode').onclick = async (e) => {
+  const v = e.target.closest('button')?.dataset.v;
+  if (!v || v === pb.mode) return;
+  if (pb.step) return pbStepMsg('Save or cancel this step first.');
+  if (!await flushPb()) return;
+  $('#pbUndo').hidden = true;
+  if (!pb.checked) $('#pbMsg').hidden = true;  // an earlier error
+  await readPb(v);
+};
+
+$('#pbSteps').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const i = Number(b.dataset.i);
+  const act = b.dataset.act;
+  await pb.queue;
+  if (act === 'edit') return openPbStep(i);
+  const before = $('#pbSource').value;
+  const failed = await pbEdit(act === 'remove' ? { op: 'remove', index: i } : { op: 'move', index: i, to: act === 'up' ? i - 1 : i + 1 });
+  if (failed) return pbMsg(false, esc(failed));
+  renderPbSteps();
+  if (act === 'remove') {
+    $('#pbUndo').hidden = false;
+    $('#pbUndo').innerHTML = `Step ${i + 1} removed. <button type="button" class="small">Undo</button>`;
+    $('#pbUndo button').onclick = async () => {
+      $('#pbSource').value = before;
+      $('#pbUndo').hidden = true;
+      await readPb();
+    };
+    $('#pbUndo button').focus();
+  } else $(`#pbSteps [data-key="${act}${act === 'up' ? i - 1 : i + 1}"]:not(:disabled)`)?.focus();
+  syncPb();
+});
+$('#pbTypes').onclick = (e) => {
+  const type = e.target.closest('button')?.dataset.type;
+  if (type) openPbStep(null, type);
+};
+
+// ----- the form of one step: the one of Push, plus what to do with the object -----
+function pbStepMsg(text) {
+  setMsg($('#pbStepMsg'), false, esc(text));
+  $('#pbStepMsg').scrollIntoView({ block: 'nearest' });
+}
+
+function openPbStep(index, type) {
+  const t = index === null ? null : pb.model.tasks[index];
+  if (t && !t.form) return pbMsg(false, `Step ${index + 1} has variables where the form has a fixed choice: edit it in the YAML view.`);
+  type = t?.type || type;
+  pb.step = { index, type };
+  // Objects other steps create can be used like the ones on the firewall.
+  pbNames.newObjs = pb.model.tasks.filter((x) => x !== t && x.state !== 'absent').flatMap((x) => x.makes.map((name) => ({ type: x.type, data: { ...x.data, name }, inPlaybook: true })));
+  renderPbSteps();
+  const group = pu.appendable.includes(type);
+  const states = [['present', 'Create or update'], ...(group ? [['append', 'Add members']] : []), ...(type === 'policy' ? [] : [['absent', 'Delete']])];
+  const row = (k, label, ctl) => `<div class="prow" data-own="${k}"><span class="plabel" id="pb-_${k}-l">${label}</span><div class="pctl">${ctl}</div></div>`;
+  const fields = PUSH_FIELDS[type].filter((f) => f.k !== 'password').map((f) => (f.k !== 'name' ? f
+    : { ...f, req: true, hint: undefined, ph: type === 'policy' ? 'It is found by this name on each firewall' : '' }));
+  $('#pbFormBox').innerHTML = `<form class="puform" id="pbForm" novalidate aria-labelledby="pbFormT">
+      <h4 class="ptitle" id="pbFormT">${t ? `Step ${index + 1}: ` : 'New step: '}${esc(pu.types[type])}</h4>
+      ${t?.loop != null && !t.many ? '<p class="puhint">This step repeats for each entry of a list. {{ item }} is that entry; the list is in the YAML view.</p>' : ''}
+      ${states.length > 1 ? row('state', 'What to do', segHtml('pb-_state', states, '', 'pb-_state-l')) : ''}
+      ${type === 'feed' ? row('scope', 'Scope', segHtml('pb-_scope', [['global', 'Global'], ['vdom', 'VDOM']], '', 'pb-_scope-l')) : ''}
+      ${type === 'address' && (!t || t.loop == null || t.many) ? row('count', 'How many', segHtml('pb-_count', [['one', 'One'], ['many', 'Several']], '', 'pb-_count-l'))
+        + row('many', 'Addresses', '<textarea class="pbmany" id="pb-_many" aria-labelledby="pb-_many-l" spellcheck="false" placeholder="SRV-1 10.0.0.11&#10;SRV-2 10.0.0.12&#10;LAN 10.1.0.0/24"></textarea><span class="hint2">One per line: name, then IP or subnet. You can paste two columns from a spreadsheet. A line with only an IP is also named after it.</span>') : ''}
+      ${fields.map((f) => fieldHtml(f, 'pb')).join('')}
+      <div class="prow"><label class="plabel" for="pb-_note">Description</label><div class="pctl"><input id="pb-_note" placeholder="Optional, shown in the list of steps" autocomplete="off"></div></div>
+    </form>
+    <div class="msg" id="pbStepMsg" role="alert"></div>
+    <div class="formbtns"><button type="button" id="pbStepX">Cancel</button><button type="button" class="primary" id="pbStepOk">${t ? 'Save step' : 'Add step'}</button></div>`;
+  const root = $('#pbForm');
+  if (t) {
+    if ($('#pb-_state')) setSeg($('#pb-_state'), t.state);
+    if ($('#pb-_scope')) setSeg($('#pb-_scope'), t.scope);
+    $('#pb-_note').value = t.name || '';
+    if (t.many) {
+      setSeg($('#pb-_count'), 'many');
+      $('#pb-_many').value = t.many.map((x) => `${x.name} ${x.ip}`.trim()).join('\n');
+    }
+    for (const f of fields) {
+      const v = t.data[f.k];
+      if (f.section || v === undefined) continue;
+      const el = $(`#pb-${f.k}`);
+      if (f.chips) {
+        const box = root.querySelector(`[data-chips="${f.k}"]`);
+        box.querySelectorAll('.chip').forEach((c) => c.remove());
+        for (const x of [].concat(v)) toggleEntry(box, x);
+      } else if (f.days) el.querySelectorAll('input').forEach((c) => { c.checked = v.includes(c.dataset.day); });
+      else if (f.log) {
+        el.checked = v !== 'disable';
+        if (v !== 'disable') setSeg($(`#pb-${f.k}-mode`), v);
+      } else if (f.check) el.checked = v;
+      else if (f.seg) setSeg(el, v);
+      else el.value = v;
+    }
+  }
+  root.addEventListener('click', (e) => { $('#pbStepMsg').textContent = ''; formClick(e); syncPbStep(); });
+  root.addEventListener('change', syncPbStep);
+  root.addEventListener('input', (e) => {
+    // Not on `change`: that comes with the click on Save, and the button would move away under it.
+    $('#pbStepMsg').textContent = '';
+    if (e.target.maxLength > 0) formCount(e);
+  });
+  onEnter(root, () => $('#pbStepOk').click());
+  $('#pbStepX').onclick = () => closePbStep();
+  $('#pbStepOk').onclick = (e) => busy(e.currentTarget, savePbStep);
+  syncPbStep();
+  syncPb();
+  loadPbNames();
+  (t?.many ? $('#pb-_many') : $('#pb-name')).focus();
+  $('#pbFormBox').scrollIntoView({ block: 'nearest' });
+}
+
+function syncPbStep() {
+  if (!pb.step) return;
+  const gone = $('#pb-_state')?.dataset.v === 'absent';
+  // To delete an object only its name is needed.
+  for (const el of $('#pbForm').querySelectorAll('[data-k]')) el.hidden = gone && el.dataset.k !== 'name';
+  if (!gone) applyWhen($('#pbForm'), pb.step.type, 'pb');
+  if (!$('#pb-_count')) return;
+  const many = pbMany();
+  $('#pbForm [data-own="many"]').hidden = !many;
+  // Several addresses share the interface and the comments.
+  if (many) for (const el of $('#pbForm').querySelectorAll('[data-k]')) el.hidden = gone || !['associated-interface', 'comment'].includes(el.dataset.k);
+}
+
+const pbMany = () => $('#pb-_count')?.dataset.v === 'many';
+// "WEB server 10.0.0.1/32" -> name + IP: the last word is the IP, unless they are to be deleted by name.
+function pbManyLines(gone) {
+  return $('#pb-_many').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    const m = l.match(/^(.*?)[\s,;]+(\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,2}|\s+\d{1,3}(?:\.\d{1,3}){3})?|\{\{[^}]*\}\}\S*)$/);
+    if (m) return { name: m[1].trim(), ip: m[2] };
+    return /^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(l) ? { name: l, ip: l } : { name: l, ip: gone ? '' : undefined };
+  });
+}
+
+function closePbStep() {
+  closePick(false);
+  const { index, type } = pb.step;
+  pb.step = null;
+  renderPbSteps();
+  syncPb();
+  $(index === null ? `#pbTypes [data-type="${type}"]` : `#pbSteps [data-key="edit${index}"]`)?.focus();
+}
+
+async function savePbStep() {
+  const { index, type } = pb.step;
+  const root = $('#pbForm');
+  const data = objData(root, type, 'pb');
+  const state = $('#pb-_state')?.dataset.v || 'present';
+  const many = $('#pb-_count') ? (pbMany() ? pbManyLines(state === 'absent') : null) : undefined;
+  if (many) {
+    const bad = many.find((x) => x.ip === undefined);
+    if (!many.length || bad) {
+      pbStepMsg(bad ? `“${bad.name}” has no IP or subnet after the name.` : 'Enter at least one address.');
+      return $('#pb-_many').focus();
+    }
+  }
+  const empty = PUSH_FIELDS[type].filter((f) => (f.req || f.k === 'name') && f.k in data && !data[f.k].length);
+  if (empty.length) {
+    pbStepMsg(`Still needed: ${empty.map((f) => f.label).join(', ')}.`);
+    return root.querySelector(`[data-k="${empty[0].k}"]`).querySelector('.addent, input, select, textarea').focus();
+  }
+  const objects = usedNewObjs(root).filter((o) => !o.inPlaybook);
+  const failed = await pbEdit({ op: index === null ? 'add' : 'replace', index, objects,
+    step: { type, state, scope: $('#pb-_scope')?.dataset.v, data, many, name: $('#pb-_note').value } });
+  if (failed) return pbStepMsg(failed);
+  closePbStep();
+}
+
+// Object names to pick from, read from the first firewall of the playbook.
+async function loadPbNames() {
+  const fw = pbFirewalls()[0];
+  const vdom = pb.model.vdoms.find((v) => !pbSame(v, 'all')) || 'root';
+  const { step } = pb;
+  Object.assign(pbNames, { cur: null, fw: fw?.id });
+  if (!fw) return renderPick();
+  const key = `${fw.id}|${vdom}`;
+  try {
+    if (!pu.sugg.has(key)) pu.sugg.set(key, await api('GET', `/api/firewalls/${encodeURIComponent(fw.id)}/objects?vdom=${encodeURIComponent(vdom)}`));
+  } catch { return; }  // names can still be typed
+  if (pb.step !== step || !step || pbNames.fw !== fw.id) return;
+  pbNames.cur = pu.sugg.get(key);
+  for (const k of ['interfaces', 'categories']) $(`#pu-dl-${k}`).innerHTML = pbNames.cur[k].map((v) => `<option value="${esc(v)}">`).join('');
+  for (const c of document.querySelectorAll('#pbForm .chip')) c.querySelector('.oi').outerHTML = objIcon(entryKind(c.closest('.entries').dataset.src, c.dataset.v));
+  renderPick();
+}
+
+$('#pbList').onclick = async (e) => {
+  const id = e.target.closest('button')?.dataset.key;
+  if (id && id !== pb.id && await pbLeave()) await openPb(id);
+};
+$('#pbNew').onclick = async () => {
+  if (!await pbLeave()) return;
+  await newPb();
+  $('#pbName').select();
+};
+// Written by hand: the steps are read again when that view is opened.
+$('#pbSource').addEventListener('input', () => { pb.model = null; $('#pbName').readOnly = true; syncPb(); });
+// Enter keeps the indentation of the line. insertText, unlike setting the value, can be undone.
+$('#pbSource').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  const el = e.target;
+  const line = el.value.slice(el.value.lastIndexOf('\n', el.selectionStart - 1) + 1, el.selectionStart);
+  const indent = line.match(/^ */)[0] + (/:\s*$/.test(line) ? '  ' : '');
+  if (indent && document.execCommand('insertText', false, `\n${indent}`)) e.preventDefault();
+});
+$('#pbInsert').onchange = (e) => {
+  const task = PB_TASKS[e.target.value]?.[1];
+  e.target.value = '';
+  if (!task) return;
+  const el = $('#pbSource');
+  const text = el.value.trimEnd();
+  el.focus();
+  el.setSelectionRange(text.length, el.value.length);
+  // An empty list is written "tasks: []", which has to go before the first task.
+  const empty = text.match(/^tasks:[ \t]*\[\s*\]$/m);
+  if (empty) el.setSelectionRange(empty.index, el.value.length);
+  const add = empty ? `tasks:\n${task}` : `\n${/^tasks:/m.test(text) ? '' : 'tasks:\n'}${task}`;
+  if (!document.execCommand('insertText', false, add)) { el.value = (empty ? text.slice(0, empty.index) : text) + add; pb.model = null; }
+  el.scrollTop = el.scrollHeight;
+  syncPb();
+};
+addEventListener('beforeunload', (e) => { if (pbDirty()) e.preventDefault(); });
+
+$('#pbSave').onclick = async (e) => {
+  await busy(e.currentTarget, async () => {
+    if (!await flushPb()) return;
+    const source = $('#pbSource').value;
+    try {
+      const p = await api(pb.id ? 'PUT' : 'POST', `/api/playbooks${pb.id ? `/${pb.id}` : ''}`, { source });
+      Object.assign(pb, { id: p.id, saved: source });
+      $('#pbName').value = p.name;
+      setHash('playbooks', new URLSearchParams({ id: p.id }));
+      pb.list = await api('GET', '/api/playbooks');
+      renderPbList();
+      if (!pb.checked) $('#pbMsg').hidden = true;  // an earlier error
+    } catch (err) {
+      pbMsg(false, esc(err.message));
+    }
+  });
+  syncPb();
+};
+
+$('#pbDel').onclick = async () => {
+  if (!await ask({ title: `Delete ${pb.list.find((p) => p.id === pb.id)?.name || 'this playbook'}?`, body: 'Only the playbook is deleted. What it configured stays on the firewalls.', ok: 'Delete', danger: true })) return;
+  try {
+    await api('DELETE', `/api/playbooks/${pb.id}`);
+    pb.list = pb.list.filter((p) => p.id !== pb.id);
+    if (pb.list.length) await openPb(pb.list[0].id); else await newPb();
+  } catch (err) {
+    pbMsg(false, esc(err.message));
+  }
+};
+
+const PB_ACTION = {
+  create: ['Will create', 'Created'], update: ['Will update', 'Updated'], append: ['Will add members', 'Members added'], delete: ['Will delete', 'Deleted'],
+  same: ['No change', 'No change'], absent: ['Not there', 'Not there'],
+};
+function pbCell(r, dryRun) {
+  if (r.status === 'skipped') return '<span class="pill">Skipped</span>';
+  if (r.status === 'failed') return `<span class="pill err">Failed</span> <span class="err">${esc(r.detail)}</span>`;
+  const text = PB_ACTION[r.action][dryRun ? 0 : 1];
+  if (r.status === 'ok') return `<span class="pill">${text}</span>`;
+  return `<span class="pill ${dryRun ? 'warn' : 'ok'}">${text}</span>${r.detail ? ` <span class="muted">${esc(r.detail)}</span>` : ''}`;
+}
+const pbTotal = (list, s) => list.filter((r) => r.status === s).length;
+
+const pbWords = (r) => [['failed', 'failed', 'err'], ['changed', r.dryRun ? 'to change' : 'changed', r.dryRun ? 'warn' : 'ok'], ['ok', 'unchanged', ''], ['skipped', 'skipped', '']];
+const pbPills = (r, rows) => pbWords(r).map(([k, w, cls]) => (pbTotal(rows, k) ? `<span class="pill ${cls}">${pbTotal(rows, k)} ${w}</span>` : '')).join('');
+function pbRows(r, rows, type) {
+  const fw = new Map(r.targets.map((t) => [t.firewallId, t.firewall]));
+  return `<div class="wrap"><table><thead><tr><th scope="col">Firewall</th><th scope="col">VDOM</th><th scope="col">Object</th><th scope="col">${r.dryRun ? 'Plan' : 'Result'}</th></tr></thead>
+    <tbody>${rows.map((x) => `<tr><td>${esc(fw.get(x.firewallId))}</td><td class="mono">${esc(x.vdom)}</td><td><span class="tag">${esc(pu.types[type] || type)}</span> ${esc(x.name)}</td><td>${pbCell(x, r.dryRun)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+// What the last check or run said about a step, on its card. Gone once the playbook changes.
+function pbStepResult(i) {
+  if (pb.result?.source !== $('#pbSource').value) return '';
+  const { r } = pb.result;
+  const rows = r.results.filter((x) => x.task === i);
+  return rows.length ? `<details class="pbres" ${pbTotal(rows, 'failed') ? 'open' : ''}><summary>${pbPills(r, rows)}</summary>${pbRows(r, rows, r.tasks[i].type)}</details>` : '';
+}
+
+function renderPbResult(r) {
+  const words = pbWords(r);
+  $('#pbPlan').hidden = false;
+  $('#pbPlan').innerHTML = `
+    <div class="wrap" id="pbRecap"><table>
+      <thead><tr><th scope="col">Firewall</th><th scope="col">VDOM</th>${words.map(([, w]) => `<th scope="col" class="num">${w[0].toUpperCase()}${w.slice(1)}</th>`).join('')}</tr></thead>
+      <tbody>${r.targets.map((t) => `<tr><td class="fwname"><b>${esc(t.firewall)}</b><span class="mono">${esc(t.host)}</span></td><td class="mono">${esc(t.vdom)}</td>${
+        t.error ? `<td colspan="4"><span class="pill err">Not used</span> <span class="err">${esc(t.error)}</span></td>`
+          : words.map(([k]) => `<td class="num${k === 'failed' && t[k] ? ' err' : ''}">${t[k]}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>
+    <div data-tasks ${pb.mode === 'steps' ? 'hidden' : ''}>${r.tasks.map((t, i) => {
+      const rows = r.results.filter((x) => x.task === i);
+      return `<details class="pbtask" ${pbTotal(rows, 'failed') || (rows.length <= 8 && pbTotal(rows, 'changed')) ? 'open' : ''}>
+        <summary><b>${i + 1}. ${esc(t.name)}</b>${pbPills(r, rows)}</summary>
+        ${pbRows(r, rows, t.type)}
+      </details>`;
+    }).join('')}</div>`;
+}
+
+// Check (dryRun) or run what is in the editor. The text cannot change meanwhile.
+async function pbSend(btn, dryRun) {
+  if (!await flushPb()) return;
+  const source = $('#pbSource').value;
+  const { digest } = pb.checked || {};
+  pb.busy = true;
+  $('#pbSource').readOnly = $('#pbName').readOnly = true;
+  const parts = document.querySelectorAll('.pupart[data-mode]');
+  parts.forEach((el) => { el.inert = true; });
+  syncPb();
+  $('#pbMsg').hidden = false;
+  $('#pbMsg').className = 'msg';
+  $('#pbMsg').textContent = dryRun ? 'Checking the firewalls…' : 'Running…';
+  await busy(btn, async () => {
+    pb.checked = null;
+    try {
+      const r = await api('POST', '/api/playbooks/run', { source, dryRun, checked: digest });
+      const n = Object.fromEntries(['ok', 'changed', 'failed', 'skipped'].map((s) => [s, pbTotal(r.results, s)]));
+      const out = r.targets.filter((t) => t.error).length;
+      pb.result = { source, r };
+      renderPbResult(r);
+      if (pb.mode === 'steps' && pb.model) renderPbSteps();
+      $('#pbUndo').hidden = true;
+      if (dryRun) pb.checked = { source, digest: r.checked, ready: n.changed > 0, r, n: { ...n, out } };
+      const trouble = [n.failed && `${plural(n.failed, 'object')} failed`, n.skipped && !out && `${n.skipped} skipped`, out && `${plural(out, 'firewall/VDOM target')} cannot be used`].filter(Boolean).join(', ');
+      pbMsg(!trouble, `${dryRun ? (n.changed ? `${plural(n.changed, 'object')} to change, ${n.ok} already as described. Nothing has been changed yet.` : trouble ? 'Nothing to change.' : 'Everything is already as described.')
+        : `${plural(n.changed, 'object')} changed, ${n.ok} already as described.`}${trouble ? ` <b>${trouble}: see ${pb.mode === 'steps' ? 'the steps above' : 'below'}.</b>` : ''}${!dryRun && n.changed ? ' Take a new backup to see the changes in the inventory.' : ''}`);
+    } catch (err) {
+      $('#pbPlan').hidden = true;
+      pbMsg(false, esc(err.message));
+    }
+  });
+  pb.busy = false;
+  $('#pbSource').readOnly = false;
+  $('#pbName').readOnly = !pb.model;
+  parts.forEach((el) => { el.inert = false; });
+  syncPb();
+}
+$('#pbCheck').onclick = (e) => pbSend(e.currentTarget, true);
+$('#pbRun').onclick = async (e) => {
+  const btn = e.currentTarget;
+  const { r, n } = pb.checked;
+  const fws = new Set(r.results.filter((x) => x.status === 'changed').map((x) => x.firewallId)).size;
+  const dels = r.results.filter((x) => x.action === 'delete').length;
+  if (!await ask({ title: `Run ${r.name}?`, ok: 'Run', danger: dels > 0,
+    body: `${plural(n.changed, 'object')} on ${plural(fws, 'firewall')}.${dels ? ` ${plural(dels, 'object')} will be deleted.` : ''}\n\nThis changes the live configuration.${n.failed || n.out ? '\n\nThe check found problems: tasks that fail stop the rest on that firewall and VDOM.' : ''}` })) return;
+  // The text may only be the one that was checked.
+  if (pbFresh()) await pbSend(btn, false);
+};
+
+// The change in the Push form, as a task at the end of the open playbook.
+$('#puToPb').onclick = (e) => busy(e.currentTarget, async () => {
+  const { targets, type, scope, data, append, objects } = pushRequest();
+  try {
+    if (pb.step) return pushMsg(false, 'A step is still open in Playbooks: save or cancel it first.');
+    if (pb.opened && !await flushPb()) return pushMsg(false, 'The open playbook has an error: correct it first.');
+    const id = pb.opened ? pb.id : null;
+    // An untouched "New playbook" is only an example: start from the ticked firewalls instead.
+    const fromForm = !pb.opened || (!id && !pbDirty());
+    const names = fws.list.filter((f) => pu.selected.has(f.id)).map((f) => (fws.list.some((o) => o !== f && o.name === f.name) ? f.host : f.name));
+    if (fromForm && !names.length) return pushMsg(false, 'Tick at least one firewall: a new playbook starts with the ticked ones.');
+    const r = await api('POST', '/api/playbooks/add', {
+      source: fromForm ? '' : $('#pbSource').value, type, scope, data, append, objects, hosts: names, vdoms: [...new Set(targets.map((t) => t.vdom))],
+    });
+    await showPb(id, r.source, fromForm ? '' : pb.saved);
+    location.hash = `#playbooks${id ? `?id=${id}` : ''}`;
+    pbMsg(true, `Added to ${fromForm ? 'a new playbook' : `“${esc($('#pbName').value)}”`}. ${fromForm ? 'Give it a name and save it.' : 'Its hosts have not changed. Save it to keep the task.'}`);
+  } catch (err) {
+    pushMsg(false, esc(err.message));
+  }
+}).then(syncPushBtn);
+
 // ----- history -----
 async function loadPushHistory() {
   let list;
@@ -4446,7 +5360,7 @@ async function loadPushHistory() {
   $('#puHist').innerHTML = list.length ? list.map((h) => `
     <tr>
       <td><span title="${esc(fmtDate(h.at))}">${ago(h.at)}</span></td>
-      <td>${h.by ? esc(h.by) : '<span class="empty">—</span>'}</td>
+      <td>${h.by ? esc(h.by) : '<span class="empty">—</span>'}${h.playbook ? `<br><span class="muted">playbook ${esc(h.playbook)}</span>` : ''}</td>
       <td class="fwname"><b>${esc(h.firewall)}</b><span class="mono">${esc(h.host)}</span></td>
       <td class="mono">${esc(h.vdom)}</td>
       <td><span class="tag">${esc(pu.types[h.type] || h.type)}</span> ${esc(h.name ?? (h.key != null ? `#${h.key}` : ''))}</td>

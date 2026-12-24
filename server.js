@@ -10,6 +10,7 @@ const firewalls = require('./lib/firewalls');
 const proxies = require('./lib/proxies');
 const { search } = require('./lib/search');
 const push = require('./lib/push');
+const playbook = require('./lib/playbook');
 const { compare, CHECKS } = require('./lib/audit');
 const { auditFile, mitigationFor, policiesFor, findIp } = require('./lib/auditstore');
 const { parseNet } = require('./lib/ipplaces');
@@ -698,6 +699,51 @@ async function handle(req, res) {
     const targets = await pushTargets(b);
     if (!targets) return send(res, 404, { error: 'Firewall not found' });
     return send(res, 200, await push.push(targets, { type: b.type, scope: b.scope, data: b.data, update: b.update, append: b.append, dryRun: !!b.dryRun, objects: b.objects, by: user.name }));
+  }
+
+  // ---------- playbooks ----------
+  if (m === 'GET' && p === '/api/playbooks') {
+    return send(res, 200, playbook.list());
+  }
+
+  // Body: { source }. The same with an id replaces that playbook.
+  if (m === 'POST' && p === '/api/playbooks') {
+    return send(res, 201, playbook.save(null, (await readJson(req)).source));
+  }
+
+  // Body: { source, dryRun, checked }. dryRun only reads from the firewalls and returns `checked`,
+  // which a run must send back: it only runs what was checked.
+  if (m === 'POST' && p === '/api/playbooks/run') {
+    const b = await readJson(req);
+    if (!b.dryRun && !PUSH_ENABLED) return send(res, 403, { error: 'Changing firewalls is disabled. Start the server with ENABLE_PUSH=1 to enable it.' });
+    return send(res, 200, await playbook.run(b.source, { list: await firewalls.list(), get: firewalls.get, dryRun: !!b.dryRun, checked: b.checked, by: user.name }), req);
+  }
+
+  // Body: { source, hosts, vdoms, type, scope, data, append, objects }: a push as tasks at the end
+  // of the playbook in `source` (or of a new one). Returns its new text; nothing is saved.
+  if (m === 'POST' && p === '/api/playbooks/add') {
+    const { source, ...b } = await readJson(req);
+    return send(res, 200, { source: playbook.addTasks(source, b) });
+  }
+
+  // What a playbook says, for the page: { source }. With an `op` it is changed first (see
+  // playbook.edit). Returns { source, model }; nothing is saved.
+  if (m === 'POST' && p === '/api/playbooks/edit') {
+    const { source, ...b } = await readJson(req);
+    return send(res, 200, b.op ? playbook.edit(source, b) : { source, model: playbook.describe(source) });
+  }
+
+  match = p.match(/^\/api\/playbooks\/([0-9a-f-]{36})$/);
+  if (match) {
+    if (m === 'GET') {
+      const pb = playbook.get(match[1]);
+      return pb ? send(res, 200, pb) : send(res, 404, { error: 'Playbook not found' });
+    }
+    if (m === 'PUT') return send(res, 200, playbook.save(match[1], (await readJson(req)).source));
+    if (m === 'DELETE') {
+      playbook.remove(match[1]);
+      return send(res, 200, { ok: true });
+    }
   }
 
   match = p.match(/^\/api\/firewalls\/([\w-]+)\/vdoms$/);

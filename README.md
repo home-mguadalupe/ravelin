@@ -11,8 +11,8 @@ of the backups it audits the configuration, matches each firewall's FortiOS vers
 known CVEs, maps the results to CIS and PCI DSS, and can push objects, policies and
 administrators to several firewalls at once.
 
-No build step and no framework: plain Node.js, a single HTML page and one
-dependency (`pg`, only used when the inventory database is enabled).
+No build step and no framework: plain Node.js, a single HTML page and two
+dependencies (`pg`, only used when the inventory database is enabled, and `yaml`, for playbooks).
 
 ![Overview: what needs attention across the fleet, and one row per firewall](docs/screenshots/overview.png)
 
@@ -35,6 +35,7 @@ each firewall in turn:
 | *What do I do first?* | **Action plan** joins findings, CVEs and policy problems into one ordered list of tasks, each with the firewalls that need it and the commands to paste. |
 | *How do I fix each risky policy?* | **Mitigation** ranks risky policies across the fleet and gives the checks before, GUI steps, CLI, how to verify and how to roll back. |
 | *I need the same change on 20 firewalls.* | **Push** creates addresses, services, schedules, groups, external connectors, policies, administrators and REST API administrators on many firewalls and VDOMs at once. It always previews first and logs every push with the user who made it. |
+| *I need all firewalls to have the same objects and policies, and to stay that way.* | **Playbooks** describe that as a list of steps, like Ansible, made with forms or written in YAML. A check shows what is different on each firewall, and a run changes only that. |
 
 It is also designed to be easy to trust:
 
@@ -586,6 +587,82 @@ ticked VDOMs are also the ones they may access.
   that it still has access. It is never deleted and its key is never replaced here. To know which one it is, Ravelin reads the user in the first line of a config
   backup, which it downloads for this; if that fails, nothing is changed.
 
+### Playbooks
+A playbook is a list of steps that brings several firewalls to the same configuration. It works like
+Ansible, but runs inside Ravelin with the same checks and log as **Push**; it does not read Ansible's
+own playbooks.
+
+The page has three parts: **Which firewalls** (all, by name or by category, and their VDOMs),
+**Steps, in order**, and **Check, then run**. A step is made with the form of Push: choose what it is
+about, and whether to create or update it, add members to a group, or delete it. Objects that earlier
+steps create can be picked like the ones on the firewall, and a new one made in **Select Entries**
+becomes a step of its own. Steps can be moved, edited and removed.
+
+- An empty playbook offers a few **examples** to start from. **Copy** makes a new playbook from a saved one.
+- **Several addresses** go in one step: choose **Several** and type or paste one per line, name and
+  then IP or subnet (two spreadsheet columns work).
+- **Values that change per firewall**: give a value a name, a default, and another value on the
+  firewalls that need it. `{{ name }}` in a text field of a step is replaced on each firewall.
+- After a check or a run, each step shows its own result, with the firewalls under **details**.
+
+**YAML** shows the same playbook as text. Both views change the same text and comments are kept.
+Loops over anything but addresses, and variables that are lists, are only written there:
+
+```yaml
+name: Base objects
+hosts:
+  - category: branch        # or firewall names, or all
+vars:
+  dns: 10.0.0.53
+host_vars:
+  FW-MADRID:                # other values for one firewall
+    dns: 10.9.0.53
+tasks:
+  - name: DNS server
+    address:
+      name: SRV-DNS
+      subnet: "{{ dns }}/32"
+
+  - name: Web servers
+    address:
+      name: "{{ item.name }}"
+      subnet: "{{ item.ip }}"
+    loop:
+      - { name: WEB-1, ip: 10.0.0.11 }
+      - { name: WEB-2, ip: 10.0.0.12 }
+
+  - name: Add them to the group
+    address_group:
+      name: Servers
+      member: [SRV-DNS, WEB-1, WEB-2]
+    state: append
+```
+
+- **Check** only reads: it shows, per task and firewall, what would be created, updated (and which
+  settings differ) or deleted. **Run** needs a check of exactly this text and these firewalls, and
+  `ENABLE_PUSH=1`. Everything is validated before the first firewall is changed.
+- An object that is already as described is left alone, so a playbook can be run again at any time.
+- **Add to playbook**, on the Push page, adds what is in the form as a task, new objects included.
+  The first one starts a playbook with the ticked firewalls.
+- **Tasks**: `address`, `address_group`, `service`, `service_group`, `schedule`,
+  `onetime_schedule`, `external_connector` and `policy`, with the FortiOS field names.
+- **state**: `present` (create or update, the default), `absent` (delete) or `append` (add members
+  to a group). Policies are not deleted here: **Policies** backs up and documents each deletion.
+- **vdoms**: names or `all`; root if left out. A global external connector goes once to each
+  firewall, unless the task has `scope: vdom`.
+- **Variables**: `vars`, `host_vars` (which win over `vars`), and always `firewall`, `host` and
+  `vdom`. A value that starts with `{{` needs quotes.
+- Settings a task leaves out are not changed, except those with a default: a policy is enabled,
+  without NAT, always on, and logs security events. A policy needs a `name` and an `action`; `before` (a policy
+  ID) only places a new one.
+- After a failure the remaining tasks are skipped on that firewall and VDOM. The others go on.
+  Nothing is rolled back.
+- A check looks at the firewalls as they are now. When a task depends on an earlier one of the
+  same playbook, the check cannot tell whether the firewall will accept it.
+- Administrators and passwords cannot be in a playbook. A connector with a login is created with **Push**; a
+  playbook can then update it, and keeps its password.
+- Playbooks are files in `data/playbooks/`. Every change is in **Recent pushes**, with the name of the playbook.
+
 Keyboard: `/` focuses the search box, `Esc` clears it.
 
 ## Project layout
@@ -615,6 +692,7 @@ lib/ipplaces.js      every setting of a backup that has an IP (IP lookup)
 lib/ipalongside.js   adds a new address wherever an old one is used
 lib/mitigation.js    fix steps and priority of each risky policy (Mitigation tab)
 lib/push.js          creating / updating objects, external connectors, policies and administrators on firewalls
+lib/playbook.js      playbooks: reading the YAML, checking and running it with push.js
 lib/fgtparse.js      FortiOS config parser
 lib/extract.js       extracts inventory records from a parsed config
 lib/inventory.js     PostgreSQL ingest + queries
@@ -629,6 +707,7 @@ data/master.key      master key for API key encryption (generated at first start
 data/firewalls.json  saved firewalls when running without a database
 data/proxies.json    saved proxies when running without a database
 data/push-log.jsonl  log of every config push
+data/playbooks/      saved playbooks (*.yml)
 data/cve-cache.json  CVE list downloaded from NVD
 data/audit-cache/    audit result of each backup (safe to delete: it is worked out again)
 backups/             backup files (*.conf) + device metadata (*.meta.json)
@@ -682,6 +761,11 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | POST   | `/api/push/validate`                         | Check one object definition (`{ type, data }`) without touching a firewall |
 | POST   | `/api/push/delete`                           | Delete an entry (administrator, API administrator, address, group, service, schedule, external connector) from firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, name }`, with `scope: "vdom"` as in a push (or `firewalls: [ids]` for root) |
 | GET    | `/api/firewalls/:id/existing?type=&vdom=&scope=`    | What the firewall (VDOM) has of a type today, read live |
+| GET / POST | `/api/playbooks`                         | List playbooks / save a new one. Body: `{ source }` (YAML). Admins only, like the rest of `/api/playbooks` |
+| GET / PUT / DELETE | `/api/playbooks/:id`             | Read, replace (`{ source }`) or delete a playbook |
+| POST   | `/api/playbooks/run`                         | Check or run a playbook. Body: `{ source, dryRun, checked }`; `dryRun` only reads and returns `checked`, which the run must send back |
+| POST   | `/api/playbooks/edit`                        | Read a playbook's text, or change it first: `{ source, op }` with `op` = `set` (`name`, `hosts`, `vdoms`), `add` / `replace` (`index`, `step: { type, state, scope, data, name }`, `objects`), `remove` (`index`), `move` (`index`, `to`) or `var` (`name`, `value`, `host`, `remove`). `step.many: [{ name, ip }]` makes several addresses. Returns `{ source, model }`, saves nothing |
+| POST   | `/api/playbooks/add`                         | Add a push as tasks to a playbook's text. Body: `{ source, hosts, vdoms, type, scope, data, append, objects }`; returns `{ source }`, saves nothing |
 | GET    | `/api/push/history?limit=`                   | Recent pushes, newest first          |
 | POST   | `/api/firewalls/:id/routes`                  | Read the routing table of every VDOM and store it |
 | GET    | `/api/routes/snapshots`                      | List stored routing tables           |
