@@ -463,6 +463,8 @@
   .seg.act button[data-v="accept"][aria-checked="true"] { background:var(--ok-soft); border-color:var(--ok); color:var(--ok); }
   .seg.act button[data-v="deny"][aria-checked="true"] { background:var(--err-soft); border-color:var(--err); color:var(--err); }
   .existing { display:grid; gap:8px; }
+  .scopebar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:13px; font-weight:600; }
+  .scopebar .hint2 { font-weight:400; }
   .existing .exhead { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:600; }
   .existing .btns { display:flex; gap:6px; justify-content:flex-end; }
   .existing td { vertical-align:middle; font-size:13px; }
@@ -513,7 +515,7 @@
   .pubar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; justify-content:space-between; padding-top:14px; border-top:1px solid var(--line); }
   .pubar .btns { display:flex; gap:8px; }
   .pubar .opts { display:flex; flex-direction:column; }
-  .plan { display:grid; gap:14px; margin-top:16px; }
+  .plan { display:grid; grid-template-columns:minmax(0, 1fr); gap:14px; margin-top:16px; }
   .plan[hidden] { display:none; }
   pre.payload { margin:0; padding:12px 14px; font:12px/1.55 var(--mono); background:var(--surface-2); border-radius:var(--radius-sm); overflow:auto; max-height:360px; white-space:pre; }
   .plan td, #puHist td { vertical-align:middle; }
@@ -919,7 +921,7 @@
         <div class="catbar" id="puCats" role="group" aria-label="Filter by category" hidden></div>
         <label class="check allrow"><input type="checkbox" id="puAll"> <span id="puAllLabel">All shown</span></label>
         <ul class="devlist" id="puFwList" aria-label="Firewalls"></ul>
-        <div class="field">
+        <div class="field" id="puVdomBox">
           <div class="vdhead"><span id="puVdomL">VDOMs</span><button type="button" class="ghost small" id="puVdomAll" hidden>All</button></div>
           <ul class="vdlist" id="puVdoms" aria-labelledby="puVdomL" aria-describedby="puVdomNote"></ul>
         </div>
@@ -929,6 +931,11 @@
       <fieldset>
         <legend>2 · Configuration</legend>
         <div class="seg" role="radiogroup" aria-label="Object type" id="puTypes"></div>
+        <div class="scopebar" id="puScopeBox" hidden>
+          <span id="puScopeL">Scope</span>
+          <div class="seg" role="radiogroup" id="puScope" data-v="global" aria-labelledby="puScopeL" aria-describedby="puScopeHint"><button type="button" role="radio" data-v="global" aria-checked="true">Global</button><button type="button" role="radio" data-v="vdom" aria-checked="false">VDOM</button></div>
+          <span class="hint2" id="puScopeHint"></span>
+        </div>
         <div class="existing" id="puExisting" hidden></div>
         <form class="puform" id="puForm" novalidate></form>
         <div class="pubar">
@@ -3060,7 +3067,7 @@ const PUSH_FIELDS = {
     { k: 'comments', label: 'Comments', area: true },
   ],
   feed: [
-    { k: 'name', label: 'Name', req: true, hint: 'With VDOMs, a name that starts with g- is global: one connector per firewall, usable in every VDOM. Any other name belongs to the ticked VDOMs.' },
+    { k: 'name', label: 'Name', req: true, value: 'g-', hint: 'On firewalls with VDOMs the name must start with g-.' },
     { k: 'type', label: 'Type', opts: [['address', 'IP address'], ['domain', 'Domain name'], ['category', 'FortiGuard category'], ['malware', 'Malware hash'], ['mac-address', 'MAC address']] },
     { k: 'category', label: 'Category number', req: true, ph: '192', num: true, when: ['type', ['category', 'domain']], hint: '192-221, not used by another connector. Web and DNS filter profiles refer to it by this number.' },
     { k: 'resource', label: 'URL of the list', req: true, ph: 'https://feeds.example.com/block.txt' },
@@ -3094,7 +3101,7 @@ const PUSH_FIELDS = {
 };
 
 const pu = {
-  enabled: false, types: {}, global: [], listable: [], appendable: [], type: 'policy', selected: new Set(),
+  enabled: false, types: {}, global: [], noVdoms: [], listable: [], appendable: [], type: 'policy', feedScope: 'global', selected: new Set(),
   existing: new Map(), editing: null,  // "<type>|<fw id>|<vdom>" -> { items | error | loading }; name being edited
   exFilter: '',                // filter of that list
   sugg: new Map(), suggId: 0, cur: null,
@@ -3104,12 +3111,17 @@ const pu = {
   planned: null,               // request (as JSON) the current preview was made for
 };
 
+// Goes once to each firewall. External connectors can be switched to the ticked VDOMs.
+const vdomScope = () => pu.noVdoms.includes(pu.type) && pu.feedScope === 'vdom';
+const isGlobal = () => pu.global.includes(pu.type) && !vdomScope();
+const noVdoms = () => pu.noVdoms.includes(pu.type) && !vdomScope();  // nothing to tick
+
 async function loadPushStatus() {
   try {
     const s = await api('GET', '/api/push/status');
     // Policies are what gets pushed most: they come first.
     const { policy, ...rest } = s.types;
-    Object.assign(pu, { enabled: s.enabled, types: policy ? { policy, ...rest } : rest, global: s.global || [], listable: s.listable || [], appendable: s.appendable || [] });
+    Object.assign(pu, { enabled: s.enabled, types: policy ? { policy, ...rest } : rest, global: s.global || [], noVdoms: s.noVdoms || [], listable: s.listable || [], appendable: s.appendable || [] });
     if (!pu.types[pu.type]) pu.type = Object.keys(pu.types)[0];
   } catch {}
   $('#puOff').hidden = pu.enabled;
@@ -3161,8 +3173,10 @@ function vdomChoices() {
 
 // Firewall + VDOM pairs to push to: every ticked VDOM on every ticked firewall that has it
 // (a firewall whose VDOMs are unknown gets the ticked VDOMs; the preview shows what fails).
+// A type that lives in the global scope goes to each ticked firewall, without VDOMs.
 function pushTargets() {
   const { picked, sel } = vdomChoices();
+  if (noVdoms()) return picked.map((f) => ({ firewall: f.id, vdom: 'root' }));
   const out = [];
   for (const f of picked) {
     const vd = fwVdoms(f)?.vdoms;
@@ -3185,7 +3199,7 @@ function renderVdomPicker() {
   if (infos.some((i) => i.loading)) note.push('Reading VDOMs from the firewalls without an inventory snapshot…');
   if (unknown.length) note.push(`VDOMs of ${unknown.map((i) => i.f.name).join(', ')} unknown (no inventory snapshot, device not reachable).`);
   const n = pushTargets().length;
-  if (picked.length && sel.size && n > picked.length && !pu.global.includes(pu.type)) note.push(`${n} firewall/VDOM pairs.`);
+  if (picked.length && sel.size && n > picked.length && !isGlobal()) note.push(`${n} firewall/VDOM pairs.`);
   $('#puVdomNote').textContent = note.join(' ');
 }
 
@@ -3324,6 +3338,11 @@ function entryKind(src, v) {
 const segHtml = (id, opts, cls, labelId) => `<div class="seg ${cls}" role="radiogroup" id="${id}" data-seg data-v="${esc(opts[0][0])}" ${labelId ? `aria-labelledby="${labelId}"` : ''}>${
   opts.map(([v, t], i) => `<button type="button" role="radio" data-v="${esc(v)}" aria-checked="${i === 0}">${esc(t)}</button>`).join('')}</div>`;
 
+function setSeg(seg, v) {
+  seg.dataset.v = v;
+  for (const b of seg.children) b.setAttribute('aria-checked', b.dataset.v === v);
+}
+
 function fieldHtml(f, p = 'pu') {
   const id = `${p}-${f.k}`;
   if (f.section) return `<div class="psec" data-k="${f.k}">${esc(f.section)}</div>`;
@@ -3372,10 +3391,26 @@ function renderPushForm() {
   $('#puAppend').parentElement.hidden = !pu.appendable.includes(pu.type);
   if (!pu.appendable.includes(pu.type)) $('#puAppend').checked = false;
   syncAppend();
-  // A global object goes once to each firewall: the VDOM ticks say what it may access.
-  $('#puVdomL').textContent = pu.global.includes(pu.type) ? 'VDOM access (ignored for super_admin)' : 'VDOMs';
-  renderVdomPicker();
+  syncScope();
   applyWhen();
+}
+
+// What the type (and the scope of an external connector) changes around the form.
+function syncScope() {
+  const name = $('#pu-name');
+  $('#puScopeBox').hidden = !pu.noVdoms.includes(pu.type);
+  if (pu.noVdoms.includes(pu.type)) {
+    setSeg($('#puScope'), pu.feedScope);
+    $('#puScopeHint').textContent = vdomScope() ? 'Only for the ticked VDOMs.' : 'Once per firewall, usable in every VDOM.';
+    $('#puForm [data-k="name"] .hint2').textContent = vdomScope() ? 'Cannot start with g-: that prefix is for global connectors.' : 'On firewalls with VDOMs the name must start with g-.';
+    if (vdomScope() && name.value === 'g-') name.value = '';
+    if (!vdomScope() && !name.value) name.value = 'g-';
+  }
+  // An administrator goes once to each firewall: the VDOM ticks say what it may access.
+  // Global external connectors have nothing to pick.
+  $('#puVdomBox').hidden = $('#puVdomNote').hidden = noVdoms();
+  $('#puVdomL').textContent = isGlobal() ? 'VDOM access (ignored for super_admin)' : 'VDOMs';
+  renderVdomPicker();
   clearPlan();
   loadExisting();
 }
@@ -3396,6 +3431,14 @@ function applyWhen(root = $('#puForm'), type = pu.type, p = 'pu') {
   }
 }
 
+$('#puScope').onclick = (e) => {
+  const v = e.target.closest('button')?.dataset.v;
+  if (!v || v === pu.feedScope) return;
+  pu.feedScope = v;
+  // An entry being edited belongs to the other scope: start over.
+  if (pu.editing) { $('#puUpdate').checked = false; renderPushForm(); } else syncScope();
+  loadSuggestions();
+};
 $('#puTypes').onclick = (e) => {
   const b = e.target.closest('button[data-type]');
   if (!b || b.dataset.type === pu.type) return;
@@ -3403,12 +3446,13 @@ $('#puTypes').onclick = (e) => {
   pu.exFilter = '';
   document.querySelectorAll('#puTypes button').forEach((x) => x.setAttribute('aria-checked', x === b));
   renderPushForm();
+  loadSuggestions();  // the VDOM they are read from can depend on the type
 };
 // Arrow keys move between the type buttons (radio group).
-$('#puTypes').onkeydown = (e) => {
+$('#puTypes').onkeydown = $('#puScope').onkeydown = (e) => {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (!step) return;
-  const btns = [...document.querySelectorAll('#puTypes button')];
+  const btns = [...e.currentTarget.querySelectorAll('button')];
   const next = btns[(btns.indexOf(document.activeElement) + step + btns.length) % btns.length];
   e.preventDefault();
   next.focus();
@@ -3417,13 +3461,13 @@ $('#puTypes').onkeydown = (e) => {
 
 // ----- what the firewalls have today: list + edit -----
 // Targets read for the list: the ticked VDOMs, or each firewall once for a global type.
-const exTargets = () => (pu.global.includes(pu.type)
+const exTargets = () => (isGlobal()
   ? fws.list.filter((f) => pu.selected.has(f.id)).map((f) => ({ firewall: f.id, vdom: 'root' }))
   : pushTargets());
-const exKey = (t) => `${pu.type}|${t.firewall}|${t.vdom}`;
+const exKey = (t) => `${pu.type}${vdomScope() ? '/vdom' : ''}|${t.firewall}|${t.vdom}`;
 const exWhere = (t) => {
   const f = fws.list.find((x) => x.id === t.firewall);
-  return pu.global.includes(pu.type) ? f?.name : `${f?.name} (${t.vdom})`;
+  return isGlobal() ? f?.name : `${f?.name} (${t.vdom})`;
 };
 const EX_SHOWN = 300;  // rows drawn at once; the filter narrows long lists
 
@@ -3431,14 +3475,17 @@ async function loadExisting(force) {
   const type = pu.type;
   if (!pu.listable.includes(type)) return renderExisting();
   const todo = exTargets().filter((t) => force || !pu.existing.has(exKey(t)));
-  for (const t of todo) pu.existing.set(exKey(t), { loading: true });
+  const keys = new Map(todo.map((t) => [t, exKey(t)]));  // the scope can change while reading
+  for (const key of keys.values()) pu.existing.set(key, { loading: true });
   renderExisting();
+  const scope = vdomScope() ? '&scope=vdom' : '';
   await Promise.all(todo.map(async (t) => {
+    const key = keys.get(t);
     let res;
     try {
-      res = await api('GET', `/api/firewalls/${encodeURIComponent(t.firewall)}/existing?type=${type}&vdom=${encodeURIComponent(t.vdom)}`);
+      res = await api('GET', `/api/firewalls/${encodeURIComponent(t.firewall)}/existing?type=${type}&vdom=${encodeURIComponent(t.vdom)}${scope}`);
     } catch (err) { res = { error: err.message }; }
-    pu.existing.set(`${type}|${t.firewall}|${t.vdom}`, res);
+    pu.existing.set(key, res);
   }));
   if (todo.length) renderExisting();
 }
@@ -3521,9 +3568,9 @@ function renderExisting() {
       <td><span class="btns"><button type="button" class="small" data-edit="${esc(name)}" ${d.locked ? `disabled title="${esc(d.locked)}"` : ''}>Edit</button><button type="button" class="small danger" data-del="${esc(name)}" ${off}>Delete</button></span></td></tr>`;
   }).join('');
   const count = rows.length && `<div class="muted">${q ? `${hits.length} of ${rows.length}` : rows.length} shown${hits.length > EX_SHOWN ? ` · the first ${EX_SHOWN}, filter to narrow` : ''}</div>`;
-  el.innerHTML = `<div class="exhead"><span>${esc(exPlural(label))} on ${targets.length === 1 ? esc(exWhere(targets[0])) : `the ticked ${pu.global.includes(pu.type) ? 'firewalls' : 'VDOMs'}`}</span>
+  el.innerHTML = `<div class="exhead"><span>${noVdoms() ? `Global ${esc(exPlural(label).toLowerCase())}` : esc(exPlural(label))} on ${targets.length === 1 ? esc(exWhere(targets[0])) : `the ticked ${isGlobal() ? 'firewalls' : 'VDOMs'}`}</span>
       <span class="btns"><button type="button" class="small" data-new>+ New</button><button type="button" class="small ghost" data-reload ${targets.length ? '' : 'disabled'}>Reload</button></span></div>
-    ${!targets.length ? '<div class="muted">Tick a firewall and VDOM under Target to see what it has.</div>' : notes.join('')}
+    ${!targets.length ? `<div class="muted">Tick a firewall${isGlobal() ? '' : ' and VDOM'} under Target to see what it has.</div>` : notes.join('')}
     ${rows.length > 10 || q ? `<input type="search" id="puExFilter" value="${esc(pu.exFilter)}" placeholder="Filter by name, value or member…" aria-label="Filter ${esc(exPlural(label).toLowerCase())}" spellcheck="false">` : ''}
     ${count || ''}
     ${body ? `<div class="wrap"><table><thead><tr><th scope="col">${pu.type === 'admin' ? 'Username' : 'Name'}</th>${cols.map(([h]) => `<th scope="col">${esc(h)}</th>`).join('')}
@@ -3574,11 +3621,11 @@ async function deleteExisting(name, btn) {
     body: `From ${on.map(exWhere).join(', ')}.\n\nThis changes the live configuration and cannot be undone here. FortiOS refuses to delete an object that is still in use.` })) return;
   return busy(btn, async () => {
     try {
-      const { results } = await api('POST', '/api/push/delete', { targets: on, type: pu.type, name });
+      const { results } = await api('POST', '/api/push/delete', { targets: on, type: pu.type, name, ...(vdomScope() && { scope: 'vdom' }) });
       const failed = results.filter((x) => !x.ok);
-      const where = goesGlobal(pu.type, name) ? 'firewall' : 'VDOM';
+      const where = isGlobal() ? 'firewall' : 'VDOM';
       pushMsg(!failed.length, `Deleted “${esc(name)}” from ${results.length - failed.length} of ${plural(results.length, where)}.`
-        + failed.map((x) => `<br><b>${esc(x.firewall)}</b>${pu.global.includes(pu.type) ? '' : ` (${esc(x.vdom)})`}: ${esc(x.error)}`).join(''));
+        + failed.map((x) => `<br><b>${esc(x.firewall)}</b>${isGlobal() ? '' : ` (${esc(x.vdom)})`}: ${esc(x.error)}`).join(''));
     } catch (err) {
       pushMsg(false, esc(err.message));
     }
@@ -3842,8 +3889,7 @@ function formClick(e) {
   const opt = e.target.closest('[data-seg] button');
   if (opt) {
     const seg = opt.parentElement;
-    seg.dataset.v = opt.dataset.v;
-    for (const b of seg.children) b.setAttribute('aria-checked', b === opt);
+    setSeg(seg, opt.dataset.v);
     applyWhen();
     return syncPushBtn();
   }
@@ -3895,17 +3941,15 @@ $('#puAppend').addEventListener('change', syncAppend);
 
 const pushRequest = () => ({
   targets: pushTargets(),
-  type: pu.type, data: pushData(), update: $('#puUpdate').checked, append: $('#puAppend').checked, objects: usedNewObjs(),
+  type: pu.type, ...(vdomScope() && { scope: 'vdom' }), data: pushData(), update: $('#puUpdate').checked, append: $('#puAppend').checked, objects: usedNewObjs(),
 });
 
 // ----- preview + push -----
-// Goes once to each firewall: a global type, or an external connector with a global name.
-const goesGlobal = (type, name) => pu.global.includes(type) || (type === 'feed' && /^g-/.test(name || ''));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // "3 firewalls", or "5 VDOMs on 3 firewalls" when some get more than one VDOM.
 function targetsText(targets) {
   const fw = new Set(targets.map((t) => t.firewall)).size;
-  if (goesGlobal(pu.type, ctlVal('name').trim())) return plural(fw, 'firewall');
+  if (isGlobal()) return plural(fw, 'firewall');
   return targets.length === fw ? plural(fw, 'firewall') : `${plural(targets.length, 'VDOM')} on ${plural(fw, 'firewall')}`;
 }
 // Push needs a preview of exactly the current request; any change asks for a new preview.
@@ -3966,7 +4010,7 @@ function depsHtml(x, dryRun) {
 
 function renderPlan(r, dryRun) {
   const p = r.payload;
-  const scope = r.type === 'feed' && r.results.some((x) => x.vdom === 'global') ? 'global=1' : 'vdom=<vdom>';
+  const scope = r.type === 'feed' && r.results.some((x) => x.vdom === 'global') ? 'scope=global' : 'vdom=<vdom>';
   const req = (method, path) => `${method} /api/v2/cmdb/${path}?${scope}`;
   const target = r.type === 'policy' ? `${p.path}/<id>` : `${p.path}/${encodeURIComponent(p.body.name)}`;
   // The password of an existing administrator has its own requests.
@@ -4020,9 +4064,9 @@ $('#puGo').onclick = async (e) => {
   const btn = e.currentTarget;
   const body = pushRequest();
   const what = `${pu.types[body.type]}${body.data.name ? ` "${body.data.name}"` : ''}${body.objects.length ? ` and ${plural(body.objects.length, 'new object')}` : ''}`;
-  const vdoms = body.type === 'feed' && goesGlobal('feed', body.data.name) ? 'global' : [...new Set(body.targets.map((t) => t.vdom))].join(', ');
+  const vdoms = noVdoms() ? '' : ` (VDOM ${[...new Set(body.targets.map((t) => t.vdom))].join(', ')})`;
   if (!await ask({ title: `Push ${what}?`, ok: 'Push',
-    body: `To ${targetsText(body.targets)} (VDOM ${vdoms}).\n\nThis changes the live configuration.${pu.replaces ? `\n\nThe account is deleted and created again on ${plural(pu.replaces, 'firewall')}. Anyone logged in with it is logged out.` : ''}` })) return;
+    body: `To ${targetsText(body.targets)}${vdoms}.\n\nThis changes the live configuration.${pu.replaces ? `\n\nThe account is deleted and created again on ${plural(pu.replaces, 'firewall')}. Anyone logged in with it is logged out.` : ''}` })) return;
   return busy(btn, async () => {
     $('#puMsg').className = 'msg'; $('#puMsg').textContent = 'Pushing…';
     try {

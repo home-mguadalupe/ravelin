@@ -514,12 +514,14 @@ and entry boxes that open a **Select Entries** panel.
 IP addresses, domain names, FortiGuard categories, malware hashes or MAC addresses that the
 firewall downloads from a URL. (SDN connectors such as AWS or Azure are not covered.)
 
-- The tab lists what the ticked firewalls and VDOMs have, read live, to edit or delete, like the
-  other objects. An update leaves alone the settings that are not in the form (source IP,
+- The tab lists the connectors of the chosen scope, read live, to edit or delete, like the other
+  objects. An update leaves alone the settings that are not in the form (source IP,
   interface, user agent).
-- On a firewall with VDOMs, a name that starts with `g-` is a **global** connector: it is pushed
-  once and every VDOM can use it. FortiOS requires that prefix for global feeds and refuses it
-  inside a VDOM. Feeds per VDOM need FortiOS 7.0 or newer.
+- **Scope: Global** (the default): each ticked firewall gets the connector once, every VDOM can use
+  it, and there are no VDOMs to pick. On a firewall with VDOMs a new one needs a name that starts
+  with `g-`, as FortiOS requires; the preview says so where it is missing.
+- **Scope: VDOM**: the connector belongs to the ticked VDOMs and its name cannot start with `g-`.
+  The list then shows what those VDOMs have of their own, without the global ones.
 - Domain and category feeds need a category number (192-221) that no other connector uses.
 - **Certificate check** starts at **Full** for a new connector. Choose Basic or None if the list
   is on a server whose certificate the firewall does not trust.
@@ -647,10 +649,10 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/ip/places?q=&broader=1`                | Every setting of the newest backup per device that has an IP or network |
 | POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
-| POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }` (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `feed`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
+| POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }`, with `scope: "vdom"` for external connectors of the VDOMs instead of global ones (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `feed`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
 | POST   | `/api/push/validate`                         | Check one object definition (`{ type, data }`) without touching a firewall |
-| POST   | `/api/push/delete`                           | Delete an entry (administrator, address, group, service, schedule, external connector) from firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, name }` (or `firewalls: [ids]` for root) |
-| GET    | `/api/firewalls/:id/existing?type=&vdom=`    | What the firewall (VDOM) has of a type today, read live |
+| POST   | `/api/push/delete`                           | Delete an entry (administrator, address, group, service, schedule, external connector) from firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, name }`, with `scope: "vdom"` as in a push (or `firewalls: [ids]` for root) |
+| GET    | `/api/firewalls/:id/existing?type=&vdom=&scope=`    | What the firewall (VDOM) has of a type today, read live |
 | GET    | `/api/push/history?limit=`                   | Recent pushes, newest first          |
 | POST   | `/api/firewalls/:id/routes`                  | Read the routing table of every VDOM and store it |
 | GET    | `/api/routes/snapshots`                      | List stored routing tables           |

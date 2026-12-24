@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-23 — External connectors: global or per VDOM
+
+- **Push** asks for the **Scope** of external connectors. **Global** (the default) goes once to
+  each ticked firewall, without picking VDOMs; **VDOM** goes to the ticked VDOMs. The list shows
+  the connectors of the chosen scope.
+- On a firewall with VDOMs a new global connector needs a name that starts with `g-`; the form
+  starts with it. A connector of a VDOM cannot have that prefix.
+- The preview no longer makes the page scroll sideways on a narrow screen.
+- `POST /api/push`, `POST /api/push/delete` and `GET /api/firewalls/:id/existing` take
+  `scope=vdom` for the type `feed`; without it they work with the global connectors.
+- Fixed: global connectors were sent with `global=1`, which FortiOS ignores, so they were refused
+  in VDOM `root` ("the table name should not start with 'g-'"). They now use `scope=global`.
+
 ## 2026-12-23 — Push: external connectors
 
 - **Push** can create, edit and delete external connectors (threat feeds) on several firewalls

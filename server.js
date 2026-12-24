@@ -613,6 +613,7 @@ async function handle(req, res) {
       enabled: PUSH_ENABLED,
       types: Object.fromEntries(Object.entries(push.TYPES).map(([k, t]) => [k, t.label])),
       global: Object.keys(push.TYPES).filter((k) => push.TYPES[k].global),
+      noVdoms: Object.keys(push.TYPES).filter((k) => push.TYPES[k].globalScope),
       listable: Object.keys(push.TYPES).filter((k) => push.TYPES[k].read),
       appendable: Object.keys(push.TYPES).filter((k) => push.TYPES[k].list),
     });
@@ -628,7 +629,7 @@ async function handle(req, res) {
     const b = await readJson(req);
     const targets = await pushTargets(b);
     if (!targets) return send(res, 404, { error: 'Firewall not found' });
-    return send(res, 200, { results: await push.remove(targets, b.type, b.name, user.name) });
+    return send(res, 200, { results: await push.remove(targets, b.type, b.name, user.name, b.scope) });
   }
 
   // Checks one object definition without touching a firewall (throws on invalid input).
@@ -645,7 +646,7 @@ async function handle(req, res) {
     if (!b.dryRun && !PUSH_ENABLED) return send(res, 403, { error: 'Pushing is disabled. Start the server with ENABLE_PUSH=1 to enable it.' });
     const targets = await pushTargets(b);
     if (!targets) return send(res, 404, { error: 'Firewall not found' });
-    return send(res, 200, await push.push(targets, { type: b.type, data: b.data, update: b.update, append: b.append, dryRun: !!b.dryRun, objects: b.objects, by: user.name }));
+    return send(res, 200, await push.push(targets, { type: b.type, scope: b.scope, data: b.data, update: b.update, append: b.append, dryRun: !!b.dryRun, objects: b.objects, by: user.name }));
   }
 
   match = p.match(/^\/api\/firewalls\/([\w-]+)\/vdoms$/);
@@ -660,7 +661,7 @@ async function handle(req, res) {
   if (m === 'GET' && match) {
     const fw = await firewalls.get(match[1]);
     if (!fw) return send(res, 404, { error: 'Firewall not found' });
-    return send(res, 200, { items: await push.existing(fw, url.searchParams.get('type'), url.searchParams.get('vdom')) });
+    return send(res, 200, { items: await push.existing(fw, url.searchParams.get('type'), url.searchParams.get('vdom'), url.searchParams.get('scope')) });
   }
 
   // Object names on the device (interfaces, addresses, services, ...) for autocompletion.
