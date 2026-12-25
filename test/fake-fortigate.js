@@ -18,7 +18,9 @@ async function request(fw, method, url, body) {
   if (method === 'GET') {
     let found = key ? list.filter((e) => String(e[id]) === key) : list;
     const name = /name==(.*)/.exec(u.searchParams.get('filter') || '')?.[1];
-    if (name) found = found.filter((e) => e.name === name);
+    // As FortiOS does it: a comma means "or", and upper and lower case are the same.
+    if (name && db.realFilter) found = found.filter((e) => name.split(',').some((x, i) => (i && !x.startsWith('name==') ? false : x.replace(/^name==/, '').toLowerCase() === String(e.name).toLowerCase())));
+    else if (name) found = found.filter((e) => e.name === name);
     return key && !found.length ? answer(404) : answer(200, { results: found });
   }
   db.writes.push({ method, table, key, body });
@@ -28,8 +30,15 @@ async function request(fw, method, url, body) {
   }
   if (method === 'POST') list.push({ ...(id === 'policyid' && { policyid: 100 + list.length }), ...body });
   if (method === 'PUT' && !u.searchParams.get('action')) Object.assign(list.find((e) => String(e[id]) === key), body);
+  if (method === 'PUT' && u.searchParams.get('action') === 'move') {
+    const [moved] = list.splice(list.findIndex((e) => String(e[id]) === key), 1);
+    const at = list.findIndex((e) => String(e[id]) === u.searchParams.get('before'));
+    list.splice(at < 0 ? list.length : at, 0, moved);
+  }
+  // Without a key the whole table is deleted.
+  if (method === 'DELETE') db.tables[table] = key ? list.filter((e) => String(e[id]) !== key) : [];
   fs.writeFileSync(file(fw), JSON.stringify(db));
-  return answer(200, { status: 'success', mkey: key || list.at(-1)[id] });
+  return answer(200, { status: 'success', mkey: key || list.at(-1)?.[id] });
 }
 
 async function backupConfig(fw) {
