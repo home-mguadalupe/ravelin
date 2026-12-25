@@ -385,12 +385,12 @@ For each VDOM, Ravelin asks the firewall itself, live:
    `diagnose firewall iprope lookup` does.
 
 The result is **Allowed** or **Blocked** with the policy, **Blocked: no policy** (the implicit deny), **No route**,
-or **Not known** when the answer is not clear. With several equal routes to the source there is a card for each interface.
+or **Not known** when the answer is not clear. With several equal routes to the source there is a line for each interface.
 
-Each card draws the way of the packet and shows the policy as it is on the firewall now: its objects with their
-addresses and ports, which of them **matches** the connection (also inside groups), NAT, schedule, log, security
-profiles, users, and when it was last used, with its hits and traffic since the counters started. Objects whose contents only the
-firewall knows, such as FQDNs, countries and threat feeds, are listed without saying whether they match.
+Each line has the answer, the policy, the interfaces and when the policy was last used. **Details** opens the rest, as it is on the
+firewall now: the objects with their addresses and ports, which of them **matches** the connection (also inside
+groups), the routes, NAT, schedule, log, hits, users and security profiles. Objects whose contents only the firewall knows,
+such as FQDNs, countries and threat feeds, are listed without saying whether they match.
 
 - Nothing changes on the firewalls. The API admin needs read access to **Router** and **Firewall policies**.
 - Each VDOM is checked with the addresses you typed. If one before it does NAT, check the next one with the

@@ -4,8 +4,8 @@
 
 - New **Traffic check** page: type a source, a destination and a port, tick the VDOMs the traffic goes through, and see
   in each one which policy allows or blocks it. The firewalls answer live; nothing changes on them.
-- Each answer draws the way of the packet and shows the whole policy: what its objects have and which one matches,
-  NAT, log, security profiles and use.
+- One line for each VDOM. **Details** opens the policy: what its objects have and which one matches, routes, NAT, log,
+  security profiles and use.
 
 ## 2026-12-25 — Overview starts with the firewalls and their VDOMs
 
