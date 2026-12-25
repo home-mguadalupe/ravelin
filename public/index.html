@@ -80,7 +80,7 @@
   .sidemenu nav h3 { margin:18px 10px 4px; font-size:12.5px; font-weight:500; letter-spacing:0; color:var(--muted); }
   .sidemenu nav a { display:flex; align-items:baseline; gap:10px; padding:7px 10px; border-radius:var(--radius-sm); color:var(--fg); text-decoration:none; font-size:14px; }
   .sidemenu nav a:hover { background:var(--surface-2); }
-  .sidemenu nav a[aria-current="page"] { background:var(--accent-soft); font-weight:600; }
+  .sidemenu nav a[aria-current] { background:var(--accent-soft); font-weight:600; }
   .sidemenu nav .count { margin-left:auto; color:var(--muted); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
   .sidemenu-foot { border-top:1px solid var(--line); padding:12px 18px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   .sidemenu-foot .who { flex:1 1 100%; display:grid; font-size:13px; min-width:0; }
@@ -92,7 +92,7 @@
   :root[data-theme="dark"] .theme-btn .sun { display:block; }
 
   .sidemenu nav a svg { width:18px; height:18px; flex:none; align-self:center; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--muted); }
-  .sidemenu nav a[aria-current="page"] svg { color:var(--fg); }
+  .sidemenu nav a[aria-current] svg { color:var(--fg); }
   .navmore summary { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:var(--radius-sm); font-size:13px; color:var(--muted); cursor:pointer; list-style:none; }
   .navmore summary::-webkit-details-marker { display:none; }
   .navmore summary:hover { background:var(--surface-2); color:var(--fg); }
@@ -153,6 +153,11 @@
   button.primary { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
   .btnlink { display:inline-flex; align-items:center; height:32px; padding:0 12px; border-radius:var(--radius-sm); background:var(--accent); color:var(--accent-fg); font-size:13.5px; font-weight:500; text-decoration:none; }
   .btnlink:hover { background:var(--accent-hover); }
+  .btnlink.quiet { gap:8px; border:1px solid var(--line-strong); background:var(--surface); color:var(--fg); }
+  .btnlink.quiet:hover { background:var(--surface-2); border-color:var(--muted); }
+  .btnlink .count { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  .btnlink .count:empty { display:none; }
+  .backlink { display:inline-block; margin-bottom:12px; font-size:13.5px; }
   button.primary:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
   button.danger:hover { color:var(--err); border-color:var(--err); background:var(--err-soft); }
   button.small { height:28px; padding:0 9px; font-size:12.5px; }
@@ -428,6 +433,26 @@
   .on b { flex:none; font-weight:700; font-variant-numeric:tabular-nums; color:var(--dot); }
   .on small { max-width:44ch; font-size:13px; color:var(--muted); }
   .on button { height:34px; }
+
+  /* The inventory: each firewall with its VDOMs, every one a link to what it has. */
+  .invfw { min-width:0; font-size:13px; color:var(--muted); }
+  .invfw > a { display:inline-block; font-size:17px; font-weight:650; line-height:1.3; color:var(--fg); text-decoration:none; overflow-wrap:anywhere; }
+  .invfw > a:hover { text-decoration:underline; }
+  .invfw .has { display:flex; flex-wrap:wrap; gap:2px 14px; margin-top:6px; }
+  .invfw .has b { color:var(--fg); font-weight:600; font-variant-numeric:tabular-nums; }
+  .invfw .has a { color:inherit; }
+  .invfw .cats { margin-top:6px; }
+  #ovInv .on { padding-left:0; }
+
+  /* Problems, folded: the summary line says how many there are. */
+  .ovhealth > summary { display:flex; align-items:center; gap:10px; min-height:32px; cursor:pointer; list-style:none; }
+  .ovhealth > summary::-webkit-details-marker { display:none; }
+  .ovhealth > summary::before { content:""; flex:none; width:8px; height:8px; margin:0 4px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
+  .ovhealth[open] > summary::before { transform:rotate(45deg); }
+  .ovhealth > summary h2 { margin:0; }
+  .ovhealth > summary:hover h2 { text-decoration:underline; text-underline-offset:3px; }
+  .ovhealth > .sub { margin:8px 0 14px; font-size:13px; color:var(--muted); }
+  .ovhealth > h3 { margin:28px 0 8px; font-size:16px; font-weight:650; }
 
   .fwcell { display:grid; grid-template-columns:18px minmax(0, 1fr); gap:0 10px; align-items:start; }
   .fwcell svg { width:18px; height:18px; margin-top:2px; fill:var(--dot); }
@@ -967,7 +992,7 @@
     .mix { forced-color-adjust:none; }
     .dev.active, #invTable tbody tr.item.open { outline:2px solid Highlight; }
     .secnav button[aria-current="true"] { outline:2px solid Highlight; }
-    .sidemenu nav a[aria-current="page"] { outline:2px solid Highlight; }
+    .sidemenu nav a[aria-current] { outline:2px solid Highlight; }
   }
 
   /* ---------- IP lookup ---------- */
@@ -1177,7 +1202,6 @@
     <a href="#overview" data-view="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v3h-7zM13 11h7v8h-7zM4 14h7v5H4z"/></svg>Overview</a>
     <h3>Devices</h3>
     <a href="#firewalls" data-view="firewalls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 9.7h16M4 14.3h16M12 5v4.7M8 9.7v4.6M16 9.7v4.6M12 14.3V19"/></svg>Firewalls<span class="count" id="fwCount"></span></a>
-    <a href="#backups" data-view="backups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v4H4zM5.5 9v10h13V9M10 13h4"/></svg>Backups<span class="count" id="bkCount"></span></a>
     <h3>Look up</h3>
     <a href="#inventory" data-view="inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Inventory<span class="count" id="invCount" hidden></span></a>
     <a href="#iplookup" data-view="iplookup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4 4"/></svg>IP lookup</a>
@@ -1210,21 +1234,27 @@
   <section aria-labelledby="ovTitle">
     <div class="page-head">
       <div>
-        <h2 id="ovTitle" aria-live="polite">Overview</h2>
+        <h2 id="ovTitle">Firewalls and VDOMs</h2>
         <div class="sub" id="ovSub"></div>
       </div>
-      <div class="btns"><a class="btnlink" href="#plan">What to do first</a><button type="button" id="ovReload">Refresh</button></div>
+      <div class="btns"><button type="button" id="ovReload">Refresh</button></div>
     </div>
     <div class="catbar" id="ovCats" role="group" aria-label="Filter by category" hidden></div>
-    <div id="ovMsg" class="msg empty" role="status" aria-live="polite"></div>
-    <ul class="probs" id="ovAttn" aria-label="Problems, most urgent first" hidden></ul>
+    <div id="ovInvMsg" class="msg empty" role="status">Loading the inventory…</div>
+    <ul class="probs" id="ovInv" aria-labelledby="ovTitle" hidden></ul>
   </section>
-  <section aria-labelledby="ovFleetTitle" id="ovFleetSec" hidden>
-    <h2 id="ovFleetTitle">Firewalls</h2>
+  <section aria-label="Problems">
+    <div id="ovMsg" class="msg empty" role="status" aria-live="polite"></div>
+    <details class="ovhealth" id="ovHealth" hidden>
+    <summary><h2 id="ovHealthTitle" aria-live="polite"></h2></summary>
+    <p class="sub">Most urgent first. <a href="#plan">What to do first</a></p>
+    <ul class="probs" id="ovAttn" aria-label="Problems, most urgent first" hidden></ul>
+    <h3 id="ovFleetTitle">Findings by firewall</h3>
     <div class="wrap"><table class="ovtab">
       <thead><tr><th scope="col">Firewall</th><th scope="col">Findings</th><th scope="col" class="n">Critical</th><th scope="col" class="n">High</th><th scope="col" class="n">Medium</th><th scope="col" class="n" title="CVEs known to be used in attacks that affect its version">Exploited CVEs</th><th scope="col" id="ovFwkHead">Compliance</th><th scope="col" class="n" title="Policies the Mitigation tab has a fix for">Risky policies</th><th scope="col" class="n" title="Security-relevant changes in the last 7 days">Changes (7 d)</th><th scope="col">Last backup</th></tr></thead>
       <tbody id="ovBody"></tbody>
     </table></div>
+    </details>
   </section>
   <section aria-labelledby="ovChgTitle" id="ovChgSec" hidden>
     <div class="page-head">
@@ -1278,6 +1308,7 @@
         <div class="sub" id="fwAuto"></div>
       </div>
       <div class="btns">
+        <a class="btnlink quiet" href="#backups" data-nav="backups" title="Download, search inside or clean up the backups">Backup files<span class="count" id="bkCount"></span></a>
         <button type="button" id="backupAll" class="admin-only" hidden>Back up all</button>
         <button type="button" class="primary admin-only" id="addOpen"><span aria-hidden="true">+</span> Add firewall</button>
       </div>
@@ -1311,6 +1342,7 @@
 
 <div class="view" data-view="backups" hidden>
   <section aria-labelledby="srTitle">
+    <a class="backlink" href="#firewalls">Back to Firewalls</a>
     <h2 id="srTitle">Search configs</h2>
     <div class="toolbar" role="search">
       <label class="grow searchbox">Text to find
@@ -2268,7 +2300,7 @@ function setHash(view, params, push) {
   const qs = [...params].filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   const hash = `#${view}${qs ? '?' + qs : ''}`;
   // Nav links return to the last state of each view.
-  $(`#nav a[data-view=${view}]`).href = hash;
+  $(`#nav a[data-view=${view}], a[data-nav=${view}]`).href = hash;
   if (route().view !== view || location.hash === hash) return;
   history[push ? 'pushState' : 'replaceState'](null, '', hash);
 }
@@ -2279,6 +2311,8 @@ function showView() {
   document.querySelectorAll('.view').forEach((el) => { el.hidden = el.dataset.view !== view; });
   document.querySelectorAll('#nav a').forEach((a) => {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
+    // Backups has no entry of its own: it is opened from Firewalls.
+    else if (view === 'backups' && a.dataset.view === 'firewalls') a.setAttribute('aria-current', 'true');
     else a.removeAttribute('aria-current');
   });
   const VIEW_TITLE = { iplookup: 'IP lookup', plan: 'Action plan', cves: 'CVEs', webaddress: 'Web address', agents: 'AI agents' };
@@ -3042,7 +3076,7 @@ function renderCatBar(bar, list) {
       `<button type="button" data-cat="${esc(c)}" aria-pressed="${catSel[bar].has(c)}">${esc(c)} <span class="n">${count.get(c)}</span></button>`).join('');
   });
 }
-for (const [bar, render] of [['ovCats', () => renderOverview()], ['fwCats', () => filterFirewalls()], ['invCats', () => renderDevices()], ['puCats', () => renderPushTargets()], ['ipCats', () => renderIpFws()]]) {
+for (const [bar, render] of [['ovCats', () => { renderOvInv(); if (ovData) renderOverview(); }], ['fwCats', () => filterFirewalls()], ['invCats', () => renderDevices()], ['puCats', () => renderPushTargets()], ['ipCats', () => renderIpFws()]]) {
   $(`#${bar}`).onclick = (e) => {
     const btn = e.target.closest('button[data-cat]');
     if (!btn) return;
@@ -3332,6 +3366,7 @@ async function loadFirewalls() {
   renderPbBuilder();
   renderDevices();
   refreshFilters();
+  renderOvInv();
   renderAuto();
   loadProxies().catch((err) => setMsg($('#addMsg'), false, esc(err.message)));
 }
@@ -3898,6 +3933,9 @@ async function loadInventory(ready) {
     inv.enabled = true;
   } catch (err) {
     inv.enabled = false;
+    inv.loaded = true;
+    inv.error = err.message;
+    renderOvInv();
     return invMessage(esc(err.message));
   }
   inv.cache.clear();
@@ -3909,10 +3947,12 @@ async function loadInventory(ready) {
     byDev.get(s.device_id).snaps.push(s);
   }
   inv.devices = [...byDev.values()];
+  inv.loaded = true;
+  renderOvInv();
   $('#invCount').hidden = !inv.devices.length;
   $('#invCount').textContent = inv.devices.length;
   if (!inv.devices.length) {
-    return invMessage('No backups loaded into the database yet — use "Load to DB" on a backup in the <a href="#backups">Backups</a> tab.');
+    return invMessage('No backups loaded into the database yet — use "Load to DB" on a backup in <a href="#backups">Backup files</a>.');
   }
   invMessage('');
   // Re-ingesting replaces snapshot ids, so fall back to the device's latest snapshot.
@@ -8489,16 +8529,44 @@ $('#planBody').addEventListener('click', async (e) => {
 });
 
 // ---------- overview ----------
-// One screen that answers "is everything OK?": what needs attention, one row per firewall,
-// and the latest changes. Every number links to the tab that explains it. It only combines
+// The inventory first: each firewall with its VDOMs, one click from what they hold. Below it,
+// folded, what needs attention and one row per firewall; then the latest changes. Every number links to the tab that explains it. It only combines
 // what the other tabs already load, and re-reads it on every visit so it is never stale.
 let ovSeq = 0;
 let ovData = null;
 const SEV_LEVEL = { critical: 'err', high: 'err', medium: 'warn', low: 'info' };
 const WEEK_MS = 7 * 864e5;
 
+// Counts shown for each firewall: [inventory section, one, several]
+const OV_HAS = [['policies', 'policy', 'policies'], ['interfaces', 'interface', 'interfaces'], ['addresses', 'address', 'addresses'], ['vips', 'VIP', 'VIPs']];
+// Needs only the firewalls and the inventory, so it doesn't wait for the checks below it.
+function renderOvInv() {
+  if (!inv.loaded || !fws.list) return;
+  renderCatBar('ovCats', fws.list);
+  const known = new Set(fws.list.map((f) => f.host));
+  const rows = [...fws.list.map((f) => ({ f, d: inv.devices.find((d) => d.snaps[0].host === f.host) })),
+    ...inv.devices.filter((d) => !known.has(d.snaps[0].host)).map((d) => ({ d }))].filter((r) => catMatch('ovCats', r.f));
+  const vdomsOf = (d) => [...(d?.snaps[0].vdoms || [])].sort(byVdomName);
+  $('#ovInv').hidden = !inv.enabled || !rows.length;
+  if (inv.enabled) { $('#ovInvMsg').className = 'msg'; $('#ovInvMsg').textContent = ''; }
+  else setMsg($('#ovInvMsg'), false, esc(inv.error));
+  $('#ovSub').textContent = inv.enabled && rows.length
+    ? `${plural(rows.length, 'firewall')}, ${plural(rows.reduce((n, r) => n + vdomsOf(r.d).length, 0), 'VDOM')}. Click a VDOM to see its policies.` : '';
+  $('#ovInv').innerHTML = rows.map(({ f, d }) => {
+    if (!d) return `<li><div class="invfw"><a href="#firewalls">${esc(f.name)}</a><div>${esc(f.host)}</div>${catTags(f)}</div><div class="muted">Not in the inventory yet. Back it up to see its VDOMs.</div></li>`;
+    const s = d.snaps[0];
+    const link = (sec, vdom = '') => `#inventory?dev=${d.id}&sec=${sec}${vdom && `&vdom=${encodeURIComponent(vdom)}`}`;
+    const name = f?.name || d.hostname;
+    return `<li><div class="invfw"><a href="${link('overview')}">${esc(name)}</a>
+        <div>${[esc(s.model || ''), s.fw_version ? `FortiOS ${esc(s.fw_version)}` : '', guiLink(s.host)].filter(Boolean).join(', ')}${f ? '' : ', not in the firewall list'}</div>
+        <div class="has">${OV_HAS.map(([sec, one, many]) => `<a href="${link(sec)}"><b>${s[sec]}</b> ${s[sec] === 1 ? one : many}</a>`).join('')}</div>${catTags(f)}</div>
+      <ul class="on" aria-label="VDOMs of ${esc(name)}">${vdomsOf(d).map((v) => `<li><a href="${esc(link('policies', v))}" title="Policies of ${esc(v)}"><span>${esc(v)}</span></a></li>`).join('')}</ul></li>`;
+  }).join('');
+}
+
 async function applyOverview() {
   const seq = ++ovSeq;
+  renderOvInv();
   const soft = (p) => p.catch(() => null);
   let fwList;
   if (!ovData) $('#ovMsg').textContent = 'Checking the firewalls…';
@@ -8565,10 +8633,8 @@ function renderOverview() {
   }
 
   const hasRows = rows.length > 0;
-  $('#ovFleetSec').hidden = !hasRows;
+  $('#ovHealth').hidden = !hasRows;
   if (!hasRows) {
-    $('#ovTitle').textContent = 'Overview';
-    $('#ovSub').textContent = '';
     $('#ovAttn').hidden = true;
     $('#ovMsg').className = 'msg empty';
     $('#ovMsg').innerHTML = me.role === 'admin' ? 'No firewalls yet. <a href="#firewalls">Add one</a> to get started.' : 'No firewalls yet.';
@@ -8576,9 +8642,6 @@ function renderOverview() {
     $('#ovChgSec').hidden = true;
     return;
   }
-
-  const fresh = rows.filter((r) => r.a && Date.now() - new Date(r.a.takenAt) < 864e5).length;
-  $('#ovSub').textContent = [`${plural(rows.length, 'firewall')} · ${fresh} backed up in the last 24 h`, auto ? scheduleText(auto) : ''].filter(Boolean).join(' · ');
 
   // --- problems: { kind: [{ r, n, text, href }] }
   const found = {};
@@ -8614,12 +8677,12 @@ function renderOverview() {
   const kinds = Object.keys(PROBLEMS).filter((k) => found[k]);
   const hit = rows.filter((r) => r.lv !== 'ok').length;
   const checked = kinds.length || audit;
-  $('#ovTitle').textContent = kinds.length ? `${plural(kinds.length, 'problem')} to fix on ${hit === rows.length && hit > 1 ? `all ${hit} firewalls` : plural(hit, 'firewall')}`
-    : checked ? 'Nothing needs attention' : 'Overview';
+  $('#ovHealthTitle').textContent = kinds.length ? `${plural(kinds.length, 'problem')} to fix on ${hit === rows.length && hit > 1 ? `all ${hit} firewalls` : plural(hit, 'firewall')}`
+    : checked ? 'Nothing needs attention' : 'Findings by firewall';
   if (checked) {
     const server = [auto?.disk?.low ? 'Less than 10% of the backup disk is free.' : '',
       auto?.cleanup?.error ? `Backup cleanup, ${ago(auto.cleanup.at)}: ${auto.cleanup.error}` : ''].filter(Boolean);
-    if (server.length) setMsg($('#ovMsg'), false, `${esc(server.join(' '))} <a href="#backups">Backups</a>`);
+    if (server.length) setMsg($('#ovMsg'), false, `${esc(server.join(' '))} <a href="#backups">Backup files</a>`);
     else { $('#ovMsg').className = 'msg'; $('#ovMsg').textContent = ''; }
   } else setMsg($('#ovMsg'), false, 'Could not check the backups.');
   $('#ovAttn').hidden = !kinds.length;
@@ -8670,7 +8733,7 @@ function renderOverview() {
       esc(parts.slice(0, 2).join(' · '))}${parts.length > 2 ? ` <span class="muted">+${parts.length - 2} more</span>` : ''}</span><span class="go" title="${esc(fmtDate(c.to))}">${ago(c.to)}</span></a></li>`;
   }).join('');
 }
-$('#ovReload').onclick = (e) => busy(e.target, applyOverview);
+$('#ovReload').onclick = (e) => busy(e.target, () => Promise.all([loadInventory(), applyOverview()]));
 
 // Start-up runs last: views read state declared anywhere above. The role comes first, since
 // it decides which views and controls there are.
@@ -8691,6 +8754,7 @@ loadMe().then(() => {
 }, (err) => {
   // Without this the page would stay empty.
   $('#ovTitle').textContent = 'Ravelin could not start';
+  $('#ovInvMsg').textContent = '';
   $('#ovMsg').innerHTML = `${esc(err.message)}<br><button type="button" onclick="location.reload()">Try again</button>`;
   $('#ovMsg').className = 'msg err';
   document.querySelector('[data-view=overview].view').hidden = false;

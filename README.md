@@ -130,7 +130,7 @@ DATABASE_URL=postgres://fortiinv:fortiinv@127.0.0.1:5432/fortiinv npm start
 ```
 
 With `DATABASE_URL` set, every new backup is loaded into the inventory automatically.
-Existing backups can be loaded from the **Backups** tab (**Load to DB**) or from the
+Existing backups can be loaded from **Firewalls → Backup files** (**Load**) or from the
 command line:
 
 ```bash
@@ -159,7 +159,7 @@ existing databases pick up new tables automatically.
 | `ENABLE_PUSH`  | *(unset)*   | `1` allows the **Push** tab to change firewall configuration (see Security) |
 | `AUTO_BACKUP_HOURS` | `24`   | Back up every firewall automatically this often (`0` = off)               |
 | `BACKUPS_PATH` | *(unset)* | With Docker: folder of the server for the backups instead of the `backups` volume, e.g. `./backups` (Git ignores it). It must belong to UID 1000 with mode `700`, and existing backups have to be copied there first |
-| `BACKUP_CLEANUP`    | `preview` | `on` deletes the backups that need not be kept once a day; `preview` only lists them in the **Backups** tab; `off` never deletes by itself |
+| `BACKUP_CLEANUP`    | `preview` | `on` deletes the backups that need not be kept once a day; `preview` only lists them in **Firewalls → Backup files**; `off` never deletes by itself |
 | `BACKUP_KEEP_ALL_DAYS` | `7`  | Every backup with changes is kept for this many days                      |
 | `BACKUP_KEEP_DAILY_DAYS` | `90` | After that, one per day until this age                                 |
 | `BACKUP_KEEP_WEEKLY_DAYS` | `365` | After that, one per week until this age                              |
@@ -176,13 +176,16 @@ existing databases pick up new tables automatically.
 
 ### Overview
 
-The page the app opens on. **Needs attention** lists what is wrong right now: firewalls
-never backed up or not backed up for a week, backups that can't be read, failed automatic
+The page the app opens on. It starts with the inventory: every firewall with its model, version,
+management IP and **all its VDOMs**. Click a VDOM to see its policies in the Inventory, or a count
+(policies, interfaces, addresses, VIPs) to see those of the whole firewall.
+
+Below it, folded, is **what needs fixing**; its title always says how many problems there are. Open it
+for firewalls never backed up or not backed up for a week, backups that can't be read, failed automatic
 jobs, critical and high findings, CVEs for the running FortiOS version, and findings that
-appeared in the last 7 days. Below it
-is one row per firewall (last backup, findings, changes in the last 7 days, compliance
-score, risky policies) and the latest security-relevant changes. Every number links to
-the tab that explains it, filtered to that firewall. It is re-read on every visit.
+appeared in the last 7 days, and for one row per firewall (findings, changes in the last 7 days,
+compliance score, risky policies, last backup). The latest security-relevant changes come last. Every
+number links to the tab that explains it, filtered to that firewall. It is re-read on every visit.
 The category buttons limit the whole page to the firewalls of those categories.
 
 ### Firewalls
@@ -225,6 +228,8 @@ again. Each firewall gets its own copy: removing a saved proxy, or saving it aga
 password, does not change the firewalls already set up with it.
 
 ### Backups
+Opened with **Backup files** in **Firewalls**; it has no entry of its own in the menu.
+
 - **Search configs**: searches inside the backup files as you type.
   - Literal by default. Every character, including `" / * $ \ # [ ]` and spaces,
     matches exactly as typed. Enable **Regex** for regular expressions and

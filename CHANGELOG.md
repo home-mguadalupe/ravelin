@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 — Overview starts with the firewalls and their VDOMs
+
+- **Overview** opens with every firewall and all its VDOMs. A click on a VDOM goes straight to its policies in the
+  Inventory. The problems and the findings by firewall are folded below; the title says how many problems there are.
+- **Backups** is no longer in the menu: open it with **Backup files** in **Firewalls**. Links to it still work.
+
 ## 2026-12-25 — A pass over everything
 
 **AI agents**
