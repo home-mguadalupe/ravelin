@@ -20,6 +20,11 @@ services:
       ENABLE_PUSH: ${ENABLE_PUSH:-}
       FGT_MASTER_KEY: ${FGT_MASTER_KEY:-}
       AUTO_BACKUP_HOURS: ${AUTO_BACKUP_HOURS:-}
+      BACKUP_CLEANUP: ${BACKUP_CLEANUP:-}
+      BACKUP_KEEP_ALL_DAYS: ${BACKUP_KEEP_ALL_DAYS:-}
+      BACKUP_KEEP_DAILY_DAYS: ${BACKUP_KEEP_DAILY_DAYS:-}
+      BACKUP_KEEP_WEEKLY_DAYS: ${BACKUP_KEEP_WEEKLY_DAYS:-}
+      BACKUP_KEEP_MONTHLY_DAYS: ${BACKUP_KEEP_MONTHLY_DAYS:-}
       AUTO_ROUTES_HOURS: ${AUTO_ROUTES_HOURS:-}
       ROUTES_KEEP_DAYS: ${ROUTES_KEEP_DAYS:-}
       AUTO_FEEDS_HOURS: ${AUTO_FEEDS_HOURS:-}
@@ -34,7 +39,8 @@ services:
     # No `ports`: the app speaks plain HTTP and is only reached through Caddy.
     volumes:
       - appdata:/app/data
-      - backups:/app/backups
+      # A Docker volume, or a folder of this server with BACKUPS_PATH (see README). Z: SELinux.
+      - ${BACKUPS_PATH:-backups}:/app/backups:Z
       - caddysock:/run/caddy
   # HTTPS in front of the app. The app configures it (lib/webaddress.js) over a unix socket;
   # --resume brings the last configuration back when only this container restarts.

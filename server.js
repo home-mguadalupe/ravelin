@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { testConnection } = require('./lib/fortigate');
 const jobs = require('./lib/jobs');
+const retention = require('./lib/retention');
 const firewalls = require('./lib/firewalls');
 const proxies = require('./lib/proxies');
 const searches = require('./lib/searches');
@@ -424,6 +425,17 @@ async function handle(req, res) {
       })
       .sort((a, b) => b.date - a.date);
     return send(res, 200, files);
+  }
+
+  // Backups that need not be kept (see lib/retention.js). GET only lists them; POST { id } deletes
+  // the ones in the list with that id.
+  if (m === 'GET' && p === '/api/backups/cleanup') {
+    return send(res, 200, await retention.plan(), req);
+  }
+  if (m === 'POST' && p === '/api/backups/cleanup') {
+    const { id } = await readJson(req);
+    if (typeof id !== 'string') return send(res, 400, { error: 'The id of the list to delete is required' });
+    return send(res, 200, await retention.clean({ id, by: user.name }));
   }
 
   // Search inside backup files: ?q=&regex=1&case=1&in=<config path>&file=<one file>&after=<lines below>
@@ -939,7 +951,8 @@ firewalls
         console.log(`Automatic backups: ${a.backupHours ? `every ${a.backupHours} h` : 'off'}, `
           + `routing tables: ${a.routesHours ? `every ${a.routesHours} h` : 'off (needs DATABASE_URL)'}, `
           + `threat feeds: ${a.feedsHours ? `every ${a.feedsHours} h` : feedstore ? 'off' : 'off (needs DATABASE_URL)'}, `
-          + `policy usage: ${a.usageHours ? `every ${a.usageHours} h` : usage ? 'off' : 'off (needs DATABASE_URL)'}`);
+          + `policy usage: ${a.usageHours ? `every ${a.usageHours} h` : usage ? 'off' : 'off (needs DATABASE_URL)'}, `
+          + `backup cleanup: ${a.cleanupMode}`);
       })
   )
   .catch((err) => {

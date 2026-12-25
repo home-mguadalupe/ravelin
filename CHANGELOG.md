@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-24 — Backup retention
+
+- New **Backups to clean up** in **Backups**: repeated backups of an unchanged configuration (the first
+  and the last are kept), and older ones thinned out to one per day after 7 days, one per week after
+  90 days, one per month after a year and none after 3 years. Their inventory snapshots go with them.
+- By default it only lists them. `BACKUP_CLEANUP=on` deletes them once a day; `BACKUP_KEEP_…` sets the ages.
+- The newest backup of each firewall and those taken before deleting policies are never deleted.
+- **Overview** warns when the disk of the backups has less than 10% free or a cleanup fails.
+- With Docker, `BACKUPS_PATH` keeps the backups in a folder of the server instead of a volume.
+- New: `/api/backups/cleanup`.
+
 ## 2026-12-24 — VDOM categories
 
 - New **VDOM categories** in **Firewalls**: named groups of VDOMs, apart from the categories of the firewalls.

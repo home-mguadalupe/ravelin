@@ -1217,6 +1217,24 @@
       </table>
     </div>
   </section>
+
+  <section aria-labelledby="clTitle" id="clSec" hidden>
+    <div class="page-head">
+      <div>
+        <h2 id="clTitle">Backups to clean up</h2>
+        <div class="sub" id="clSub"></div>
+      </div>
+      <div class="btns"><button type="button" class="admin-only" id="clRun" hidden></button></div>
+    </div>
+    <p class="sub" id="clRule"></p>
+    <div class="msg" id="clMsg" role="status" aria-live="polite"></div>
+    <div class="wrap" id="clWrap" hidden>
+      <table>
+        <thead><tr><th scope="col">Device</th><th scope="col">Taken</th><th scope="col">Size</th><th scope="col">Why it can go</th></tr></thead>
+        <tbody id="clBody"></tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <div class="view" data-view="inventory" hidden>
@@ -2051,7 +2069,7 @@ function showView() {
   $('main').classList.toggle('wide', !['overview', 'firewalls', 'push', 'playbooks', 'users', 'webaddress'].includes(view));
   if (view === 'overview') applyOverview();
   if (view === 'inventory') applyInvState(params);
-  if (view === 'backups') applySearchState(params);
+  if (view === 'backups') { applySearchState(params); loadCleanup(); }
   if (view === 'push') loadPushHistory();
   if (view === 'playbooks') applyPbState(params);
   if (view === 'users') loadUsers();
@@ -2768,6 +2786,64 @@ function renderBackups() {
     : `<tr><td colspan="5" class="empty">${bk.list.length ? 'No backup file matches the filter.' : 'No backups yet. Back up a firewall from the Firewalls tab.'}</td></tr>`;
 }
 $('#bkFilter').oninput = renderBackups;
+
+// Backups that need not be kept: repeated ones, and older ones thinned out by age.
+const CLEAN_WHY = {
+  duplicate: 'Same configuration as the backups before and after it',
+  daily: 'Not the last one of its day', weekly: 'Not the last one of its week', monthly: 'Not the last one of its month',
+  expired: 'Older than the oldest to keep',
+};
+const CLEAN_ROWS = 500;
+let clean = null;
+async function loadCleanup() {
+  $('#clSec').hidden = false;
+  try { clean = await api('GET', '/api/backups/cleanup'); } catch (err) {
+    clean = null;
+    $('#clRun').hidden = $('#clWrap').hidden = true;
+    $('#clSub').textContent = '';
+    return setMsg($('#clMsg'), false, esc(err.message));
+  }
+  const { mode, keep, remove, total, freed, unreadable, disk } = clean;
+  const n = remove.length;
+  $('#clSub').textContent = [n ? `${n} of ${plural(total, 'backup')} · ${fmtSize(freed)}` : 'Nothing to delete',
+    { on: 'deleted automatically once a day', preview: 'preview: nothing is deleted automatically', off: 'automatic cleanup off' }[mode],
+    disk ? `${Math.round(disk.free / disk.total * 100)}% of the disk free` : ''].filter(Boolean).join(' · ');
+  $('#clRule').textContent = `Of backups in a row with the same configuration, the first and the last are kept. After ${keep.all} days one per day is kept, after ${keep.daily} days one per week, after ${keep.weekly} days one per month, and none after ${keep.monthly} days. The newest backup of each firewall and those taken before deleting policies always stay.`;
+  const notes = [disk?.low ? 'Less than 10% of the disk is free.' : '',
+    unreadable.length ? `${plural(unreadable.length, 'file')} could not be read as a complete configuration and will be kept: ${unreadable.slice(0, 5).join(', ')}${unreadable.length > 5 ? '…' : ''}` : ''].filter(Boolean);
+  if (notes.length) setMsg($('#clMsg'), false, esc(notes.join(' ')));
+  else { $('#clMsg').className = 'msg'; $('#clMsg').textContent = ''; }
+  $('#clRun').hidden = !n;
+  $('#clRun').textContent = `Delete ${plural(n, 'backup')}…`;
+  $('#clWrap').hidden = !n;
+  $('#clBody').innerHTML = remove.slice(0, CLEAN_ROWS).map((b) => `
+    <tr>
+      <td class="fwname"><b>${esc(b.device)}</b><span class="mono">${esc(b.file)}</span></td>
+      <td>${esc(fmtDate(b.takenAt))}</td>
+      <td class="num">${fmtSize(b.size)}</td>
+      <td>${esc(CLEAN_WHY[b.reason])}</td>
+    </tr>`).join('') + (n > CLEAN_ROWS ? `<tr><td colspan="4" class="empty">and ${n - CLEAN_ROWS} more</td></tr>` : '');
+}
+
+$('#clRun').onclick = async () => {
+  const { id, remove, freed } = clean;
+  if (!await ask({
+    title: `Delete ${plural(remove.length, 'backup')}?`, ok: 'Delete', danger: true,
+    body: `This deletes the files (${fmtSize(freed)}) and their inventory snapshots. It cannot be undone.`,
+  })) return;
+  busy($('#clRun'), async () => {
+    let done;
+    try { done = await api('POST', '/api/backups/cleanup', { id }); } catch (err) {
+      await loadCleanup();
+      return setMsg($('#clMsg'), false, esc(err.message));
+    }
+    await loadInventory();
+    await loadBackups();
+    await loadCleanup();
+    setMsg($('#clMsg'), !done.errors.length, `${plural(done.deleted, 'backup')} deleted`
+      + (done.errors.length ? `, ${done.errors.length} failed: ${esc(done.errors[0].error)}` : ''));
+  });
+};
 
 $('#bkBody').onclick = (e) => {
   const btn = e.target.closest('button[data-act]');
@@ -7735,8 +7811,10 @@ function renderOverview() {
   $('#ovTitle').textContent = kinds.length ? `${plural(kinds.length, 'problem')} to fix on ${hit === rows.length && hit > 1 ? `all ${hit} firewalls` : plural(hit, 'firewall')}`
     : checked ? 'Nothing needs attention' : 'Overview';
   if (checked) {
-    $('#ovMsg').className = 'msg';
-    $('#ovMsg').textContent = '';
+    const server = [auto?.disk?.low ? 'Less than 10% of the backup disk is free.' : '',
+      auto?.cleanup?.error ? `Backup cleanup, ${ago(auto.cleanup.at)}: ${auto.cleanup.error}` : ''].filter(Boolean);
+    if (server.length) setMsg($('#ovMsg'), false, `${esc(server.join(' '))} <a href="#backups">Backups</a>`);
+    else { $('#ovMsg').className = 'msg'; $('#ovMsg').textContent = ''; }
   } else setMsg($('#ovMsg'), false, 'Could not check the backups.');
   $('#ovAttn').hidden = !kinds.length;
   $('#ovAttn').innerHTML = kinds.map((k) => {

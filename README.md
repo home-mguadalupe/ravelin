@@ -156,6 +156,12 @@ existing databases pick up new tables automatically.
 | `FGT_MASTER_KEY_FILE` | `data/master.key` | Where the master key is read from / generated when `FGT_MASTER_KEY` is unset |
 | `ENABLE_PUSH`  | *(unset)*   | `1` allows the **Push** tab to change firewall configuration (see Security) |
 | `AUTO_BACKUP_HOURS` | `24`   | Back up every firewall automatically this often (`0` = off)               |
+| `BACKUPS_PATH` | *(unset)* | With Docker: folder of the server for the backups instead of the `backups` volume, e.g. `./backups` (Git ignores it). It must belong to UID 1000 with mode `700`, and existing backups have to be copied there first |
+| `BACKUP_CLEANUP`    | `preview` | `on` deletes the backups that need not be kept once a day; `preview` only lists them in the **Backups** tab; `off` never deletes by itself |
+| `BACKUP_KEEP_ALL_DAYS` | `7`  | Every backup with changes is kept for this many days                      |
+| `BACKUP_KEEP_DAILY_DAYS` | `90` | After that, one per day until this age                                 |
+| `BACKUP_KEEP_WEEKLY_DAYS` | `365` | After that, one per week until this age                              |
+| `BACKUP_KEEP_MONTHLY_DAYS` | `1095` | After that, one per month until this age, then none                |
 | `AUTO_ROUTES_HOURS` | `1`    | Refresh every firewall's routing table this often (`0` = off; needs `DATABASE_URL`) |
 | `ROUTES_KEEP_DAYS`  | `30`   | Hourly routing tables older than this are deleted (the one each inventory snapshot shows is kept) |
 | `AUTO_FEEDS_HOURS`  | `1`    | Store every firewall's threat feed status and entries this often (`0` = off; needs `DATABASE_URL`) |
@@ -233,6 +239,17 @@ password, does not change the firewalls already set up with it.
     the rest of an `edit` block. Secrets stay redacted in these lines too.
   - Shows up to 500 matches; the total count is always shown.
 - The backup list lets you download each file and load it into the inventory.
+- **Backups to clean up** lists the backups that need not be kept and why, and an admin can delete
+  them there. With `BACKUP_CLEANUP=on` it happens once a day.
+  - Of backups in a row with the same configuration, the first and the last are kept. FortiOS encrypts
+    secrets again for each backup, so a change of only a password or key is not noticed; the last
+    backup has the new one.
+  - Older backups are thinned out: one per day, then per week, then per month (`BACKUP_KEEP_…`).
+  - Never deleted: the newest backup of each firewall, those less than a day old, those taken before
+    deleting policies, and files that can't be read as a complete configuration.
+  - The inventory snapshot of a backup is deleted with it. `data/backup-cleanup.jsonl` logs every cleanup.
+  - The daily cleanup deletes nothing if more than 20% of the backups (and more than 20) are due because
+    of their age, e.g. after a wrong clock. The Overview says so.
 
 ### Inventory
 - **Firewalls** (top of the sidebar) is a one-line-per-device overview: model, FortiOS
@@ -789,6 +806,8 @@ lib/playbook.js      playbooks: reading the YAML, checking and running it with p
 lib/fgtparse.js      FortiOS config parser
 lib/extract.js       extracts inventory records from a parsed config
 lib/inventory.js     PostgreSQL ingest + queries
+lib/retention.js     which backups to keep, and deleting the others
+lib/fingerprint.js   tells whether two backups have the same configuration
 lib/search.js        full-text search inside backup files
 lib/firewalls.js     saved firewalls (database or JSON file)
 lib/proxies.js       proxies saved for reuse (database or data/proxies.json)
@@ -802,6 +821,7 @@ data/proxies.json    saved proxies when running without a database
 data/push-log.jsonl  log of every config push
 data/playbooks/      saved playbooks (*.yml)
 data/cve-cache.json  CVE list downloaded from NVD
+data/backup-cleanup.jsonl  log of the deleted backups
 data/audit-cache/    audit result of each backup (safe to delete: it is worked out again)
 backups/             backup files (*.conf) + device metadata (*.meta.json)
 ```
@@ -836,6 +856,8 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | POST   | `/api/firewalls/:id/backup`                  | Take a backup                        |
 | POST   | `/api/test`                                  | Test credentials before saving       |
 | GET    | `/api/backups`                               | List backup files                    |
+| GET    | `/api/backups/cleanup`                       | Backups that need not be kept, with the reason and the `id` of the list |
+| POST   | `/api/backups/cleanup`                       | Delete the backups of that list: `{ id }`; refused if the list has changed |
 | GET    | `/api/backups/:file`                         | Download a backup                    |
 | POST   | `/api/backups/:file/ingest`                  | Load a backup into the inventory     |
 | GET    | `/api/search?q=&regex=1&case=1&in=&file=&after=&latest=1` | Search inside backups (`after` = lines below each match, `latest=1` = newest backup per device) |
