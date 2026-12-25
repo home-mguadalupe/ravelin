@@ -6,7 +6,8 @@ const assert = require('node:assert/strict');
 const fortigate = require('../lib/fortigate');
 const route = (ip_mask, iface, more) => ({ ip_mask, interface: iface, gateway: '0.0.0.0', distance: 10, priority: 0, type: 'static', ...more });
 const ROUTES = [route('0.0.0.0/0', 'wan1', { gateway: '192.0.2.1' }), route('10.0.0.0/8', 'core'), route('10.0.67.0/24', 'lan', { type: 'connect', distance: 0 })];
-let routes, answers, policies, calls;
+let routes, answers, policies, calls, tables, usage;
+fortigate.getPolicyUsage = async () => { if (!usage) throw new Error('HTTP 403'); return usage; };
 fortigate.getRoutes = async (fw, vdom) => {
   if (fw.id === 'down') throw new Error('Timeout after 20s');
   return routes[vdom] || ROUTES;
@@ -19,6 +20,7 @@ fortigate.request = async (fw, method, url) => {
     const a = answers[u.searchParams.get('srcintf')];
     return typeof a === 'number' ? reply(a) : reply(200, a);
   }
+  if (!u.pathname.includes('/firewall/policy/')) { const list = tables[u.pathname.replace('/api/v2/cmdb/', '')]; return list ? reply(200, list) : reply(403); }
   const p = policies[u.pathname.split('/').pop()];
   return p ? reply(200, [p]) : reply(403);
 };
@@ -29,7 +31,7 @@ const one = async (body = DNS, vdom = 'root') => (await traffic.check(body, [{ f
 const hit = (id) => ({ match: true, policy_id: id, matched_policy_type: 'policy' });
 
 beforeEach(() => {
-  routes = {}; calls = [];
+  routes = {}; calls = []; tables = {}; usage = null;
   answers = { lan: hit(7) };
   policies = { 7: { policyid: 7, name: 'DNS out', action: 'accept', nat: 'enable', srcintf: [{ name: 'lan' }], service: [{ name: 'DNS' }] }, 9: { policyid: 9, action: 'deny' } };
 });
@@ -101,4 +103,34 @@ test('refuses what is not one connection', () => {
     { port: '' }, { port: 0 }, { port: 70000 }, { port: '53&vdom=x' }]) {
     assert.throws(() => traffic.parseTraffic({ ...DNS, ...wrong }), { status: 400 }, JSON.stringify(wrong));
   }
+});
+
+test('the policy comes with what its objects have, and which one matches', async () => {
+  const n = (...list) => list.map((name) => ({ name }));
+  tables = {
+    'firewall/address': [{ name: 'all', type: 'ipmask', subnet: '0.0.0.0 0.0.0.0' }, { name: 'LAN', type: 'ipmask', subnet: '10.0.67.0 255.255.255.0' }, { name: 'PC', type: 'ipmask', subnet: '10.9.9.9 255.255.255.255' },
+      { name: 'DNS-range', type: 'iprange', 'start-ip': '8.8.8.0', 'end-ip': '8.8.8.9' }, { name: 'web', type: 'fqdn', fqdn: 'example.com' }],
+    'firewall/addrgrp': [{ name: 'Users', member: n('PC', 'Inner') }, { name: 'Inner', member: n('LAN', 'Users') }, { name: 'Not', member: n('all'), exclude: 'enable' }],
+    'firewall.service/custom': [{ name: 'DNS', protocol: 'TCP/UDP/SCTP', 'tcp-portrange': '53', 'udp-portrange': '53' }, { name: 'High', protocol: 'TCP/UDP/SCTP', 'udp-portrange': '1000-2000:1-65535' }],
+    'firewall.service/group': [],
+  };
+  usage = [{ policyid: 7, hit_count: 12, bytes: 3456, last_used: 1790000000 }];
+  Object.assign(policies[7], { srcaddr: n('PC', 'Not', 'Users'), dstaddr: n('web', 'DNS-range', 'gone'), service: n('High', 'DNS'), 'utm-status': 'enable', 'ips-sensor': 'strict', ippool: 'enable', poolname: n('pool1') });
+  const { policy } = (await one()).lookups[0];
+  assert.deepEqual(policy.source[0], { name: 'Users', group: true, value: '2 members', match: true, through: 'Inner > LAN', throughValue: '10.0.67.0/24' });
+  assert.deepEqual(policy.source.slice(1).map((x) => [x.name, x.value, x.match]), [['PC', '10.9.9.9', false], ['Not', '1 member', false]]);
+  assert.deepEqual(policy.destination.map((x) => [x.name, x.value, x.match]), [['DNS-range', '8.8.8.0 - 8.8.8.9', true], ['web', 'example.com', false], ['gone', null, false]]);
+  assert.deepEqual(policy.service.map((x) => [x.name, x.value, x.match]), [['DNS', 'TCP 53 · UDP 53', true], ['High', 'UDP 1000-2000', false]]);
+  assert.deepEqual([policy.profiles, policy.pools, policy.usage.hits], [[{ label: 'IPS', name: 'strict' }], ['pool1'], 12]);
+  assert.ok(calls.every((c) => c.method === 'GET'));
+  policies[7]['srcaddr-negate'] = 'enable';
+  assert.ok((await one()).lookups[0].policy.source.every((x) => !x.match));
+});
+
+test('objects and counters that can not be read do not hide the answer', async () => {
+  policies[7].srcaddr = [{ name: 'LAN' }];
+  const r = await one();
+  assert.equal(r.verdict, 'accept');
+  assert.deepEqual(r.lookups[0].policy.source, [{ name: 'LAN', value: null, match: false }]);
+  assert.equal(r.lookups[0].policy.usage, null);
 });

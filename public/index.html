@@ -413,9 +413,57 @@
   .trhead { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:12px; }
   .trhead input { width:min(280px, 100%); }
   .trgo { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:14px 0; }
-  .trwrap { overflow-x:auto; }
-  .trwrap table { min-width:760px; }
-  .trwrap td small { display:block; margin-top:2px; color:var(--muted); font-size:12.5px; overflow-wrap:anywhere; }
+  .trcards { display:grid; gap:18px; }
+  .trcard { --v:var(--warn); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .trcard.v-ok { --v:var(--ok); } .trcard.v-err { --v:var(--err); }
+  .trcard > header { height:auto; padding:12px 16px; justify-content:space-between; flex-wrap:wrap; background:none; color:inherit; border-bottom:1px solid var(--line); }
+  .trcard h3 { margin:0; font-size:15px; font-weight:650; overflow-wrap:anywhere; }
+  .trcard h3 span { color:var(--muted); font-weight:400; }
+  .trverdict { color:var(--v); font-weight:650; font-size:14px; }
+  /* The way of the packet: a line that ends at the policy when that stops it. */
+  .trpath { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 1fr); margin:0; padding:20px 16px 18px; list-style:none; }
+  .trpath li { position:relative; display:grid; align-content:start; justify-items:center; gap:2px; padding:22px 6px 0; text-align:center; font-size:13px; overflow-wrap:anywhere; }
+  .trpath li::before { content:""; position:absolute; top:6px; left:0; right:0; border-top:2px solid var(--v); }
+  .trpath li:first-child::before { left:50%; } .trpath li:last-child::before { right:50%; }
+  .trpath li::after { content:""; position:absolute; top:1px; left:calc(50% - 6px); width:12px; height:12px; box-sizing:border-box; border:2px solid var(--v); border-radius:50%; background:var(--surface); }
+  .trpath li.at::after { top:-2px; left:calc(50% - 9px); width:18px; height:18px; background:var(--v); }
+  .trcard:not(.v-ok) .trpath li.at { background:repeating-linear-gradient(90deg, var(--line-strong) 0 6px, transparent 6px 10px) right 6px / 50% 2px no-repeat; }
+  .trcard:not(.v-ok) .trpath li.at::before { right:50%; }
+  .trcard:not(.v-ok) .trpath li.at ~ li::before { border-top:2px dashed var(--line-strong); }
+  .trcard:not(.v-ok) .trpath li.at ~ li::after { border-color:var(--line-strong); }
+  .trpath small { color:var(--muted); font-size:12px; }
+  .trpath b { font-weight:600; }
+  .trnote { margin:0; padding:0 16px 14px; font-size:13px; color:var(--muted); }
+  .trpol { padding:16px; border-top:1px solid var(--line); background:var(--surface-2); }
+  .trpol h4 { margin:0 0 2px; font-size:16px; font-weight:650; overflow-wrap:anywhere; }
+  .trpol > p { margin:0 0 4px; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+  .trobjs { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; margin:14px 0; }
+  .trobjs h5, .trfacts dt { margin:0 0 6px; font-size:12px; font-weight:500; color:var(--muted); }
+  .trobjs ul { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+  .trobjs li { padding:7px 10px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--surface); font-size:13px; overflow-wrap:anywhere; }
+  .trobjs li.trhit { border-color:var(--fg); }
+  .trobjs li b { font-weight:600; }
+  .trobjs li em { float:right; margin-left:8px; font-style:normal; font-size:12px; font-weight:600; }
+  .trobjs li span { display:block; color:var(--muted); font-size:12.5px; }
+  .trobjs details ul { margin-top:6px; }
+  .trobjs summary { padding:6px 2px 0; font-size:13px; cursor:pointer; }
+  .trfacts { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:14px 16px; margin:0; padding-top:14px; border-top:1px solid var(--line); }
+  .trfacts dt { margin-bottom:1px; }
+  .trfacts dd { margin:0; font-size:13.5px; overflow-wrap:anywhere; }
+  .trfacts dd small { display:block; color:var(--muted); font-size:12.5px; }
+  .trfacts .wide { grid-column:1 / -1; }
+  @media (max-width:760px) {
+    .trobjs { grid-template-columns:minmax(0, 1fr); }
+    .trpath { grid-template-columns:minmax(0, 1fr); padding:14px 16px; }
+    .trpath li { justify-items:start; padding:0 0 16px 30px; text-align:left; }
+    .trpath li::before, .trpath li:first-child::before, .trpath li:last-child::before { top:0; bottom:0; left:8px; right:auto; border-top:none; border-left:2px solid var(--v); }
+    .trpath li:first-child::before { top:8px; } .trpath li:last-child::before { bottom:auto; height:8px; }
+    .trpath li::after { top:3px; left:3px; } .trpath li.at::after { top:0; left:0; }
+    .trfacts { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .trcard:not(.v-ok) .trpath li.at { background:repeating-linear-gradient(var(--line-strong) 0 6px, transparent 6px 10px) 8px 18px / 2px 100% no-repeat; }
+    .trcard:not(.v-ok) .trpath li.at::before { right:auto; bottom:auto; height:8px; }
+    .trcard:not(.v-ok) .trpath li.at ~ li::before { border-top:none; border-left:2px dashed var(--line-strong); }
+  }
   .vcon { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
   .vcon li { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
   .catadd label { flex:1; min-width:0; }
@@ -1842,12 +1890,7 @@
       </div>
     </form>
     <div id="trMsg" class="msg" role="status" aria-live="polite"></div>
-    <div class="trwrap" id="trOut" hidden>
-      <table aria-labelledby="trTitle">
-        <thead><tr><th scope="col">Firewall</th><th scope="col">VDOM</th><th scope="col">Result</th><th scope="col">Policy</th><th scope="col">Comes in</th><th scope="col">Goes out</th></tr></thead>
-        <tbody id="trBody"></tbody>
-      </table>
-    </div>
+    <div class="trcards" id="trOut" hidden></div>
   </section>
 </div>
 
@@ -8605,21 +8648,66 @@ $('#trCats').onclick = (e) => {
   trChanged();
 };
 
-const trRoute = (r) => `<span class="mono">${esc(r.interface || 'blackhole')}</span><small>${esc(r.network)}${r.gateway ? ` via ${esc(r.gateway)}` : ''}</small>`;
-function trRow(x, l) {
+const TR_SHOWN = 6; // objects of a field before "more"
+const trNum = (n) => Number(n).toLocaleString();
+const trBytes = (n) => (n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(1)} GB`);
+function trObjects(label, list, negated) {
+  const row = (o) => `<li${o.match ? ' class="trhit"' : ''}>${o.match ? '<em>matches</em>' : ''}<b>${esc(o.name)}</b>${o.value ? `<span>${esc(o.value)}</span>` : ''}${
+    o.through ? `<span>has ${esc(o.through)}${o.throughValue ? ` (${esc(o.throughValue)})` : ''}</span>` : ''}</li>`;
+  const more = list.slice(TR_SHOWN);
+  return `<div><h5>${label}${negated ? ' <b class="err">all except</b>' : ''}</h5><ul>${list.slice(0, TR_SHOWN).map(row).join('') || '<li>–</li>'}</ul>${
+    more.length ? `<details><summary>${more.length} more</summary><ul>${more.map(row).join('')}</ul></details>` : ''}</div>`;
+}
+function trPolicy(x, p) {
+  const dev = inv.devices?.find((d) => d.snaps[0].host === x.host);
+  const title = `#${p.id} ${esc(p.name || '')}`;
+  const link = dev ? `<a href="${esc(`#inventory?dev=${dev.id}&sec=policies&vdom=${encodeURIComponent(x.vdom)}&q=${encodeURIComponent(p.name || p.id)}`)}" title="Open in Inventory">${title}</a>` : title;
+  if (!p.source) return `<div class="trpol"><h4>${link}</h4></div>`;
+  const u = p.usage;
+  const fact = (label, value, wide) => (value ? `<div${wide ? ' class="wide"' : ''}><dt>${label}</dt><dd>${value}</dd></div>` : '');
+  const accept = p.action !== 'deny';
+  return `<div class="trpol">
+    <h4>${link}</h4>
+    <p>${esc(p.srcintf.join(', '))} → ${esc(p.dstintf.join(', '))}</p>
+    ${p.comments ? `<p>${esc(p.comments)}</p>` : ''}
+    <div class="trobjs">${trObjects('Source', p.source, p.negated.source)}${trObjects('Destination', p.destination, p.negated.destination)}${p.service.length ? trObjects('Service', p.service, p.negated.service) : ''}</div>
+    <dl class="trfacts">
+      ${fact('Action', { accept: 'Accept', deny: 'Deny', ipsec: 'IPsec' }[p.action] || esc(p.action))}
+      ${accept ? fact('NAT', p.nat ? `On<small>${p.pools.length ? `IP pool ${esc(p.pools.join(', '))}` : 'Outgoing interface address'}</small>` : 'Off') : ''}
+      ${fact('Schedule', esc(p.schedule))}
+      ${fact('Log', { all: 'All sessions', utm: 'Security events only', disable: 'Off' }[p.log] || esc(p.log))}
+      ${accept ? fact('Inspection', { flow: 'Flow', proxy: 'Proxy' }[p.inspection] || esc(p.inspection)) : ''}
+      ${u ? fact('Last used', u.lastUsed ? `${esc(ago(u.lastUsed))}<small>${esc(fmtDate(u.lastUsed))}</small>` : 'Not since its counters started') : ''}
+      ${u?.hits != null ? fact('Hits', trNum(u.hits)) : ''}
+      ${u?.bytes ? fact('Traffic', trBytes(u.bytes)) : ''}
+      ${u?.sessions != null ? fact('Sessions now', trNum(u.sessions)) : ''}
+      ${p.users.length ? fact('Only for users or groups', esc(p.users.join(', ')), true) : ''}
+      ${accept ? fact('Security profiles', p.profiles.length ? p.profiles.map((f) => `${esc(f.label)}: <b>${esc(f.name)}</b>`).join(' · ') : 'None', true) : ''}
+    </dl></div>`;
+}
+// One card for each VDOM, or for each incoming interface when there are several.
+function trCard(x, l, t) {
   const [cls, label] = TR_VERDICT[l?.verdict || x.verdict];
   const p = l?.policy;
-  const dev = inv.devices?.find((d) => d.snaps[0].host === x.host);
-  const id = p && (dev ? `<a href="${esc(`#inventory?dev=${dev.id}&sec=policies&vdom=${encodeURIComponent(x.vdom)}&q=${encodeURIComponent(p.name || p.id)}`)}" title="Open in Inventory">#${p.id}</a>` : `#${p.id}`);
+  const step = (top, ...small) => `<b>${top}</b>${small.filter(Boolean).map((s) => `<small>${s}</small>`).join('')}`;
+  const hop = (r) => step(`<span class="mono">${esc(r.interface || 'blackhole')}</span>`, `route ${esc(r.network)}`, r.gateway ? `via ${esc(r.gateway)}` : r.interface ? 'directly connected' : '');
+  const from = (l ? x.sourceRoutes.filter((r) => r.interface === l.interface) : x.sourceRoutes)[0];
+  const to = x.destinationRoutes;
   const notes = [l?.note, x.note, x.error].filter(Boolean);
-  const policy = [p && `<b>${id}</b> ${esc(p.name || '')}`,
-    p?.service && `<small>${esc(p.srcaddr.join(', '))} → ${esc(p.dstaddr.join(', '))} · ${esc(p.service.join(', '))}${p.nat ? ' · NAT' : ''}</small>`,
-    p?.users?.length && `<small>Only for the users or groups ${esc(p.users.join(', '))}</small>`,
-    l?.verdict === 'nomatch' && '<small>No policy matches, so the implicit deny drops it.</small>',
-    ...notes.map((n) => `<small>${esc(n)}</small>`)].filter(Boolean).join('');
-  const from = l ? x.sourceRoutes.filter((r) => r.interface === l.interface) : x.sourceRoutes;
-  return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.vdom)}</td><td><span class="pill ${cls}">${label}</span></td><td>${policy}</td>
-    <td>${from.slice(0, 1).map(trRoute).join('') || '–'}</td><td>${x.destinationRoutes.map(trRoute).join('') || '–'}</td></tr>`;
+  const port = t.protocol === 'icmp' ? 'ping' : `${t.protocol.toUpperCase()} ${t.port}`;
+  return `<article class="trcard v-${cls}">
+    <header><h3>${esc(x.name)} <span>/ ${esc(x.vdom)}</span></h3><span class="trverdict">${label}</span></header>
+    ${x.error ? '' : `<ol class="trpath" aria-label="Path of the traffic">
+      <li>${step(`<span class="mono">${esc(t.source)}</span>`, 'Source')}</li>
+      <li>${from ? hop(from) : step('No route')}</li>
+      <li class="at">${p ? step(`Policy #${p.id}`, esc(p.name || ''), p.nat ? 'with NAT' : '') : step(l?.verdict === 'nomatch' ? 'Implicit deny' : label)}</li>
+      <li>${to.length ? hop(to[0]) + (to.length > 1 ? `<small>or ${esc(to.slice(1).map((r) => r.interface || 'blackhole').join(', '))}</small>` : '') : step('No route')}</li>
+      <li>${step(`<span class="mono">${esc(t.destination)}</span>`, port)}</li>
+    </ol>`}
+    ${l?.verdict === 'nomatch' ? '<p class="trnote">No policy matches, so the implicit deny at the end of the list drops it.</p>' : ''}
+    ${notes.map((n) => `<p class="trnote"${x.error ? ' style="padding-top:14px"' : ''}>${esc(n)}</p>`).join('')}
+    ${p ? trPolicy(x, p) : ''}
+  </article>`;
 }
 $('#trForm').onsubmit = (e) => {
   e.preventDefault();
@@ -8639,7 +8727,7 @@ $('#trForm').onsubmit = (e) => {
       $('#trMsg').className = 'msg';
       $('#trMsg').innerHTML = `<b>${ok === list.length ? `Allowed in ${list.length === 1 ? 'the VDOM' : `all ${list.length} VDOMs`}` : `Allowed in ${ok} of ${plural(list.length, 'VDOM')}${open ? `, ${open} without a clear answer` : ''}`}</b>: ${
         esc(source)} → ${esc(destination)}, ${protocol === 'icmp' ? 'ping' : `${protocol.toUpperCase()} ${port}`}. Asked at ${esc(new Date(d.checkedAt).toLocaleTimeString())}.`;
-      $('#trBody').innerHTML = list.flatMap((x) => (x.lookups.length ? x.lookups.map((l) => trRow(x, l)) : [trRow(x)])).join('');
+      $('#trOut').innerHTML = list.flatMap((x) => (x.lookups.length ? x.lookups.map((l) => trCard(x, l, d.traffic)) : [trCard(x, null, d.traffic)])).join('');
       $('#trOut').hidden = false;
     } catch (err) {
       if (run === tr.run) setMsg($('#trMsg'), false, esc(err.message));
