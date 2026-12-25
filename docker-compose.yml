@@ -12,6 +12,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # The only way in, so `docker compose up app` has to start it too.
+      caddy:
+        condition: service_started
     environment:
       DATABASE_URL: postgres://fortiinv:${PGPASSWORD:-fortiinv}@postgres:5432/fortiinv
       ENABLE_PUSH: ${ENABLE_PUSH:-}
