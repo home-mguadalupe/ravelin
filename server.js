@@ -76,9 +76,11 @@ function backupDevice(file) {
   const keep = !!meta; // without one, it may still come
   meta ||= {};
   const taken = meta.takenAt ? new Date(meta.takenAt) : null;
+  // Names can have "_" too: the host is what follows the last one.
+  const [, name, host] = retention.stemOf(file).match(/^(.*)_(.*)$/) || [null, retention.stemOf(file)];
   const b = {
-    device: meta.hostname || file.split('_')[0],
-    host: meta.host || file.split('_')[1],
+    device: meta.hostname || name,
+    host: meta.host || host,
     mtime: taken && !isNaN(taken) ? taken : fs.statSync(full).mtime,
   };
   if (keep) known.set(file, b);

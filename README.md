@@ -250,8 +250,8 @@ password, does not change the firewalls already set up with it.
   - Never deleted: the newest backup of each firewall, those less than a day old, those taken before
     deleting policies, and files that can't be read as a complete configuration.
   - The inventory snapshot of a backup is deleted with it. `data/backup-cleanup.jsonl` logs every cleanup.
-  - The daily cleanup deletes nothing if more than 20% of the backups (and more than 20) are due because
-    of their age, e.g. after a wrong clock. The Overview says so.
+  - The daily cleanup deletes nothing if more than 20% of the backups (and more than 20, or more than half) are due
+    because of their age, e.g. after a wrong clock. The Overview says so.
 
 ### Inventory
 - **Firewalls** (top of the sidebar) is a one-line-per-device overview: model, FortiOS
@@ -799,14 +799,16 @@ These are refused before an admin sees them, whatever names are used:
 - Changes to an object or group that would make a policy using it break one of these rules.
 - A policy without a name that does the same as one the firewall already has. A name is optional for a new policy, but
   one without a name can't be changed by an agent later.
-- Names that don't exist, settings of a present policy that Ravelin can't judge (such as negated addresses), unknown fields, and anything that Ravelin could not read from the firewall.
+- Names that don't exist or that another kind of object already has, settings of a present policy that Ravelin can't judge (such as negated addresses), unknown fields, and anything that Ravelin could not read from the firewall.
+- Changes to an object that a policy uses negated, subnet masks with holes, and invisible characters in names.
 
 Never possible for an agent: deleting, administrators, API keys, external connectors, playbooks, downloading backups, and approving.
 Only firewall policies are looked at to see where an object is used, not VPNs or routing. A token is limited to firewalls, not to VDOMs.
 
 Limits: 60 calls a minute per token, 10 of them reading live from firewalls (checking and asking included); 10 targets and
 20 new objects per request; 20 waiting requests per token. A request nobody decides on expires after 24 hours. The last 500
-requests are kept, and the log starts a new file at 10 MB, keeping one old one.
+requests are kept, and the log starts a new file at 10 MB, keeping one old one. If `data/agents.json` is damaged, Ravelin keeps it
+as `agents.json.damaged-…` and starts with no agents, paused: make new tokens, then resume.
 
 #### Connecting an MCP client
 
