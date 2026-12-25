@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-24 — AI agents
+
+- New **AI agents** page: tokens for AI agents, which can read the firewalls you tick and ask for changes.
+  They never change a firewall: an admin approves each request there, with their password.
+- Ravelin works out what a request does on each firewall and refuses the dangerous ones (everywhere to
+  everywhere, every service, RDP or SSH open to every address…), also behind group and object names.
+- An approval backs the firewalls up, checks that they are still as shown, goes one firewall at a time,
+  stops at the first failure and reads the change back.
+- **Pause all agents** stops them all at once. Every call is logged in `data/agent-log.jsonl`.
+- New: `/api/agent/v1/…` (REST), `/api/agent/mcp` (MCP) and `/api/agents`. `npm test` runs the first tests.
+
 ## 2026-12-24 — Policies: export to CSV
 
 - **Export** in **Policies**: the open list, or a **Cleanup report** with the disabled, schedule-expired

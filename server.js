@@ -23,6 +23,8 @@ const cve = require('./lib/cve');
 const threatfeeds = require('./lib/threatfeeds');
 const plan = require('./lib/plan');
 const auth = require('./lib/auth');
+const agents = require('./lib/agents');
+const agentapi = require('./lib/agentapi');
 const webaddress = require('./lib/webaddress');
 // Inventory DB is optional: only loaded when DATABASE_URL is set.
 const inventory = process.env.DATABASE_URL ? require('./lib/inventory') : null;
@@ -94,6 +96,8 @@ async function categoryPlaces(category) {
   if (!list.some((f) => vdomsOf(f).length)) throw new Error(`Invalid VDOM category "${category}": there is none with this name`);
   return [...backupsByDevice()].flatMap(([device, [b]]) => list.filter((f) => f.host === b.host).flatMap(vdomsOf).map((vdom) => ({ hostname: String(device), vdom })));
 }
+
+agentapi.init({ backupsByDevice, backupDir: BACKUP_DIR, pushEnabled: PUSH_ENABLED });
 
 // Every policy of the newest backup of each device, with its status and last use.
 async function policyLists() {
@@ -227,6 +231,10 @@ async function handle(req, res) {
     return send(res, 403, { error: 'Cross-site request refused' });
   }
 
+  // ---------- AI agents ----------
+  // Their own API, with a token instead of a session. Neither works in place of the other.
+  if (p.startsWith('/api/agent/')) return agentapi.handle(req, res, url, { send, readJson });
+
   // Answers an auth.js result: sets the session cookie, or sends its error.
   const authResult = (r, ok = { ok: true }) => {
     if (r.cookie) res.setHeader('Set-Cookie', r.cookie);
@@ -316,8 +324,48 @@ async function handle(req, res) {
   if ((m === 'PATCH' || m === 'DELETE') && match) {
     const name = decodeURIComponent(match[1]);
     const r = m === 'PATCH' ? await auth.updateUser(user, name, await readJson(req)) : await auth.removeUser(user, name);
-    if (m === 'DELETE' && r.ok) await searches.removeUser(name.trim().toLowerCase()); // not for a later account with this name
+    if (m === 'DELETE' && r.ok) { // nothing is left for a later account with this name
+      const gone = name.trim().toLowerCase();
+      await searches.removeUser(gone);
+      for (const a of agents.list()) if (a.createdBy === gone) agents.revoke(a.id, user.name);
+    }
     return authResult(r, r.user || { ok: true });
+  }
+
+  // ---------- AI agents: tokens and requests (admins) ----------
+  if (m === 'GET' && p === '/api/agents') {
+    return send(res, 200, agentapi.overview(), req);
+  }
+
+  // Body: { name, access: read|objects|policies, firewalls: [ids], days }. The only answer with the token.
+  if (m === 'POST' && p === '/api/agents') {
+    const known = (await firewalls.list()).map((f) => f.id);
+    return send(res, 201, agents.create(await readJson(req), known, user.name));
+  }
+
+  // The stop button. Body: { paused }.
+  if (m === 'PUT' && p === '/api/agents/paused') {
+    const { paused } = await readJson(req);
+    if (typeof paused !== 'boolean') throw new Error('paused must be true or false');
+    agents.pause(paused, user.name);
+    return send(res, 200, { ok: true });
+  }
+
+  // Body: { digest, password } to approve what was shown, { note } to reject.
+  match = p.match(/^\/api\/agents\/requests\/([\w-]+)\/(approve|reject)$/);
+  if (m === 'POST' && match) {
+    const b = await readJson(req);
+    try {
+      if (match[2] === 'reject') return send(res, 200, agentapi.reject(match[1], b.note, user.name));
+      return send(res, 200, await agentapi.approve(match[1], b, user.name, () => auth.confirmPassword(req, user, b.password)));
+    } catch (err) {
+      return send(res, err.status || 400, { error: err.message, code: err.code });
+    }
+  }
+
+  match = p.match(/^\/api\/agents\/([0-9a-f]+)$/);
+  if (m === 'DELETE' && match) {
+    return agents.revoke(match[1], user.name) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'Agent not found' });
   }
 
   // ---------- web address and HTTPS ----------
@@ -937,6 +985,7 @@ firewalls
   .then(() => proxies.init())
   .then(() => searches.init())
   .then(() => auth.init())
+  .then(() => agents.init())
   .then(() =>
     http
       .createServer((req, res) =>

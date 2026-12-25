@@ -769,6 +769,41 @@ tasks:
 
 Keyboard: `/` focuses the search box, `Esc` clears it.
 
+### AI agents
+
+Lets an AI agent (Claude, or any other that speaks MCP or REST) look at your firewalls and **ask** for changes.
+It can't make them: every request waits in **AI agents** until an admin approves it.
+
+1. **Create a token**: a name, the firewalls it can see, how long it lasts (at most 90 days) and its access:
+   *Only read*, *Ask for objects* or *Ask for objects and policies*. The token is shown once.
+2. **Connect the agent**, with the token in the header `Authorization: Bearer rvl_…`:
+   - MCP: `https://<ravelin>/api/agent/mcp`, e.g.
+     `claude mcp add --transport http ravelin https://<ravelin>/api/agent/mcp --header "Authorization: Bearer rvl_…"`.
+     The agent's computer has to trust [Ravelin's CA](#web-address-and-https).
+   - REST: `https://<ravelin>/api/agent/v1/`; `/openapi.json` below it describes it.
+3. **Decide.** Each request shows what would change on each firewall, what the names in it stand for today, the policies
+   affected and any warnings. This is worked out by Ravelin; only the reason is the agent's own words. Approving needs
+   `ENABLE_PUSH=1` and your password.
+
+What happens on **Approve**: a backup of each firewall; a second check, which cancels the approval if anything is no longer as
+shown; then one firewall at a time, reading each change back, and stopping at the first failure.
+There is no automatic undo: the request keeps the values before the change and the name of the backup.
+
+These are refused before an admin sees them, whatever names are used:
+
+- Policies that allow everywhere to everywhere, every service (or more than 10,000 ports), or traffic that is not logged.
+- The interface `any` together with every address as source or destination. Between known addresses it is allowed, with a warning.
+- FTP, SSH, Telnet, RPC, NetBIOS, SMB, RDP or VNC open to every address.
+- Policies that block all traffic.
+- Addresses larger than a /8, and changes to objects that stand for everything, such as `all`.
+- Changes to an object or group that would make a policy using it break one of these rules.
+- A policy without a name that does the same as one the firewall already has. A name is optional for a new policy, but
+  one without a name can't be changed by an agent later.
+- Names that don't exist, unknown fields, and anything that Ravelin could not read from the firewall.
+
+Never possible for an agent: deleting, administrators, API keys, external connectors, playbooks, downloading backups, and approving.
+Only firewall policies are looked at to see where an object is used, not VPNs or routing. A token is limited to firewalls, not to VDOMs.
+
 ### Web address and HTTPS
 
 **Web address**, under **Administration** (admins only, with Docker), sets the IP address and DNS name
@@ -811,6 +846,10 @@ lib/ipplaces.js      every setting of a backup that has an IP (IP lookup)
 lib/ipalongside.js   adds a new address wherever an old one is used
 lib/mitigation.js    fix steps and priority of each risky policy (Mitigation tab)
 lib/push.js          creating / updating objects, external connectors, policies and administrators on firewalls
+lib/agents.js        AI agents: tokens, limits, their requests and log
+lib/agentplan.js     what a request of an agent would do, and the safety rules
+lib/agentapi.js      the API for agents (REST and MCP), and approving their requests
+test/                tests of the agent API, with a made-up firewall (`npm test`)
 lib/playbook.js      playbooks: reading the YAML, checking and running it with push.js
 lib/fgtparse.js      FortiOS config parser
 lib/extract.js       extracts inventory records from a parsed config
@@ -828,6 +867,8 @@ data/master.key      master key for API key encryption (generated at first start
 data/firewalls.json  saved firewalls when running without a database
 data/proxies.json    saved proxies when running without a database
 data/push-log.jsonl  log of every config push
+data/agents.json     AI agents (tokens as hashes) and their requests
+data/agent-log.jsonl log of every call of an agent
 data/playbooks/      saved playbooks (*.yml)
 data/cve-cache.json  CVE list downloaded from NVD
 data/backup-cleanup.jsonl  log of the deleted backups
@@ -908,6 +949,28 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/inventory/snapshots/:id/:section`      | Rows of one section of a snapshot    |
 | GET    | `/api/inventory/snapshots/:id/xref/:section?vdom=&name=` | Settings, contents and where-used of one object (`name` = policy ID / route seq for policies) |
 
+| GET / POST | `/api/agents`                           | AI agents, their requests and log / create a token: `{ name, access: "read"\|"objects"\|"policies", firewalls: [ids], days }` (admin, like the four below) |
+| DELETE | `/api/agents/:id`                            | Revoke a token |
+| PUT    | `/api/agents/paused`                         | Stop or resume all agents: `{ paused }` |
+| POST   | `/api/agents/requests/:id/approve`           | Approve and apply a request: `{ digest, password }`; `digest` is the one shown with the request |
+| POST   | `/api/agents/requests/:id/reject`            | Reject a request: `{ note }` |
+
+For AI agents, with a token instead of a session, under `/api/agent/v1` (the same as tools in MCP at `/api/agent/mcp`):
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/`                       | What the token can do, and its limits |
+| GET    | `/firewalls`              | Firewalls it can see |
+| GET    | `/policies?firewall=&vdom=&text=&offset=&limit=` | Policies in the newest backup |
+| GET    | `/findings?firewall=&severity=` | Security findings and how to fix them |
+| GET    | `/find-ip?firewall=&ip=&broader=true` | Where an IP is configured |
+| GET    | `/objects?firewall=&vdom=&type=&text=` | Objects on the firewall, read live |
+| POST   | `/checks`                 | What a change would do: `{ type, mode: "create"\|"update"\|"append", data, objects, targets }`. Stores nothing |
+| POST   | `/requests`               | Ask for it: the same with `reason` and `ticket`. `202` when it waits for an admin, `422` when the safety rules refuse it |
+| GET    | `/requests`, `/requests/:id` | Its own requests and their results |
+| POST   | `/requests/:id/cancel`    | Withdraw one |
+| GET    | `/openapi.json`           | Description of all this |
+
 Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servicegrps`, `routepolicies`, `phase1`, `phase2`,
 `vips`, `ippools`, `sslvpn`. Correlation (`xref`) works for `policies`, `routepolicies`,
 `addresses`, `addrgrps`, `services`, `servicegrps`, `vips` and `ippools`; references are stored in `object_refs`.
@@ -962,6 +1025,10 @@ Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servic
   can change firewall policies and create, change or delete administrators and API administrators. Pushing also needs a
   **read-write** API profile; limit it to Firewall configuration (and the VDOMs you manage), add
   System only if you manage administrators here, or keep read-only firewalls for backups only.
+- **AI agents** have their own API and their own tokens; a token doesn't work anywhere else, and a session doesn't work there.
+  Tokens are kept as hashes, expire, and stop working when their creator is no longer an admin. An agent gets 60 calls per minute,
+  10 of them reading from firewalls, and 20 waiting requests. Approving asks for the password again, so that a program that
+  controls an admin's browser can't do it alone. What an agent reads (policies, addresses, findings) goes to whoever runs its AI model.
 - Backups contain the full configuration. `data/` and `backups/` are set to mode
   `0700`, files to `0600`, and both are git-ignored. Treat them as secrets.
 - Leave **Verify TLS cert** on wherever the firewall has a trusted certificate.

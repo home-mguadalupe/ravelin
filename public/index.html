@@ -252,6 +252,27 @@
   }
   a.pill:hover { text-decoration:underline; }
   .fwname { min-width:150px; }
+  /* AI agents: a request, with what it does on each firewall */
+  .agreq { border:1px solid var(--line); border-radius:var(--radius); margin:0 0 14px; padding:16px 18px; }
+  .agreq h4 { margin:0; font-size:15.5px; overflow-wrap:anywhere; }
+  .agreq h5 { margin:16px 0 6px; font-size:13.5px; }
+  .agreq blockquote { margin:12px 0 0; padding:2px 0 2px 12px; border-left:2px solid var(--line-strong); white-space:pre-line; overflow-wrap:anywhere; max-width:78ch; }
+  .agreq ul { margin:8px 0 0; padding-left:18px; }
+  .agreq .kv { margin:6px 0 0; }
+  .agreq .formbtns { margin-top:16px; flex-wrap:wrap; }
+  .agreq [name=note] { flex:1 1 220px; max-width:360px; }
+  .agreq del { color:var(--muted); }
+  .agwarn li::marker { color:var(--warn); }
+  .agfws { grid-column:1 / -1; margin:0; padding:0; border:none; }
+  .agfws legend { padding:0; font-size:12.5px; font-weight:500; color:var(--muted); }
+  .agfws > div { display:flex; flex-wrap:wrap; gap:0 20px; max-height:200px; overflow-y:auto; }
+  #agForm select { min-width:0; width:100%; }
+  #agForm { margin-bottom:18px; }
+  .agreq details { margin-top:8px; }
+  #agLog td:nth-child(-n+2) { white-space:nowrap; }
+  #agToken { margin:14px 0; padding:14px 16px; border-radius:var(--radius); background:var(--ok-soft); }
+  #agToken code { display:block; margin:8px 0; overflow-wrap:anywhere; user-select:all; }
+  #agToken p { margin:0 0 6px; }
   /* add firewall: connection fields, then the proxy on a row of its own, then the buttons */
   #addForm { grid-template-columns:minmax(0, 1fr); gap:14px; max-width:760px; }
   #addForm .check { justify-self:start; }
@@ -1070,6 +1091,7 @@
     <h3 class="admin-only">Administration</h3>
     <a href="#push" data-view="push" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5M5 3h14"/></svg>Push</a>
     <a href="#playbooks" data-view="playbooks" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9.5 8.5H15M9.5 12H15M9.5 15.5H13"/></svg>Playbooks</a>
+    <a href="#agents" data-view="agents" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM12 9V5M9.5 13v2M14.5 13v2M3 13v2M21 13v2"/></svg>AI agents<span class="count" id="agCount" title="Requests waiting for you" hidden></span></a>
     <a href="#users" data-view="users" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2 .8 3 2.8 3 5.5"/></svg>Users</a>
     <a href="#webaddress" data-view="webaddress" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10.5h12V20H6zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14v2.5"/></svg>Web address</a>
   </nav>
@@ -1701,6 +1723,53 @@
   </section>
 </div>
 
+<div class="view" data-view="agents" hidden>
+  <section aria-labelledby="agTitle">
+    <div class="page-head">
+      <div>
+        <h2 id="agTitle">AI agents</h2>
+        <div class="sub">An agent can read what you allow and ask for changes. Nothing reaches a firewall until you approve it here.</div>
+      </div>
+      <div class="btns"><button type="button" id="agReload">Refresh</button><button type="button" id="agPause"></button></div>
+    </div>
+    <div class="msg" id="agMsg" role="status" aria-live="polite"></div>
+    <h3>Waiting for you</h3>
+    <div id="agPending"></div>
+  </section>
+  <section aria-labelledby="agTokTitle">
+    <h2 id="agTokTitle">Tokens</h2>
+    <div class="sub">Give each agent its own token, with only the firewalls it needs.</div>
+    <form id="agForm" autocomplete="off">
+      <label>Name<input name="name" required maxlength="40" spellcheck="false" placeholder="Network assistant"></label>
+      <label>Access<select name="access"></select></label>
+      <label>Valid for (days)<input name="days" type="number" min="1" max="90" value="30" required></label>
+      <fieldset class="agfws"><legend>Firewalls it can see</legend><div id="agFws"></div></fieldset>
+      <div class="formbtns"><button type="submit" class="primary">Create token</button></div>
+    </form>
+    <div id="agToken" hidden></div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th scope="col">Agent</th><th scope="col">Access</th><th scope="col">Firewalls</th><th scope="col">Status</th><th scope="col">Last used</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody id="agBody"></tbody>
+      </table>
+    </div>
+  </section>
+  <section aria-labelledby="agOldTitle">
+    <h2 id="agOldTitle">Decided requests</h2>
+    <div id="agOld"></div>
+  </section>
+  <section aria-labelledby="agLogTitle">
+    <h2 id="agLogTitle">Activity</h2>
+    <div class="sub">The last 100 calls. The whole log is in <code>data/agent-log.jsonl</code>.</div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th scope="col">When</th><th scope="col">Agent</th><th scope="col">Call</th><th scope="col">Outcome</th></tr></thead>
+        <tbody id="agLog"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
 <div class="view" data-view="users" hidden>
   <section aria-labelledby="usTitle">
     <div class="page-head">
@@ -1871,6 +1940,15 @@
     </div>
   </form>
 </dialog>
+<dialog class="confirm" id="agDlg" aria-labelledby="agDlgT" aria-describedby="agDlgText">
+  <h2 id="agDlgT">Approve this change?</h2>
+  <p id="agDlgText"></p>
+  <form class="stack" id="agOk" autocomplete="off">
+    <label>Your password<input name="password" type="password" required autocomplete="off"></label>
+    <div class="msg" id="agDlgMsg" role="alert"></div>
+    <div class="formbtns"><button type="button" id="agCancel">Cancel</button><button type="submit" class="primary">Approve and apply</button></div>
+  </form>
+</dialog>
 <dialog class="confirm" id="confirmDlg" aria-labelledby="cfTitle" aria-describedby="cfBody" closedby="any">
   <h2 id="cfTitle"></h2>
   <p id="cfBody"></p>
@@ -2035,8 +2113,8 @@ syncThemeBtn();
 // ---------- routing ----------
 // The hash holds the view plus its state, e.g. #inventory?dev=2&sec=vips&q=10.1
 // so links can be shared and the back button works.
-const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'playbooks', 'users', 'webaddress'];
-const ADMIN_VIEWS = ['push', 'playbooks', 'users', 'webaddress'];
+const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'playbooks', 'agents', 'users', 'webaddress'];
+const ADMIN_VIEWS = ['push', 'playbooks', 'agents', 'users', 'webaddress'];
 const route = () => {
   const [view, qs] = location.hash.slice(1).split('?');
   const ok = VIEWS.includes(view) && (me.role === 'admin' || !ADMIN_VIEWS.includes(view));
@@ -2060,20 +2138,21 @@ function showView() {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  const VIEW_TITLE = { iplookup: 'IP lookup', plan: 'Action plan', cves: 'CVEs', webaddress: 'Web address' };
+  const VIEW_TITLE = { iplookup: 'IP lookup', plan: 'Action plan', cves: 'CVEs', webaddress: 'Web address', agents: 'AI agents' };
   const title = VIEW_TITLE[view] || view[0].toUpperCase() + view.slice(1);
   document.title = `${title} · Ravelin`;
   $('#viewTitle').textContent = title;
   if ($('#navMore a[aria-current]')) $('#navMore').open = true;
   if ($('#sidemenu').open) $('#sidemenu').close();
   // Inventory tables and search results need more room.
-  $('main').classList.toggle('wide', !['overview', 'firewalls', 'push', 'playbooks', 'users', 'webaddress'].includes(view));
+  $('main').classList.toggle('wide', !['overview', 'firewalls', 'push', 'playbooks', 'agents', 'users', 'webaddress'].includes(view));
   if (view === 'overview') applyOverview();
   if (view === 'inventory') applyInvState(params);
   if (view === 'backups') { applySearchState(params); loadCleanup(); }
   if (view === 'push') loadPushHistory();
   if (view === 'playbooks') applyPbState(params);
   if (view === 'users') loadUsers();
+  if (view === 'agents') loadAgents();
   if (view === 'webaddress') loadWebAddress();
   if (view === 'iplookup') applyIpState(params);
   if (view === 'plan') applyPlanState(params);
@@ -2240,6 +2319,154 @@ $('#usBody').onclick = async (e) => {
       $('#usMsg').className = 'msg'; $('#usMsg').textContent = '';
       await loadUsers();
     } catch (err) { setMsg($('#usMsg'), false, esc(err.message)); }
+  });
+};
+
+// ---------- AI agents ----------
+const ag = { data: null, firewalls: [], approving: null };
+const AG_STATUS = { pending: ['warn', 'Waiting'], running: ['info', 'Being applied'], done: ['ok', 'Done'], failed: ['err', 'Failed'],
+  rejected: ['err', 'Rejected'], cancelled: ['', 'Cancelled'], expired: ['', 'Expired'] };
+const agPill = (st) => `<span class="pill ${AG_STATUS[st][0]}">${AG_STATUS[st][1]}</span>`;
+const agTypes = { address: 'address', addrgrp: 'address group', service: 'service', servicegrp: 'service group', schedule: 'schedule', schedonce: 'one-time schedule', policy: 'policy' };
+const agTitle = (r) => `${{ create: 'Create', update: 'Change', append: 'Add to' }[r.op.mode]} ${agTypes[r.op.type]} ${r.op.data.name ? `“${r.op.data.name}”` : 'without a name'}`;
+const agValue = (v) => esc(Array.isArray(v) ? v.join(', ') : v) || '<span class="muted">empty</span>';
+const agList = (list, cls = '') => (list.length ? `<ul class="${cls}">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+
+async function loadAgents() {
+  try {
+    [ag.data, ag.firewalls] = await Promise.all([api('GET', '/api/agents'), api('GET', '/api/firewalls')]);
+  } catch (err) { return setMsg($('#agMsg'), false, esc(err.message)); }
+  renderAgents();
+}
+
+function agRequest(r) {
+  const res = (t) => r.results?.find((x) => x.firewall === t.firewall && x.vdom === t.vdom);
+  return `<article class="agreq" data-id="${esc(r.id)}">
+    <h4>${esc(agTitle(r))}</h4>
+    <div class="muted">${r.status === 'pending' ? '' : `${agPill(r.status)} `}Asked for by ${esc(r.agent)}, <span title="${esc(fmtDate(r.at))}">${ago(r.at)}</span>${r.ticket ? ` · ticket ${esc(r.ticket)}` : ''}${
+      r.decidedBy ? ` · decided by ${esc(r.decidedBy)}` : ''}${r.status === 'pending' ? ` · expires ${esc(fmtShort(r.expiresAt))}` : ''}</div>
+    ${r.note ? `<p>${esc(r.note)}</p>` : ''}
+    <blockquote><span class="muted">The agent's reason:</span>
+${esc(r.reason)}</blockquote>
+    ${r.targets.map((t) => `<h5>${esc(t.name)} · VDOM ${esc(t.vdom)}${t.action === 'same' ? ' · already like this' : ''}</h5>
+      ${res(t) ? `<div class="${res(t).ok ? 'ok' : 'err'}">${res(t).ok ? `Applied and checked${res(t).note ? `: ${esc(res(t).note)}` : ''}` : esc(res(t).error)}${res(t).skipped ? '' : ` <span class="muted">Backup before it: ${esc(res(t).backup)}</span>`}</div>` : ''}
+      ${agList(t.blocked, 'err')}
+      ${agList(t.warnings, 'agwarn')}
+      <dl class="kv">${t.objects.map((o) => `<dt>${esc(agTypes[o.type])}</dt><dd>${esc(o.name)} (${o.action === 'create' ? 'new' : 'already there'}) · ${esc(o.settings.join(' · '))}</dd>`).join('')}${
+        t.changes.map((c) => `<dt>${esc(c.field)}</dt><dd>${'from' in c ? `<del>${agValue(c.from)}</del> → ` : ''}${agValue(c.to)}</dd>`).join('')}</dl>
+      ${t.meaning ? `<details ${r.status === 'pending' ? 'open' : ''}><summary>What the names stand for</summary><dl class="kv">${Object.entries(t.meaning).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${agValue(v)}</dd>`).join('')}</dl></details>` : ''}
+      ${t.usedBy.length ? `<details><summary>Policies that use it (${t.usedBy.length})</summary><ul>${t.usedBy.map((p) => `<li>${esc(p.id)} ${esc(p.name)} (${esc(p.action)}${p.enabled ? '' : ', off'})</li>`).join('')}</ul></details>` : ''}`).join('')}
+    ${r.status === 'pending' ? `<div class="formbtns"><button type="button" class="primary" data-act="approve" ${ag.data.pushEnabled && !ag.data.paused && !r.targets.some((t) => t.blocked.length) ? '' : 'disabled'}>Approve…</button><button type="button" data-act="reject">Reject</button><input name="note" maxlength="500" placeholder="Why not, for the agent (optional)" aria-label="Why it is rejected"></div>` : ''}
+  </article>`;
+}
+
+function renderAgents() {
+  const d = ag.data;
+  const waiting = d.requests.filter((r) => r.status === 'pending' || r.status === 'running');
+  $('#agCount').hidden = !waiting.length;
+  $('#agCount').textContent = waiting.length;
+  $('#agPause').textContent = d.paused ? 'Resume agents' : 'Pause all agents';
+  $('#agPause').className = d.paused ? 'primary' : 'danger';
+  $('#agPending').innerHTML = (d.paused ? '<p class="err">Agents are paused: none gets an answer and nothing can be approved.</p>' : '')
+    + (d.pushEnabled ? '' : '<p class="muted">Approving is off: start the server with ENABLE_PUSH=1.</p>')
+    + (waiting.map(agRequest).join('') || '<p class="muted">No requests.</p>');
+  const old = d.requests.filter((r) => !waiting.includes(r));
+  $('#agOld').innerHTML = old.map((r) => `<details><summary>${agPill(r.status)} ${esc(agTitle(r))} <span class="muted">${esc(r.agent)}, ${ago(r.at)}</span></summary>${agRequest(r)}</details>`).join('') || '<p class="muted">None yet.</p>';
+
+  const f = $('#agForm');
+  if (!f.access.options.length) f.access.innerHTML = Object.entries(d.access).map(([k, a]) => `<option value="${esc(k)}">${esc(a.label)}</option>`).join('');
+  const ticked = new Set([...f.querySelectorAll('[name=fw]:checked')].map((x) => x.value));
+  $('#agFws').innerHTML = ag.firewalls.map((x) => `<label class="check"><input type="checkbox" name="fw" value="${esc(x.id)}" ${ticked.has(x.id) ? 'checked' : ''}>${esc(x.name)}</label>`).join('') || '<span class="muted">Add a firewall first.</span>';
+
+  const nameOf = (id) => ag.firewalls.find((x) => x.id === id)?.name || 'removed';
+  $('#agBody').innerHTML = d.agents.map((a) => `<tr data-id="${esc(a.id)}">
+      <td class="fwname"><b>${esc(a.name)}</b><div class="muted">by ${esc(a.createdBy)}</div></td>
+      <td>${esc(d.access[a.access].label)}</td>
+      <td>${esc(a.firewalls.map(nameOf).join(', '))}</td>
+      <td>${a.revokedAt ? '<span class="pill">Revoked</span>' : a.expired ? '<span class="pill err">Expired</span>' : `<span class="pill ok">Until ${esc(new Date(a.expiresAt).toLocaleDateString())}</span>`}</td>
+      <td>${a.lastUsedAt ? `<span title="${esc(fmtDate(a.lastUsedAt))}">${ago(a.lastUsedAt)}</span>` : '<span class="muted">never</span>'}</td>
+      <td class="actions">${a.revokedAt ? '' : `<button class="small danger" data-act="revoke" aria-label="Revoke ${esc(a.name)}">Revoke</button>`}</td>
+    </tr>`).join('') || '<tr><td colspan="6" class="empty">No agents yet.</td></tr>';
+  $('#agLog').innerHTML = d.log.map((l) => `<tr><td title="${esc(fmtDate(l.at))}">${ago(l.at)}</td><td>${esc(l.agent || '')}</td>
+      <td>${esc(l.call)}${l.args && l.args !== '{}' ? `<div class="mono muted">${esc(l.args.slice(0, 160))}</div>` : ''}</td>
+      <td class="${l.ok === false ? 'err' : ''}">${esc(l.outcome || '')}${l.by ? ` <span class="muted">by ${esc(l.by)}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nothing yet.</td></tr>';
+}
+
+$('#agReload').onclick = (e) => busy(e.target, loadAgents);
+
+// No question first: stopping has to be quick. Resuming asks.
+$('#agPause').onclick = async (e) => {
+  const paused = !ag.data.paused;
+  if (!paused && !await ask({ title: 'Resume all agents?', body: 'Their tokens work again.', ok: 'Resume' })) return;
+  busy(e.target, async () => {
+    try { await api('PUT', '/api/agents/paused', { paused }); await loadAgents(); } catch (err) { setMsg($('#agMsg'), false, esc(err.message)); }
+  });
+};
+
+$('#agForm').onsubmit = (e) => {
+  e.preventDefault();
+  const f = e.target;
+  return busy(e.submitter, async () => {
+    try {
+      const r = await api('POST', '/api/agents', { name: f.elements.name.value, access: f.access.value, days: Number(f.days.value),
+        firewalls: [...f.querySelectorAll('[name=fw]:checked')].map((x) => x.value) });
+      f.reset();
+      $('#agMsg').className = 'msg'; $('#agMsg').textContent = '';
+      $('#agToken').hidden = false;
+      $('#agToken').innerHTML = `<p><b>Token of ${esc(r.agent.name)}.</b> Copy it now: it is not shown again.</p><code>${esc(r.token)}</code>
+        <p>MCP address:</p><code>${esc(location.origin)}/api/agent/mcp</code><p>REST:</p><code>${esc(location.origin)}/api/agent/v1/openapi.json</code>
+        <p>Both take it in the header <span class="mono">Authorization: Bearer …</span></p><button type="button" class="small">I have copied it</button>`;
+      await loadAgents();
+    } catch (err) { setMsg($('#agMsg'), false, esc(err.message)); $('#agMsg').scrollIntoView({ block: 'center' }); }
+  });
+};
+$('#agToken').onclick = (e) => { if (e.target.closest('button')) { $('#agToken').hidden = true; $('#agToken').innerHTML = ''; } };
+
+$('#agBody').onclick = async (e) => {
+  const btn = e.target.closest('[data-act=revoke]');
+  if (!btn) return;
+  const a = ag.data.agents.find((x) => x.id === btn.closest('tr').dataset.id);
+  if (!await ask({ title: `Revoke ${a.name}?`, body: 'Its token stops working at once and its waiting requests are cancelled.', ok: 'Revoke', danger: true })) return;
+  busy(btn, async () => {
+    try { await api('DELETE', `/api/agents/${a.id}`); await loadAgents(); } catch (err) { setMsg($('#agMsg'), false, esc(err.message)); }
+  });
+};
+
+$('#agPending').onclick = async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const r = ag.data.requests.find((x) => x.id === btn.closest('article').dataset.id);
+  if (btn.dataset.act === 'approve') {
+    // The digest of what is on the screen now, not of what a reload may bring.
+    ag.approving = { id: r.id, digest: r.digest };
+    $('#agOk').reset();
+    $('#agDlgMsg').textContent = '';
+    $('#agDlgText').textContent = `${agTitle(r)} on ${r.targets.map((t) => `${t.name} (${t.vdom})`).join(', ')}.\nRavelin makes a backup first, then goes one firewall at a time and stops at the first failure.`;
+    $('#agDlg').showModal();
+    return $('#agOk').password.focus();
+  }
+  const note = btn.closest('article').querySelector('[name=note]').value;
+  if (!await ask({ title: 'Reject this request?', body: agTitle(r), ok: 'Reject', danger: true })) return;
+  busy(btn, async () => {
+    try { await api('POST', `/api/agents/requests/${r.id}/reject`, { note }); await loadAgents(); } catch (err) { setMsg($('#agMsg'), false, esc(err.message)); }
+  });
+};
+$('#agCancel').onclick = () => $('#agDlg').close();
+$('#agOk').onsubmit = (e) => {
+  e.preventDefault();
+  const f = e.target;
+  return busy(e.submitter, async () => {
+    const { id, digest } = ag.approving;
+    try {
+      const r = await api('POST', `/api/agents/requests/${id}/approve`, { digest, password: f.password.value });
+      $('#agDlg').close();
+      setMsg($('#agMsg'), r.status === 'done', r.status === 'done' ? `Done: ${esc(agTitle(r))}.` : `It did not work everywhere: ${esc(r.results.find((x) => !x.ok).error)}`);
+      await loadAgents();
+    } catch (err) {
+      f.password.value = '';
+      setMsg($('#agDlgMsg'), false, esc(err.message));
+      loadAgents();
+    }
   });
 };
 
@@ -7963,7 +8190,7 @@ loadMe().then(() => {
   showView();
   loadSaved();
   loadFirewalls();
-  if (me.role === 'admin') loadPushStatus();
+  if (me.role === 'admin') { loadPushStatus(); if (route().view !== 'agents') loadAgents(); }
   // Views that show the inventory or the backups need a second pass; Overview loads its own data.
   loadInventory().then(loadBackups).then(() => { if (route().view !== 'overview') showView(); });
   loadAudit().catch(() => {});
