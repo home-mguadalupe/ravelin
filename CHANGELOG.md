@@ -10,6 +10,8 @@
   stops at the first failure and reads the change back.
 - **Pause all agents** stops them all at once. Every call is logged in `data/agent-log.jsonl`.
 - New: `/api/agent/v1/…` (REST), `/api/agent/mcp` (MCP) and `/api/agents`. `npm test` runs the first tests.
+- The README tells how to connect Claude Code, Hermes and other MCP clients, and the limits of a token.
+- Tests that play a hostile agent (`test/redteam.test.js`).
 
 ## 2026-12-24 — Policies: export to CSV
 
