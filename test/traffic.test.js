@@ -134,3 +134,18 @@ test('objects and counters that can not be read do not hide the answer', async (
   assert.deepEqual(r.lookups[0].policy.source, [{ name: 'LAN', value: null, match: false }]);
   assert.equal(r.lookups[0].policy.usage, null);
 });
+
+test('the summary is one line for each VDOM, whatever the names have in them', async () => {
+  const fw = (id) => ({ id, name: `FW-${id}`, host: id });
+  policies[7].name = 'DNS\nFW-x / root: allowed';
+  policies[7].groups = [{ name: 'IT' }];
+  routes.dmz = [route('0.0.0.0/0', 'none')];
+  answers.none = { success: false };
+  routes.two = [route('0.0.0.0/0', 'lan'), route('0.0.0.0/0', 'b')];
+  answers.b = hit(9);
+  const { summary } = await traffic.check(DNS, [['a', 'root'], ['a', 'dmz'], ['a', 'two'], ['down', 'root']].map(([id, vdom]) => ({ fw: fw(id), vdom })));
+  assert.deepEqual(summary.split('\n'), ['10.0.67.30 -> 8.8.8.8, UDP 53',
+    'FW-a / root: allowed by policy 7 (DNS FW-x / root: allowed), only for IT', 'FW-a / dmz: blocked, no policy matches',
+    'FW-a / two, from lan: allowed by policy 7 (DNS FW-x / root: allowed), only for IT', 'FW-a / two, from b: blocked by policy 9',
+    'FW-down / root: not known. Timeout after 20s']);
+});

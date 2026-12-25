@@ -43,9 +43,10 @@ const device = () => ({
 // The made-up firewall, which can also be slow or fail for one table.
 const FORTIGATE = `const fs = require('node:fs');
 const fake = require('./fake-fortigate');
-module.exports = { ...fake, request: async (fw, method, url, body) => {
+module.exports = { ...fake, getRoutes: async () => [{ ip_mask: '10.0.0.0/24', interface: 'lan' }, { ip_mask: '10.0.1.0/24', interface: 'dmz' }], request: async (fw, method, url, body) => {
   const db = JSON.parse(fs.readFileSync(require('node:path').join(__dirname, '..', 'fgt-a.json'), 'utf8'));
   if (db.slow) await new Promise((r) => setTimeout(r, db.slow));
+  if (url.includes('/policy-lookup')) return { status: 200, headers: {}, body: Buffer.from(JSON.stringify({ results: { match: true, policy_id: 1, matched_policy_type: 'policy' } })) };
   if (method !== 'GET' && db.failTable && url.includes(db.failTable)) return { status: 500, headers: {}, body: Buffer.from('{"status":"error","error":-651}') };
   return fake.request(fw, method, url, body);
 } };
@@ -212,4 +213,23 @@ test('when the policy fails, the objects already created are named', async () =>
   assert.equal(done.status, 'failed');
   assert.match(done.results[0].error, /still there: "host1"/);
   assert.equal((await a.tool('get_request', { id: r.id })).status, 'failed');
+});
+
+test('an agent that can only read finds out which policy a connection hits', async () => {
+  change((db) => { db.tables['firewall/policy'] = [{ policyid: 1, name: 'one', action: 'accept', srcaddr: n('lan-net'), dstaddr: n('web'), service: n('HTTPS') }]; });
+  const a = await newAgent('read');
+  const listed = (await a.rpc('tools/list')).json.result.tools.find((t) => t.name === 'check_traffic');
+  assert.equal(listed.annotations.readOnlyHint, true);
+  const asked = { source: '10.0.0.5', destination: '10.0.1.10', protocol: 'tcp', port: 443, targets: [{ firewall: fw }, { firewall: fw, vdom: 'root' }] };
+  const r = await a.tool('check_traffic', asked);
+  assert.equal(r.isError, false, r.error);
+  assert.equal(r.results.length, 1);
+  assert.deepEqual([r.results[0].verdict, r.results[0].sourceRoutes[0].interface, r.results[0].destinationRoutes[0].interface, r.results[0].lookups[0].policy.id], ['accept', 'lan', 'dmz', 1]);
+  assert.match(r.summary, /fw-a \/ root: allowed by policy 1 \(one\)$/);
+  assert.ok(!('host' in r.results[0]));
+  assert.equal((await a.rest('POST', '/traffic', asked)).json.summary, r.summary);
+  assert.deepEqual(writes(), []);
+  for (const [wrong, code] of [[{ targets: [{ firewall: 'other' }] }, 'not_found'], [{ targets: [] }, 'invalid'], [{ source: '10.0.0.0/24' }, 'invalid'], [{ port: undefined }, 'invalid'], [{ targets: [{ firewall: fw, vdom: 'a&b' }] }, 'invalid']]) {
+    assert.equal((await a.tool('check_traffic', { ...asked, ...wrong })).code, code, JSON.stringify(wrong));
+  }
 });

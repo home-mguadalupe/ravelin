@@ -392,6 +392,10 @@ firewall now: the objects with their addresses and ports, which of them **matche
 groups), the routes, NAT, schedule, log, hits, users and security profiles. Objects whose contents only the firewall knows,
 such as FQDNs, countries and threat feeds, are listed without saying whether they match.
 
+**Summary to paste**, below, has the answer as text, e.g. `FortiGate-60E / root: allowed by policy 1 (LAN to WAN)`, with a **Copy** button.
+
+[AI agents](#ai-agents) can ask the same with the tool `check_traffic`, for the firewalls of their token.
+
 - Nothing changes on the firewalls. The API admin needs read access to **Router** and **Firewall policies**.
 - Each VDOM is checked with the addresses you typed. If one before it does NAT, check the next one with the
   translated address.
@@ -834,7 +838,7 @@ These are refused before an admin sees them, whatever names are used:
 Never possible for an agent: deleting, administrators, API keys, external connectors, playbooks, downloading backups, and approving.
 Only firewall policies are looked at to see where an object is used, not VPNs or routing. A token is limited to firewalls, not to VDOMs.
 
-Limits: 60 calls a minute per token, 10 of them reading live from firewalls (checking and asking included); 10 targets and
+Limits: 60 calls a minute per token, 10 of them reading live from firewalls (checking traffic or a change, and asking, included); 10 targets and
 20 new objects per request; 20 waiting requests per token. A request nobody decides on expires after 24 hours. The last 500
 requests are kept, and the log starts a new file at 10 MB, keeping one old one. If `data/agents.json` is damaged, Ravelin keeps it
 as `agents.json.damaged-…` and starts with no agents, paused: make new tokens, then resume.
@@ -1038,6 +1042,7 @@ For AI agents, with a token instead of a session, under `/api/agent/v1` (the sam
 | GET    | `/findings?firewall=&severity=&offset=&limit=` | Security findings and how to fix them |
 | GET    | `/find-ip?firewall=&ip=&broader=true` | Where an IP is configured |
 | GET    | `/objects?firewall=&vdom=&type=&text=&offset=&limit=` | Objects on the firewall, read live |
+| POST   | `/traffic`                | Which policy a connection hits, asked live: `{ source, destination, protocol, port, targets: [{ firewall, vdom }] }`, at most 10 targets. Changes nothing |
 | POST   | `/checks`                 | What a change would do: `{ type, mode: "create"\|"update"\|"append", data, objects, targets }`. Stores nothing |
 | POST   | `/requests`               | Ask for it: the same with `reason` and `ticket`. `202` when it waits for an admin, `422` when the safety rules refuse it |
 | GET    | `/requests`, `/requests/:id` | Its own requests and their results |

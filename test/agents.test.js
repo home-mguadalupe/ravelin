@@ -103,7 +103,7 @@ test('a token works only in the agent API, and a session never does there', asyn
   }
   assert.equal((await admin('GET', '/api/agent/v1/')).status, 401);
   assert.equal((await asAgent(`${a.token.slice(0, -1)}${a.token.endsWith('A') ? 'B' : 'A'}`)('GET', '/api/agent/v1/')).status, 401);
-  assert.ok(!fs.readFileSync(path.join(dir, 'data', 'agents.json'), 'utf8').includes(a.token.split('_')[2]));
+  assert.ok(!fs.readFileSync(path.join(dir, 'data', 'agents.json'), 'utf8').includes(a.token.split('_').slice(2).join('_')));
 });
 
 test('a viewer sees nothing about agents', async () => {

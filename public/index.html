@@ -1882,7 +1882,10 @@
       </div>
     </form>
     <div id="trMsg" class="msg" role="status" aria-live="polite"></div>
-    <div class="trcards" id="trOut" hidden></div>
+    <div id="trOut" hidden>
+      <div class="trcards" id="trList"></div>
+      <div class="cli"><div><span>Summary to paste</span><span class="tip" role="status"></span><button type="button" class="primary small" id="trCopy">Copy</button></div><pre class="payload" id="trText" tabindex="0"></pre></div>
+    </div>
   </section>
 </div>
 
@@ -2783,7 +2786,7 @@ function renderAgents() {
 }
 
 const AG_CALLS = { about: 'Read what it can do', list_firewalls: 'Listed the firewalls', list_policies: 'Read policies', list_findings: 'Read security findings', find_ip: 'Looked for an IP address',
-  list_objects: 'Read objects', check_change: 'Tried out a change', request_change: 'Asked for a change', list_requests: 'Listed its requests', get_request: 'Looked at a request', cancel_request: 'Withdrew a request' };
+  list_objects: 'Read objects', check_traffic: 'Checked a connection', check_change: 'Tried out a change', request_change: 'Asked for a change', list_requests: 'Listed its requests', get_request: 'Looked at a request', cancel_request: 'Withdrew a request' };
 // The log cuts long arguments off: those are shown as they are.
 function agArgs(args) {
   if (!args || args === '{}') return '';
@@ -8689,6 +8692,7 @@ function trItem(x, l) {
   return full ? `<details class="tritem v-${cls}"><summary class="trrow">${row}<span class="trmore">Details</span></summary>${trDetails(x, p, from.slice(0, 1))}</details>`
     : `<div class="tritem v-${cls}"><div class="trrow">${row}</div></div>`;
 }
+$('#trCopy').onclick = (e) => agCopy(e.target);
 $('#trForm').onsubmit = (e) => {
   e.preventDefault();
   if (!tr.picked.size) return setMsg($('#trMsg'), false, 'Tick the VDOMs that the traffic goes through.');
@@ -8707,7 +8711,8 @@ $('#trForm').onsubmit = (e) => {
       $('#trMsg').className = 'msg';
       $('#trMsg').innerHTML = `<b>${ok === list.length ? `Allowed in ${list.length === 1 ? 'the VDOM' : `all ${list.length} VDOMs`}` : `Allowed in ${ok} of ${plural(list.length, 'VDOM')}${open ? `, ${open} without a clear answer` : ''}`}</b>: ${
         esc(source)} → ${esc(destination)}, ${protocol === 'icmp' ? 'ping' : `${protocol.toUpperCase()} ${port}`}. Asked at ${esc(new Date(d.checkedAt).toLocaleTimeString())}.`;
-      $('#trOut').innerHTML = list.flatMap((x) => (x.lookups.length ? x.lookups.map((l) => trItem(x, l)) : [trItem(x)])).join('');
+      $('#trText').textContent = d.summary;
+      $('#trList').innerHTML = list.flatMap((x) => (x.lookups.length ? x.lookups.map((l) => trItem(x, l)) : [trItem(x)])).join('');
       $('#trOut').hidden = false;
     } catch (err) {
       if (run === tr.run) setMsg($('#trMsg'), false, esc(err.message));

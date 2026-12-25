@@ -6,6 +6,8 @@
   in each one which policy allows or blocks it. The firewalls answer live; nothing changes on them.
 - One line for each VDOM. **Details** opens the policy: what its objects have and which one matches, routes, NAT, log,
   security profiles and use.
+- **Summary to paste**: the answer as text, with a button to copy it.
+- AI agents can ask the same: `check_traffic` in MCP, `POST /api/agent/v1/traffic` in REST. It only reads.
 
 ## 2026-12-25 — Overview starts with the firewalls and their VDOMs
 
