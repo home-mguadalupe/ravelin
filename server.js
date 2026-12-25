@@ -788,6 +788,10 @@ async function handle(req, res) {
     return send(res, 200, await inventory.listSnapshots());
   }
 
+  if (m === 'GET' && p === '/api/inventory/vdoms') {
+    return send(res, 200, await inventory.listVdoms(), req);
+  }
+
   // Correlation for one object: ?vdom=&name= (policy id / route seq for policies).
   match = p.match(/^\/api\/inventory\/snapshots\/(\d+)\/xref\/(\w+)$/);
   if (m === 'GET' && match) {

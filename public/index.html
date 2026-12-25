@@ -434,22 +434,68 @@
   .on small { max-width:44ch; font-size:13px; color:var(--muted); }
   .on button { height:34px; }
 
-  /* The inventory: each firewall with its VDOMs, every one a link to what it has. */
-  .invfw { min-width:0; font-size:13px; color:var(--muted); }
-  .invfw > a { display:inline-block; font-size:17px; font-weight:650; line-height:1.3; color:var(--fg); text-decoration:none; overflow-wrap:anywhere; }
-  .invfw > a:hover { text-decoration:underline; }
-  .invfw .has { display:flex; flex-wrap:wrap; gap:2px 14px; margin-top:6px; }
-  .invfw .has b { color:var(--fg); font-weight:600; font-variant-numeric:tabular-nums; }
-  .invfw .has a { color:inherit; }
-  .invfw .cats { margin-top:6px; }
-  #ovInv .on { padding-left:0; }
+  /* The inventory: a group per firewall, headed by its totals, and a row per VDOM. The whole row
+     opens the VDOM's policies; each number opens its own section. */
+  .page-head .ovtools { flex:0 1 400px; flex-wrap:nowrap; align-items:center; }
+  .ovtools .searchbox { flex:1; min-width:0; }
+  .ovtools .searchbox input { padding-right:34px; }
+  .ovtools .searchbox .hint { position:absolute; right:9px; top:50%; transform:translateY(-50%); pointer-events:none; }
+  .ovtools .searchbox input:not(:placeholder-shown) + .hint { display:none; }
+  .vdwrap { container:vdoms / inline-size; }
+  .vdtab { border-collapse:separate; border-spacing:0; }
+  .vdtab th, .vdtab td { padding:0 14px; height:42px; vertical-align:middle; font-variant-numeric:tabular-nums; }
+  .vdtab thead th:first-child { width:180px; } /* the same while searching */
+  .vdtab .n { width:1%; text-align:right; }
+  .vdtab thead th { position:sticky; top:0; z-index:2; height:34px; background:var(--bg); }
+  .vdtab tbody tr:last-child > * { border-bottom:none; }
+  .vdtab tbody + tbody::before { content:""; display:block; height:24px; }
+  .vdtab .fwrow > * { height:58px; background:var(--surface-2); border-bottom:none; font-size:14px; color:var(--fg); }
+  .vdtab .fwrow > th { white-space:normal; font-weight:400; }
+  .vdtab .fwrow > :first-child { border-radius:var(--radius) 0 0 var(--radius); }
+  .vdtab .fwrow > :last-child { border-radius:0 var(--radius) var(--radius) 0; }
+  .vdtab .fwrow .name { margin-right:10px; font-size:16px; font-weight:660; }
+  .vdtab .fwrow .meta { color:var(--muted); font-size:13px; }
+  .vdtab .fwrow .meta .mono { font:inherit; }
+  .vdtab .fwrow .cats { margin-left:8px; }
+  .vdtab .fwrow .n a { font-weight:660; }
+  .vdtab a:not(.mono, .plain) { color:inherit; text-decoration:none; }
+  .vdtab a:not(.mono, .plain):hover { text-decoration:underline; }
+  .vdtab .vd { position:relative; }
+  .vdtab .vd > th { font-size:14.5px; font-weight:600; color:var(--fg); border-bottom-color:var(--line); }
+  .vdtab .vd > th a::after { content:""; position:absolute; inset:0; }
+  .vdtab .vd > th a:focus-visible { outline:none; }
+  .vdtab .vd > th a:focus-visible::after { outline:2px solid var(--focus); outline-offset:-2px; }
+  .vdtab .vd:hover > * { background:var(--accent-soft); }
+  .vdtab .vd .n a { position:relative; z-index:1; display:inline-block; margin:0 -14px; padding:10px 14px; }
+  .vdtab .nets { color:var(--muted); font-size:13px; }
+  .vdtab .nets span { display:inline-block; margin-right:14px; white-space:nowrap; }
+  .vdtab td.zero { color:color-mix(in oklab, var(--muted) 65%, var(--bg)); }
+  .vdtab .note { color:var(--muted); }
+  /* Narrow: a block per VDOM, each number with its own label. */
+  @container vdoms (max-width:700px) {
+    .vdtab, .vdtab tbody { display:block; }
+    .vdtab thead { display:none; }
+    .vdtab tr { display:flex; flex-wrap:wrap; gap:2px 16px; padding:12px 0; border-bottom:1px solid var(--line); }
+    .vdtab tr > .n, .vdtab tr > * { width:auto; height:auto; padding:0; border:none; }
+    .vdtab tr > th, .vdtab tr > .nets, .vdtab tr > .note { flex:1 0 100%; }
+    .vdtab .nets:empty, .vdtab .n.zero { display:none; }
+    .vdtab .fwrow { padding:12px; border:none; border-radius:var(--radius); background:var(--surface-2); }
+    .vdtab .fwrow > * { background:none; }
+    .vdtab .vd { padding:12px; }
+    .vdtab .vd:hover { background:var(--accent-soft); }
+    .vdtab tr > .n { font-size:13px; white-space:nowrap; }
+    .vdtab .n::after { content:" " attr(data-label); color:var(--muted); }
+    .vdtab .vd .n a { margin:0; padding:5px 0; }
+    .vdtab .fwrow .name { display:block; }
+    .vdtab tbody:last-child tr:last-child { border-bottom:none; }
+  }
 
   /* Problems, folded: the summary line says how many there are. */
   .ovhealth > summary { display:flex; align-items:center; gap:10px; min-height:32px; cursor:pointer; list-style:none; }
   .ovhealth > summary::-webkit-details-marker { display:none; }
   .ovhealth > summary::before { content:""; flex:none; width:8px; height:8px; margin:0 4px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
   .ovhealth[open] > summary::before { transform:rotate(45deg); }
-  .ovhealth > summary h2 { margin:0; }
+  .ovhealth > summary h2 { margin:0; font-size:16px; font-weight:600; }
   .ovhealth > summary:hover h2 { text-decoration:underline; text-underline-offset:3px; }
   .ovhealth > .sub { margin:8px 0 14px; font-size:13px; color:var(--muted); }
   .ovhealth > h3 { margin:28px 0 8px; font-size:16px; font-weight:650; }
@@ -569,6 +615,7 @@
   .ovtab td a.score:hover { text-decoration:none; }
   .ovtab td a.score:hover b { text-decoration:underline; }
   @media (max-width: 760px) {
+    .page-head .ovtools { flex:1 0 100%; }
     .probs > li { grid-template-columns:minmax(0, 1fr); }
     .on { padding-left:30px; }
   }
@@ -1237,11 +1284,18 @@
         <h2 id="ovTitle">Firewalls and VDOMs</h2>
         <div class="sub" id="ovSub"></div>
       </div>
-      <div class="btns"><button type="button" id="ovReload">Refresh</button></div>
+      <div class="btns ovtools">
+        <div class="searchbox" role="search"><input type="search" id="ovFind" placeholder="Find a VDOM, network or firewall" aria-label="Find a VDOM, network or firewall" autocomplete="off" spellcheck="false"><span class="hint" aria-hidden="true"><kbd>/</kbd></span></div>
+        <button type="button" id="ovReload">Refresh</button>
+      </div>
     </div>
     <div class="catbar" id="ovCats" role="group" aria-label="Filter by category" hidden></div>
     <div id="ovInvMsg" class="msg empty" role="status">Loading the inventory…</div>
-    <ul class="probs" id="ovInv" aria-labelledby="ovTitle" hidden></ul>
+    <div class="vdwrap" id="ovInv" hidden>
+      <table class="vdtab" aria-labelledby="ovTitle">
+        <thead><tr><th scope="col">VDOM</th><th scope="col">Networks</th><th scope="col" class="n">Policies</th><th scope="col" class="n">Interfaces</th><th scope="col" class="n">Addresses</th><th scope="col" class="n">VIPs</th><th scope="col" class="n">IPsec</th></tr></thead>
+      </table>
+    </div>
   </section>
   <section aria-label="Problems">
     <div id="ovMsg" class="msg empty" role="status" aria-live="polite"></div>
@@ -2382,8 +2436,8 @@ $('#nav').addEventListener('click', (e) => { if (e.target.closest('a')) $('#side
 // "/" focuses the search box of the current view, Esc clears it.
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    const box = { backups: '#srQ', inventory: '#invSearch', iplookup: '#ipRows input[type=search]', security: '#secQ', cves: '#cveQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
-    if (box) { e.preventDefault(); $(box).focus(); $(box).select(); }
+    const box = { overview: '#ovFind', backups: '#srQ', inventory: '#invSearch', iplookup: '#ipRows input[type=search]', security: '#secQ', cves: '#cveQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
+    if (box && $(box)?.checkVisibility?.() !== false) { e.preventDefault(); $(box).focus(); $(box).select(); }
   }
   if (e.key === 'Escape' && e.target.type === 'search' && e.target.value) {
     e.target.value = '';
@@ -3705,6 +3759,7 @@ $('#srResults').onclick = (e) => {
 const inv = {
   enabled: false, snapshots: [], devices: [], selected: new Set(), snap: null, section: 'interfaces',
   rows: [], open: new Set(), sort: null, cache: new Map(), loadId: 0,
+  vdoms: new Map(), // "<snapshot>/<VDOM>" -> what it has, for the newest snapshots
   xref: new Map(),  // "<section>:<row key>" -> correlation data of an opened row
 };
 // Policies / addresses run to tens of thousands per firewall: only this many rows are drawn.
@@ -3928,7 +3983,10 @@ function invMessage(html) {
 // `ready`: what has to be there before the rows are drawn.
 async function loadInventory(ready) {
   try {
+    // Without the numbers of the VDOMs the rest still works.
+    const vdoms = api('GET', '/api/inventory/vdoms').catch(() => []);
     inv.snapshots = await api('GET', '/api/inventory/snapshots');
+    inv.vdoms = new Map((await vdoms).map((v) => [`${v.snapshot_id}/${v.name}`, v]));
     await ready;
     inv.enabled = true;
   } catch (err) {
@@ -8537,32 +8595,59 @@ let ovData = null;
 const SEV_LEVEL = { critical: 'err', high: 'err', medium: 'warn', low: 'info' };
 const WEEK_MS = 7 * 864e5;
 
-// Counts shown for each firewall: [inventory section, one, several]
-const OV_HAS = [['policies', 'policy', 'policies'], ['interfaces', 'interface', 'interfaces'], ['addresses', 'address', 'addresses'], ['vips', 'VIP', 'VIPs']];
+// The numbers of the table: [inventory section, label where there is no column header]
+const OV_HAS = [['policies', 'policies'], ['interfaces', 'interfaces'], ['addresses', 'addresses'], ['vips', 'VIPs'], ['phase1', 'IPsec']];
+const OV_NETS = 3; // networks shown per VDOM before "more"
 // Needs only the firewalls and the inventory, so it doesn't wait for the checks below it.
 function renderOvInv() {
-  if (!inv.loaded || !fws.list) return;
+  if (!inv.loaded) return;
   renderCatBar('ovCats', fws.list);
   const known = new Set(fws.list.map((f) => f.host));
-  const rows = [...fws.list.map((f) => ({ f, d: inv.devices.find((d) => d.snaps[0].host === f.host) })),
+  const all = [...fws.list.map((f) => ({ f, d: inv.devices.find((d) => d.snaps[0].host === f.host) })),
     ...inv.devices.filter((d) => !known.has(d.snaps[0].host)).map((d) => ({ d }))].filter((r) => catMatch('ovCats', r.f));
-  const vdomsOf = (d) => [...(d?.snaps[0].vdoms || [])].sort(byVdomName);
-  $('#ovInv').hidden = !inv.enabled || !rows.length;
-  if (inv.enabled) { $('#ovInvMsg').className = 'msg'; $('#ovInvMsg').textContent = ''; }
-  else setMsg($('#ovInvMsg'), false, esc(inv.error));
-  $('#ovSub').textContent = inv.enabled && rows.length
-    ? `${plural(rows.length, 'firewall')}, ${plural(rows.reduce((n, r) => n + vdomsOf(r.d).length, 0), 'VDOM')}. Click a VDOM to see its policies.` : '';
-  $('#ovInv').innerHTML = rows.map(({ f, d }) => {
-    if (!d) return `<li><div class="invfw"><a href="#firewalls">${esc(f.name)}</a><div>${esc(f.host)}</div>${catTags(f)}</div><div class="muted">Not in the inventory yet. Back it up to see its VDOMs.</div></li>`;
-    const s = d.snaps[0];
-    const link = (sec, vdom = '') => `#inventory?dev=${d.id}&sec=${sec}${vdom && `&vdom=${encodeURIComponent(vdom)}`}`;
+  const q = $('#ovFind').value.trim().toLowerCase();
+  const has = (...texts) => texts.some((t) => t?.toLowerCase().includes(q));
+  const rows = [];
+  for (const { f, d } of all) {
+    const s = d?.snaps[0];
     const name = f?.name || d.hostname;
-    return `<li><div class="invfw"><a href="${link('overview')}">${esc(name)}</a>
-        <div>${[esc(s.model || ''), s.fw_version ? `FortiOS ${esc(s.fw_version)}` : '', guiLink(s.host)].filter(Boolean).join(', ')}${f ? '' : ', not in the firewall list'}</div>
-        <div class="has">${OV_HAS.map(([sec, one, many]) => `<a href="${link(sec)}"><b>${s[sec]}</b> ${s[sec] === 1 ? one : many}</a>`).join('')}</div>${catTags(f)}</div>
-      <ul class="on" aria-label="VDOMs of ${esc(name)}">${vdomsOf(d).map((v) => `<li><a href="${esc(link('policies', v))}" title="Policies of ${esc(v)}"><span>${esc(v)}</span></a></li>`).join('')}</ul></li>`;
-  }).join('');
+    const vdoms = [...(s?.vdoms || [])].sort(byVdomName).map((v) => ({ v, x: inv.vdoms.get(`${s.id}/${v}`) }));
+    const shown = has(name, f?.host || s?.host, s?.model) ? vdoms : vdoms.filter(({ v, x }) => has(v, ...(x?.networks || [])));
+    if (shown.length || has(name, f?.host || s?.host)) rows.push({ f, d, s, name, shown });
+  }
+  $('.ovtools .searchbox').hidden = !inv.enabled || !all.length;
+  $('#ovInv').hidden = !inv.enabled || !rows.length;
+  if (!inv.enabled) setMsg($('#ovInvMsg'), false, esc(inv.error));
+  else {
+    $('#ovInvMsg').className = 'msg empty';
+    $('#ovInvMsg').textContent = q && !rows.length ? `No VDOM, network or firewall matches "${$('#ovFind').value.trim()}".` : '';
+  }
+  const n = rows.reduce((sum, r) => sum + r.shown.length, 0);
+  $('#ovSub').textContent = inv.enabled && all.length ? `${plural(n, 'VDOM')} on ${plural(rows.length, 'firewall')}` : '';
+
+  const link = (d, sec, vdom) => esc(`#inventory?dev=${d.id}&sec=${sec}${vdom === undefined ? '' : `&vdom=${encodeURIComponent(vdom)}`}`);
+  const nums = (d, x, what, vdom) => OV_HAS.map(([sec, label]) => `<td class="n${x?.[sec] ? '' : ' zero'}" data-label="${label}">${
+    !x ? '–' : x[sec] ? `<a href="${link(d, sec, vdom)}" title="${esc(`${label} of ${what}`)}">${x[sec].toLocaleString('en')}</a>` : 0}</td>`).join('');
+  $('#ovInv table').querySelectorAll('tbody').forEach((b) => b.remove());
+  $('#ovInv thead').insertAdjacentHTML('afterend', rows.map(({ f, d, s, name, shown }) => {
+    if (!d) return `<tbody><tr class="fwrow"><th scope="rowgroup" colspan="7"><a class="name" href="#firewalls">${esc(name)}</a><span class="meta">${esc(f.host)}</span>${catTags(f)}</th></tr>
+      <tr><td class="note" colspan="7">No backup in the inventory yet. Back it up in <a class="plain" href="#firewalls">Firewalls</a> to see its VDOMs.</td></tr></tbody>`;
+    const meta = [esc(s.model || ''), s.fw_version ? `FortiOS ${esc(s.fw_version)}` : '', guiLink(s.host), f ? '' : 'not in the firewall list'].filter(Boolean).join(', ');
+    return `<tbody><tr class="fwrow"><th scope="rowgroup" colspan="2"><a class="name" href="${link(d, 'policies')}">${esc(name)}</a><span class="meta">${meta}</span>${catTags(f)}</th>${nums(d, s, name)}</tr>${
+      shown.map(({ v, x }) => {
+        const nets = x?.networks || [];
+        // The ones searched for come first, or the match could be among those not shown.
+        const list = q ? [...nets].sort((a, b) => b.includes(q) - a.includes(q)) : nets;
+        return `<tr class="vd"><th scope="row"><a href="${link(d, 'policies', v)}">${esc(v)}</a></th><td class="nets">${list.slice(0, OV_NETS).map((t) => `<span>${esc(t)}</span>`).join('')}${
+          nets.length > OV_NETS ? `<span title="${esc(nets.join(', '))}">+${nets.length - OV_NETS} more</span>` : ''}</td>${nums(d, x, v, v)}</tr>`;
+      }).join('')}</tbody>`;
+  }).join(''));
 }
+$('#ovFind').oninput = renderOvInv;
+$('#ovFind').onkeydown = (e) => {
+  if (e.key !== 'Enter' || !e.target.value.trim()) return;
+  $('#ovInv .vd > th a')?.click();
+};
 
 async function applyOverview() {
   const seq = ++ovSeq;
