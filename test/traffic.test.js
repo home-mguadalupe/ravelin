@@ -1,0 +1,104 @@
+// Traffic check: the route to the source gives the interface, the firewall says which policy.
+const { test, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+
+// Stands in for the firewall before traffic.js loads it.
+const fortigate = require('../lib/fortigate');
+const route = (ip_mask, iface, more) => ({ ip_mask, interface: iface, gateway: '0.0.0.0', distance: 10, priority: 0, type: 'static', ...more });
+const ROUTES = [route('0.0.0.0/0', 'wan1', { gateway: '192.0.2.1' }), route('10.0.0.0/8', 'core'), route('10.0.67.0/24', 'lan', { type: 'connect', distance: 0 })];
+let routes, answers, policies, calls;
+fortigate.getRoutes = async (fw, vdom) => {
+  if (fw.id === 'down') throw new Error('Timeout after 20s');
+  return routes[vdom] || ROUTES;
+};
+fortigate.request = async (fw, method, url) => {
+  const u = new URL(url, 'http://x');
+  calls.push({ method, path: u.pathname, q: Object.fromEntries(u.searchParams) });
+  const reply = (status, results) => ({ status, body: Buffer.from(JSON.stringify({ results })) });
+  if (u.pathname.endsWith('/policy-lookup')) {
+    const a = answers[u.searchParams.get('srcintf')];
+    return typeof a === 'number' ? reply(a) : reply(200, a);
+  }
+  const p = policies[u.pathname.split('/').pop()];
+  return p ? reply(200, [p]) : reply(403);
+};
+const traffic = require('../lib/traffic');
+
+const DNS = { source: '10.0.67.30', destination: '8.8.8.8', protocol: 'udp', port: 53 };
+const one = async (body = DNS, vdom = 'root') => (await traffic.check(body, [{ fw: { id: 'a', name: 'FW-A', host: 'a' }, vdom }])).results[0];
+const hit = (id) => ({ match: true, policy_id: id, matched_policy_type: 'policy' });
+
+beforeEach(() => {
+  routes = {}; calls = [];
+  answers = { lan: hit(7) };
+  policies = { 7: { policyid: 7, name: 'DNS out', action: 'accept', nat: 'enable', srcintf: [{ name: 'lan' }], service: [{ name: 'DNS' }] }, 9: { policyid: 9, action: 'deny' } };
+});
+
+test('asks with the interface of the most specific route to the source', async () => {
+  const r = await one();
+  assert.equal(r.verdict, 'accept');
+  assert.deepEqual([r.lookups[0].interface, r.lookups[0].policy.id, r.lookups[0].policy.name, r.lookups[0].policy.nat], ['lan', 7, 'DNS out', true]);
+  assert.equal(r.destinationRoutes[0].interface, 'wan1');
+  assert.deepEqual(calls[0].q, { vdom: 'root', srcintf: 'lan', sourceip: '10.0.67.30', dest: '8.8.8.8', protocol: 'udp', sourceport: '50000', destport: '53' });
+  assert.ok(calls.every((c) => c.method === 'GET'), 'it only reads');
+});
+
+test('a deny policy, no policy, and policy 0', async () => {
+  answers.lan = hit(9);
+  assert.equal((await one()).verdict, 'deny');
+  for (const a of [{ success: false }, { match: false }, hit(0)]) {
+    answers.lan = a;
+    assert.equal((await one()).verdict, 'nomatch', JSON.stringify(a));
+  }
+});
+
+test('never says allowed without knowing', async () => {
+  for (const a of [{}, { match: true }, hit(8), { ...hit(7), matched_policy_type: 'proxy-policy' }]) {
+    answers.lan = a;
+    assert.equal((await one()).verdict, 'unknown', JSON.stringify(a));
+  }
+  for (const status of [401, 403, 404, 500]) {
+    answers.lan = status;
+    const r = await one();
+    assert.equal(r.verdict, 'error');
+    assert.match(r.error, new RegExp(status));
+  }
+});
+
+test('equal routes to the source are all asked, and may differ', async () => {
+  routes.root = [route('0.0.0.0/0', 'wan1'), route('10.0.0.0/8', 'a'), route('10.0.0.0/8', 'b'), route('10.0.0.0/8', 'c', { distance: 20 })];
+  answers = { a: hit(7), b: hit(9) };
+  const r = await one();
+  assert.equal(r.verdict, 'mixed');
+  assert.deepEqual(r.lookups.map((l) => [l.interface, l.verdict]), [['a', 'accept'], ['b', 'deny']]);
+});
+
+test('without a route there is no lookup', async () => {
+  routes.root = [route('10.0.0.0/8', 'lan')];
+  assert.match((await one()).note, /destination 8\.8\.8\.8/);
+  assert.match((await one({ ...DNS, source: '172.16.0.1', destination: '10.1.1.1' })).note, /source 172\.16\.0\.1/);
+  assert.equal(calls.length, 0);
+});
+
+test('one firewall that does not answer leaves the others, in the order asked', async () => {
+  const fw = (id) => ({ id, name: id, host: id });
+  const { results } = await traffic.check(DNS, [{ fw: fw('down'), vdom: 'root' }, { fw: fw('a'), vdom: 'x' }, { fw: fw('down'), vdom: 'y' }]);
+  assert.deepEqual(results.map((r) => [r.firewall, r.vdom, r.verdict]), [['down', 'root', 'error'], ['a', 'x', 'accept'], ['down', 'y', 'error']]);
+});
+
+test('ICMP is a ping, and IPv6 is asked as IPv6', async () => {
+  assert.equal((await one({ ...DNS, protocol: 'icmp', port: '' })).verdict, 'accept');
+  assert.equal(calls[0].q.icmptype, '8');
+  assert.ok(!('destport' in calls[0].q));
+  routes.root = [route('::/0', 'lan')];
+  calls = [];
+  await one({ source: '2001:db8::1', destination: '2001:db8:1::1', protocol: 'tcp', port: 443 });
+  assert.equal(calls[0].q.ipv6, 'true');
+});
+
+test('refuses what is not one connection', () => {
+  for (const wrong of [{ source: '10.0.67.0/24' }, { source: '' }, { source: '10.0.67.30:53' }, { source: 'fe80::1%lan' }, { destination: 'dns.google' }, { destination: '2001:db8::1' }, { protocol: 'gre' },
+    { port: '' }, { port: 0 }, { port: 70000 }, { port: '53&vdom=x' }]) {
+    assert.throws(() => traffic.parseTraffic({ ...DNS, ...wrong }), { status: 400 }, JSON.stringify(wrong));
+  }
+});

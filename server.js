@@ -20,6 +20,7 @@ const { auditFile, mitigationFor, policiesFor, findIp } = require('./lib/auditst
 const { parseConditions, parseFilters, allIps } = require('./lib/criteria');
 const { parseSkip } = require('./lib/ignore');
 const ipalongside = require('./lib/ipalongside');
+const traffic = require('./lib/traffic');
 const compliance = require('./lib/compliance');
 const cve = require('./lib/cve');
 const threatfeeds = require('./lib/threatfeeds');
@@ -762,6 +763,15 @@ async function handle(req, res) {
     if (!targets) return send(res, 404, { error: 'Firewall not found' });
     const wanted = new Map((Array.isArray(b.targets) ? b.targets : []).map((t) => [`${t?.firewall}|${t?.vdom || 'root'}`, Array.isArray(t?.places) ? t.places.map(String) : []]));
     return send(res, 200, await ipalongside.run(targets.map((t) => ({ ...t, vdom: push.vdomName(t.vdom), places: [...new Set(wanted.get(`${t.fw.id}|${t.vdom}`) || [])] })), b, user.name));
+  }
+
+  // Which policy a connection hits in each VDOM, asked live. Changes nothing. Body:
+  // { source, destination, protocol: tcp|udp|icmp, port, targets: [{ firewall: id, vdom }] }
+  if (m === 'POST' && p === '/api/traffic') {
+    const b = await readJson(req);
+    const targets = await pushTargets(b);
+    if (!targets) return send(res, 404, { error: 'Firewall not found' });
+    return send(res, 200, await traffic.check(b, targets));
   }
 
   if (p.startsWith('/api/inventory/') && !inventory) {

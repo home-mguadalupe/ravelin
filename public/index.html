@@ -407,6 +407,15 @@
   .vcfws { display:grid; gap:12px; max-height:min(380px, 45vh); overflow:auto; margin:0; padding:3px; list-style:none; }
   .vcfws b { display:block; margin-bottom:4px; font-size:13px; font-weight:600; overflow-wrap:anywhere; }
   .vcfws .hint2 { margin-top:4px; }
+  /* Traffic check */
+  #trForm { display:block; }
+  .trpick { padding:14px; border:1px solid var(--line); border-radius:var(--radius); }
+  .trhead { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:12px; }
+  .trhead input { width:min(280px, 100%); }
+  .trgo { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:14px 0; }
+  .trwrap { overflow-x:auto; }
+  .trwrap table { min-width:760px; }
+  .trwrap td small { display:block; margin-top:2px; color:var(--muted); font-size:12.5px; overflow-wrap:anywhere; }
   .vcon { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
   .vcon li { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
   .catadd label { flex:1; min-width:0; }
@@ -1162,6 +1171,7 @@
     <h3>Look up</h3>
     <a href="#inventory" data-view="inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Inventory<span class="count" id="invCount" hidden></span></a>
     <a href="#iplookup" data-view="iplookup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4 4"/></svg>IP lookup</a>
+    <a href="#traffic" data-view="traffic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5M16 12h5M18.5 9.5 21 12l-2.5 2.5M8 6h8v12H8z"/></svg>Traffic check</a>
     <a href="#backups" data-view="backups" class="viewer-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v4H4zM5.5 9v10h13V9M10 13h4"/></svg>Backup files</a>
     <h3>Assess</h3>
     <a href="#plan" data-view="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11.5 6.5H20M11.5 12.5H20M11.5 18.5H20"/></svg>Action plan<span class="count" id="planCount" hidden></span></a>
@@ -1802,6 +1812,45 @@
   </section>
 </div>
 
+<div class="view" data-view="traffic" hidden>
+  <section aria-labelledby="trTitle">
+    <div class="page-head">
+      <div>
+        <h2 id="trTitle">Traffic check</h2>
+        <div class="sub">Which policy allows or blocks a connection, in each VDOM it goes through. The firewalls answer live, and nothing changes on them.</div>
+      </div>
+    </div>
+    <form id="trForm">
+      <div class="toolbar">
+        <label>Source IP<input type="text" id="trSrc" class="mono" placeholder="10.0.67.30" autocomplete="off" spellcheck="false"></label>
+        <label>Destination IP<input type="text" id="trDst" class="mono" placeholder="8.8.8.8" autocomplete="off" spellcheck="false"></label>
+        <label class="narrow">Protocol<select id="trProto"><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">Ping</option></select></label>
+        <label class="narrow" id="trPortL">Port<input type="text" id="trPort" class="mono" inputmode="numeric" placeholder="443" autocomplete="off"></label>
+      </div>
+      <div class="trpick" role="group" aria-labelledby="trPickL">
+        <div class="trhead">
+          <b id="trPickL">VDOMs it goes through</b>
+          <input type="search" id="trFind" placeholder="Filter by firewall or VDOM…" aria-label="Filter by firewall or VDOM" autocomplete="off" spellcheck="false">
+          <div class="catbar" id="trCats" role="group" aria-label="Tick the VDOMs of a category"></div>
+        </div>
+        <ul class="vcfws" id="trFws" aria-label="VDOMs by firewall"></ul>
+      </div>
+      <div class="trgo">
+        <button type="submit" class="primary" id="trGo">Check</button>
+        <button type="button" class="ghost" id="trNone">Untick all</button>
+        <span class="muted" id="trN" role="status"></span>
+      </div>
+    </form>
+    <div id="trMsg" class="msg" role="status" aria-live="polite"></div>
+    <div class="trwrap" id="trOut" hidden>
+      <table aria-labelledby="trTitle">
+        <thead><tr><th scope="col">Firewall</th><th scope="col">VDOM</th><th scope="col">Result</th><th scope="col">Policy</th><th scope="col">Comes in</th><th scope="col">Goes out</th></tr></thead>
+        <tbody id="trBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
 <div class="view" data-view="agents" hidden>
   <section aria-labelledby="agTitle">
     <div class="page-head">
@@ -2232,7 +2281,7 @@ syncThemeBtn();
 // ---------- routing ----------
 // The hash holds the view plus its state, e.g. #inventory?dev=2&sec=vips&q=10.1
 // so links can be shared and the back button works.
-const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'playbooks', 'agents', 'users', 'webaddress'];
+const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'traffic', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'playbooks', 'agents', 'users', 'webaddress'];
 const ADMIN_VIEWS = ['firewalls', 'push', 'playbooks', 'agents', 'users', 'webaddress'];
 const route = () => {
   const [view, qs] = location.hash.slice(1).split('?');
@@ -2259,7 +2308,7 @@ function showView() {
     else if (view === 'backups' && a.dataset.view === 'firewalls') a.setAttribute('aria-current', 'true');
     else a.removeAttribute('aria-current');
   });
-  const VIEW_TITLE = { iplookup: 'IP lookup', plan: 'Action plan', cves: 'CVEs', webaddress: 'Web address', agents: 'AI agents' };
+  const VIEW_TITLE = { iplookup: 'IP lookup', traffic: 'Traffic check', plan: 'Action plan', cves: 'CVEs', webaddress: 'Web address', agents: 'AI agents' };
   const title = VIEW_TITLE[view] || view[0].toUpperCase() + view.slice(1);
   document.title = `${title} · Ravelin`;
   $('#viewTitle').textContent = title;
@@ -2276,6 +2325,7 @@ function showView() {
   if (view === 'agents') loadAgents();
   if (view === 'webaddress') loadWebAddress();
   if (view === 'iplookup') applyIpState(params);
+  if (view === 'traffic') applyTrState(params);
   if (view === 'plan') applyPlanState(params);
   else plan.shown = false;
   if (view === 'security') applySecState(params);
@@ -2326,7 +2376,7 @@ $('#nav').addEventListener('click', (e) => { if (e.target.closest('a')) $('#side
 // "/" focuses the search box of the current view, Esc clears it.
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    const box = { overview: '#ovFind', backups: '#srQ', inventory: '#invSearch', iplookup: '#ipRows input[type=search]', security: '#secQ', cves: '#cveQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
+    const box = { overview: '#ovFind', backups: '#srQ', inventory: '#invSearch', iplookup: '#ipRows input[type=search]', traffic: '#trSrc', security: '#secQ', cves: '#cveQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
     if (box) { e.preventDefault(); $(box).focus(); $(box).select(); }
   }
   if (e.key === 'Escape' && e.target.type === 'search' && e.target.value) {
@@ -8476,6 +8526,127 @@ $('#planBody').addEventListener('click', async (e) => {
   copyTimers.set(b, setTimeout(() => { tip.textContent = ''; }, 2500));
 });
 
+// ---------- traffic check ----------
+// Which policy a connection hits in the VDOMs ticked, asked live from the firewalls. A link fills
+// the form in, but only the button asks them.
+const tr = { picked: new Set(), run: 0 };  // picked: "<fw id>|<vdom>"
+const TR_VERDICT = {
+  accept: ['ok', 'Allowed'], deny: ['err', 'Blocked'], nomatch: ['err', 'Blocked: no policy'],
+  noroute: ['warn', 'No route'], unknown: ['warn', 'Not known'], error: ['warn', 'Could not check'],
+};
+const trKey = (k) => ({ firewall: k.slice(0, k.indexOf('|')), vdom: k.slice(k.indexOf('|') + 1) });
+const trCats = () => [...vdomCats()].map(([c, on]) => [c, on.flatMap((x) => x.vdoms.map((v) => `${x.f.id}|${v}`))]);
+
+function renderTrPick() {
+  const q = $('#trFind').value.trim().toLowerCase();
+  const rows = fws.list.map((f) => {
+    const i = fwVdoms(f);
+    const mine = [...tr.picked].map(trKey).filter((x) => x.firewall === f.id).map((x) => x.vdom);
+    const all = [...new Set([...(i?.vdoms || (i?.loading ? [] : ['root'])), ...mine])].sort(byVdomName);
+    const shown = !q || `${f.name} ${f.host}`.toLowerCase().includes(q) ? all : all.filter((v) => v.toLowerCase().includes(q));
+    if (q && !shown.length) return '';
+    const note = i?.loading ? 'Reading its VDOMs…' : i && !i.vdoms ? 'Its VDOMs could not be read: the firewall does not answer.' : '';
+    return `<li><b>${esc(f.name)}</b><ul class="vdlist" aria-label="VDOMs of ${esc(f.name)}">${shown.map((v) => {
+      const k = `${f.id}|${v}`, on = tr.picked.has(k);
+      return `<li><label class="check vd${on ? ' on' : ''}"><input type="checkbox" data-key="${esc(k)}" ${on ? 'checked' : ''}> ${esc(v)}</label></li>`;
+    }).join('')}</ul>${note ? `<div class="hint2">${note}</div>` : ''}</li>`;
+  }).join('');
+  keepFocus($('#trFws'), () => { $('#trFws').innerHTML = rows || `<li class="empty">${fws.list.length ? 'Nothing matches.' : 'No firewalls yet.'}</li>`; });
+  keepFocus($('#trCats'), () => {
+    $('#trCats').innerHTML = trCats().map(([c, keys]) => `<button type="button" data-key="${esc(c)}" aria-pressed="${keys.every((k) => tr.picked.has(k))}">${esc(c)}</button>`).join('');
+  });
+  const n = tr.picked.size;
+  $('#trN').textContent = n ? `${plural(n, 'VDOM')} ticked` : 'Tick at least one VDOM';
+  $('#trNone').hidden = !n;
+}
+const trParams = () => [['src', $('#trSrc').value.trim()], ['dst', $('#trDst').value.trim()], ['proto', $('#trProto').value],
+  ['port', $('#trProto').value === 'icmp' ? '' : $('#trPort').value.trim()], ...[...tr.picked].map((k) => ['on', k])];
+// What was asked is no longer what the form says: an old answer must not pass for the new one.
+function trChanged() {
+  tr.run++;
+  $('#trOut').hidden = true;
+  $('#trMsg').className = 'msg';
+  $('#trMsg').textContent = '';
+  $('#trPortL').hidden = $('#trProto').value === 'icmp';
+  setHash('traffic', trParams(), false);
+}
+function applyTrState(p) {
+  if ([...p].length) {
+    const now = JSON.stringify(trParams());
+    $('#trSrc').value = p.get('src') || '';
+    $('#trDst').value = p.get('dst') || '';
+    $('#trProto').value = ['tcp', 'udp', 'icmp'].includes(p.get('proto')) ? p.get('proto') : 'tcp';
+    $('#trPort').value = p.get('port') || '';
+    tr.picked = new Set(p.getAll('on').filter((k) => k.includes('|')));
+    if (JSON.stringify(trParams()) !== now) trChanged();
+  }
+  $('#trPortL').hidden = $('#trProto').value === 'icmp';
+  // A firewall that was deleted since the link was made.
+  if (fws.list.length) tr.picked = new Set([...tr.picked].filter((k) => fws.list.some((f) => f.id === trKey(k).firewall)));
+  renderTrPick();
+  // The VDOMs come from the inventory; only admins may ask the firewalls for the rest.
+  if (inv.loaded && me.role === 'admin') readVdoms(fws.list, renderTrPick);
+}
+$('#trForm').oninput = (e) => {
+  if (e.target.id === 'trFind') return renderTrPick();
+  const k = e.target.dataset.key;
+  if (k) { if (e.target.checked) tr.picked.add(k); else tr.picked.delete(k); renderTrPick(); }
+  trChanged();
+};
+$('#trFind').onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+$('#trNone').onclick = () => { tr.picked.clear(); renderTrPick(); trChanged(); };
+$('#trCats').onclick = (e) => {
+  const c = e.target.closest('button')?.dataset.key;
+  const keys = trCats().find(([name]) => name === c)?.[1];
+  if (!keys) return;
+  const off = keys.every((k) => tr.picked.has(k));
+  for (const k of keys) { if (off) tr.picked.delete(k); else tr.picked.add(k); }
+  renderTrPick();
+  trChanged();
+};
+
+const trRoute = (r) => `<span class="mono">${esc(r.interface || 'blackhole')}</span><small>${esc(r.network)}${r.gateway ? ` via ${esc(r.gateway)}` : ''}</small>`;
+function trRow(x, l) {
+  const [cls, label] = TR_VERDICT[l?.verdict || x.verdict];
+  const p = l?.policy;
+  const dev = inv.devices?.find((d) => d.snaps[0].host === x.host);
+  const id = p && (dev ? `<a href="${esc(`#inventory?dev=${dev.id}&sec=policies&vdom=${encodeURIComponent(x.vdom)}&q=${encodeURIComponent(p.name || p.id)}`)}" title="Open in Inventory">#${p.id}</a>` : `#${p.id}`);
+  const notes = [l?.note, x.note, x.error].filter(Boolean);
+  const policy = [p && `<b>${id}</b> ${esc(p.name || '')}`,
+    p?.service && `<small>${esc(p.srcaddr.join(', '))} → ${esc(p.dstaddr.join(', '))} · ${esc(p.service.join(', '))}${p.nat ? ' · NAT' : ''}</small>`,
+    p?.users?.length && `<small>Only for the users or groups ${esc(p.users.join(', '))}</small>`,
+    l?.verdict === 'nomatch' && '<small>No policy matches, so the implicit deny drops it.</small>',
+    ...notes.map((n) => `<small>${esc(n)}</small>`)].filter(Boolean).join('');
+  const from = l ? x.sourceRoutes.filter((r) => r.interface === l.interface) : x.sourceRoutes;
+  return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.vdom)}</td><td><span class="pill ${cls}">${label}</span></td><td>${policy}</td>
+    <td>${from.slice(0, 1).map(trRoute).join('') || '–'}</td><td>${x.destinationRoutes.map(trRoute).join('') || '–'}</td></tr>`;
+}
+$('#trForm').onsubmit = (e) => {
+  e.preventDefault();
+  if (!tr.picked.size) return setMsg($('#trMsg'), false, 'Tick the VDOMs that the traffic goes through.');
+  busy($('#trGo'), async () => {
+    trChanged();
+    const run = tr.run;
+    $('#trMsg').className = 'msg empty';
+    $('#trMsg').textContent = 'Asking the firewalls…';
+    try {
+      const d = await api('POST', '/api/traffic', { source: $('#trSrc').value, destination: $('#trDst').value, protocol: $('#trProto').value,
+        port: $('#trPort').value, targets: [...tr.picked].map(trKey) });
+      if (run !== tr.run) return;
+      const list = d.results, ok = list.filter((x) => x.verdict === 'accept').length;
+      const open = list.filter((x) => ['unknown', 'mixed', 'error'].includes(x.verdict)).length;
+      const { source, destination, protocol, port } = d.traffic;
+      $('#trMsg').className = 'msg';
+      $('#trMsg').innerHTML = `<b>${ok === list.length ? `Allowed in ${list.length === 1 ? 'the VDOM' : `all ${list.length} VDOMs`}` : `Allowed in ${ok} of ${plural(list.length, 'VDOM')}${open ? `, ${open} without a clear answer` : ''}`}</b>: ${
+        esc(source)} → ${esc(destination)}, ${protocol === 'icmp' ? 'ping' : `${protocol.toUpperCase()} ${port}`}. Asked at ${esc(new Date(d.checkedAt).toLocaleTimeString())}.`;
+      $('#trBody').innerHTML = list.flatMap((x) => (x.lookups.length ? x.lookups.map((l) => trRow(x, l)) : [trRow(x)])).join('');
+      $('#trOut').hidden = false;
+    } catch (err) {
+      if (run === tr.run) setMsg($('#trMsg'), false, esc(err.message));
+    }
+  });
+};
+
 // ---------- overview ----------
 // One line per firewall with its VDOMs, and nothing else: what to fix is in the tabs under Assess.
 // Needs only the firewalls and the inventory, so it doesn't wait for the counts in the menu.
@@ -8544,7 +8715,7 @@ loadMe().then(() => {
   loadInventory(firewalls.catch(() => {})).then(loadBackups).then(() => {
     const { view } = route();
     if (view === 'playbooks') renderPbBuilder();
-    else if (view === 'iplookup') showView();
+    else if (view === 'iplookup' || view === 'traffic') showView();
     else if (view !== 'inventory') refreshFilters();
   });
   loadAudit().catch(() => {});

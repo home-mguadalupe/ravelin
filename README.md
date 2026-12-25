@@ -373,6 +373,26 @@ old one, for example while a server moves:
 - Other uses (policy routes, central SNAT, local-in policies, IPsec phase 2, SSL-VPN…) are listed
   in the preview but not changed, and neither are VIPs, interfaces or routes.
 
+### Traffic check
+Says which policy allows or blocks one connection, in each VDOM you choose. Type the source, the
+destination, the protocol and the port (e.g. `10.0.67.30` to `8.8.8.8`, UDP 53), tick the VDOMs the traffic
+goes through, and press **Check**. The buttons of the VDOM categories tick all of theirs.
+
+For each VDOM, Ravelin asks the firewall itself, live:
+
+1. Its routing table: the route back to the source gives the incoming interface.
+2. The policy lookup of FortiOS, with that interface: the policy that a packet like this would hit, as
+   `diagnose firewall iprope lookup` does.
+
+The result is **Allowed** or **Blocked** with the policy, **Blocked: no policy** (the implicit deny), **No route**,
+or **Not known** when the answer is not clear. With several equal routes to the source there is a line for each interface.
+
+- Nothing changes on the firewalls. The API admin needs read access to **Router** and **Firewall policies**.
+- Each VDOM is checked with the addresses you typed. If one before it does NAT, check the next one with the
+  translated address.
+- **Goes out** is the routing table's answer. Policy routes and SD-WAN rules can send the traffic another way.
+- A policy that allows it can still block it later with a security profile. The lookup uses source port 50000.
+
 ### Security
 Audits the newest backup of each firewall for configuration weaknesses and explains each
 one (why it matters and how to fix it). Nothing is read from the devices: the checks run on
@@ -973,6 +993,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/mitigation`                            | Risky policies of the newest backup per device and how to fix each one |
 | GET / POST | `/api/searches`                          | Your saved searches / save one. Body: `{ view, name, params }` with `view` = `iplookup` or `inventory` |
 | DELETE | `/api/searches/:id`                          | Delete one of your saved searches |
+| POST   | `/api/traffic`                               | Which policy a connection hits, asked live: `{ source, destination, protocol: "tcp"\|"udp"\|"icmp", port, targets: [{ firewall: id, vdom }] }`. Read-only on the firewalls |
 | GET    | `/api/ip/places?c=&broader=1&fw=&vdom=&match=` | Every setting of the newest backup per device that has any of the IPs or networks (lists); `fw` (hostname, repeatable) searches only those firewalls |
 | POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |

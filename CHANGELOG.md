@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-25 — Traffic check
+
+- New **Traffic check** page: type a source, a destination and a port, tick the VDOMs the traffic goes through, and see
+  in each one which policy allows or blocks it. The firewalls answer live; nothing changes on them.
+
 ## 2026-12-25 — Overview starts with the firewalls and their VDOMs
 
 - **Overview** shows one line per firewall: name, model, version, management IP and its VDOMs, which open in the
