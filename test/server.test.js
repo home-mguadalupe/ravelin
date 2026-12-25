@@ -186,6 +186,20 @@ test('a body that is too large gets an answer', async () => {
   assert.equal(r.status, 413);
 });
 
+test('a failure inside says nothing to who is not logged in', async () => {
+  const file = path.join(dir, 'data', 'users.json');
+  const saved = fs.readFileSync(file);
+  fs.writeFileSync(file, '{');
+  const r = await login('boss', PASSWORD, '10.0.9.7');
+  fs.writeFileSync(file, saved);
+  assert.equal(r.status, 500);
+  assert.ok(!/users\.json|JSON/.test(r.text), r.text);
+  assert.equal((await login('boss', PASSWORD, '10.0.9.7')).status, 200);
+  const bad = await raw({ method: 'POST', path: '/api/login' }, (req) => req.end('{'));
+  assert.equal(bad.status, 400);
+  assert.match(String(bad.body), /Invalid JSON body/);
+});
+
 test('pages and lists are compressed', async () => {
   const plain = fs.readFileSync(path.join(ROOT, 'public', 'index.html'));
   const get = (encoding) => raw({ path: '/', headers: { Cookie: admin, 'Accept-Encoding': encoding } }, (r) => r.end());

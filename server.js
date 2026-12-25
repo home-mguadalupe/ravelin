@@ -198,7 +198,7 @@ function readJson(req) {
       size += c.length;
       if (size <= MAX_BODY) return parts.push(c);
       parts.length = 0; // the rest is read and dropped, so that the answer arrives
-      reject(Object.assign(new Error('The request is too large'), { tooLarge: true }));
+      reject(Object.assign(new Error('The request is too large'), { status: 413 }));
     });
     req.on('error', reject); // the client is gone
     req.on('end', () => {
@@ -206,7 +206,7 @@ function readJson(req) {
         const raw = Buffer.concat(parts).toString('utf8');
         resolve(raw ? JSON.parse(raw) : {});
       } catch {
-        reject(new Error('Invalid JSON body'));
+        reject(Object.assign(new Error('Invalid JSON body'), { status: 400 }));
       }
     });
   });
@@ -1049,7 +1049,12 @@ const server = http.createServer((req, res) => {
   }
   const done = handle(req, res).catch((err) => {
     if (res.headersSent) return res.destroy(); // too late for an error message
-    send(res, err.tooLarge ? 413 : 400, { error: err.message });
+    // What failed inside (the database, a file) is for the log, not for who is not logged in.
+    if (!err.status && !auth.user(req)) {
+      console.error(`${req.method} ${req.url.split('?')[0]} failed: ${err.message}`);
+      return send(res, 500, { error: 'Something went wrong: an admin can find the reason in the server log' });
+    }
+    send(res, err.status || 400, { error: err.message });
   });
   if (req.method === 'GET' || req.method === 'HEAD') return;
   changing.add(done);
