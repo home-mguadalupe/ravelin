@@ -271,8 +271,9 @@ password, does not change the firewalls already set up with it.
   you can bookmark or share a view and the browser back button works.
 
 ### IP lookup
-Type an IP or network to see, per firewall, where it is configured, the address objects
-that contain it and the policies using them.
+Type an IP or network to see, per firewall, the policies that apply to it. The address objects and
+threat feed entries it was found through are folded below the policies of each firewall. Firewalls
+that have it in no policy, and **Where it is configured**, are folded at the end.
 
 A search is a list of conditions. Each one has a field and its values, and is joined to the one above
 by **AND** or **OR**, as you choose:
@@ -335,7 +336,7 @@ inventory database.
 **Add a new IP next to it** (admins, `ENABLE_PUSH=1`) gives a new address the same access as an
 old one, for example while a server moves:
 
-- It is offered when an address object has exactly the IP that was searched. Type the new IP and
+- It is under **Where it is configured**, when an address object has exactly the IP that was searched. Type the new IP and
   a name, and tick the firewalls and VDOMs.
 - **Preview** reads from the firewalls which address groups and firewall policies use the old
   address, and which policies each group reaches. Untick what should not get the new IP.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-24 — IP lookup: policies first
+
+- The results of **IP lookup** start with the policies, already open when there are up to 5 firewalls.
+  Address objects, threat feed entries, firewalls without policies and **Where it is configured** are folded below.
+
 ## 2026-12-24 — HTTPS
 
 - With Docker, Ravelin is served over **HTTPS on port 443** by a new `caddy` container. Port 80

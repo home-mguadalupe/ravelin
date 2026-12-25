@@ -846,6 +846,11 @@
   .ipdev > summary .sub { font-weight:400; }
   .ipdev h3, #ipResults > h3 { font-size:13px; font-weight:600; margin:16px 0 6px; letter-spacing:0; }
   .ipdev h3 { padding:0 14px; }
+  .ipdev .ipdev { margin:14px; }
+  .ipmore { padding:8px 14px; }
+  .ipmore h3 { padding:0; }
+  .ipplaces .ip-head { justify-content:flex-end; margin:10px 14px; }
+  .ipplaces .empty { padding:0 14px; }
   .ipdev td { vertical-align:top; }
   .ipdev tr.off { opacity:.6; }
   .pill.m-exact { color:var(--ok); font-weight:600; }
@@ -1644,8 +1649,8 @@
     <div class="saved" data-saved="iplookup" role="group" aria-label="Saved searches"></div>
     <div id="ipMsg" class="msg empty" role="status" aria-live="polite"></div>
     <div class="saved" id="ipExport" role="group" aria-label="Export to CSV" hidden></div>
-    <div id="ipPlaces"></div>
     <div id="ipResults"></div>
+    <div id="ipPlaces"></div>
   </section>
 </div>
 
@@ -5928,6 +5933,7 @@ async function runIpLookup() {
     await places;
     const noDb = /DATABASE_URL/.test(err.message) && ipPlaces;
     $('#ipMsg').className = noDb ? 'msg empty' : 'msg err';
+    if (noDb) $('#ipPlaces details').open = true; // all there is to show
     $('#ipMsg').textContent = noDb ? 'Address objects and policies need the inventory database (DATABASE_URL).' : err.message;
   }
 }
@@ -6016,9 +6022,12 @@ function renderIpPlaces() {
   // What each row shows, for the export; null for a note.
   ipShown.places = devs.flatMap((d) => [...d.places.map((x) => ({ d, x })), ...notes(d).map(() => null)]);
   const can = me.role === 'admin' && alTargets().length;
-  $('#ipPlaces').innerHTML = `<div class="ip-head"><h3>Where it is configured</h3>${can ? `<button type="button" id="alOpen">Add a new IP next to it</button>` : ''}</div>`
+  const open = $('#ipPlaces details')?.open; // stays as it was when sorted
+  const total = devs.reduce((n, d) => n + d.total, 0);
+  $('#ipPlaces').innerHTML = `<details class="ipdev ipplaces" ${open ? 'open' : ''}><summary>Where it is configured <span class="pill">${plural(total, 'place')}</span></summary>`
+    + (can ? '<div class="ip-head"><button type="button" id="alOpen">Add a new IP next to it</button></div>' : '')
     + (rows.length ? `<div class="wrap gap"><table data-ipsort="places"><thead><tr><th scope="col">Firewall</th><th scope="col">VDOM</th><th scope="col">Section</th><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">Match</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
-      : `<p class="empty">${/&(vdom|match)=/.test(ipPlaces.done) ? 'Nothing configured with that VDOM and kind of match.' : `Not in the newest backup of ${ipPlaces.done.includes('&fw=') ? 'the chosen firewalls' : 'any firewall'}${$('#ipBroader').checked ? '' : ' (try “Include broader networks”)'}.`}</p>`);
+      : `<p class="empty">${/&(vdom|match)=/.test(ipPlaces.done) ? 'Nothing configured with that VDOM and kind of match.' : `Not in the newest backup of ${ipPlaces.done.includes('&fw=') ? 'the chosen firewalls' : 'any firewall'}${$('#ipBroader').checked ? '' : ' (try “Include broader networks”)'}.`}</p>`) + '</details>';
   if (can) $('#alOpen').onclick = openAlongside;
   sortIpTables($('#ipPlaces'));
   renderIpExport();
@@ -6163,7 +6172,7 @@ function renderIpResults() {
   const nObj = devs.reduce((n, d) => n + d.objects.filter((o) => !isFeed(o)).length, 0), nPol = devs.reduce((n, d) => n + d.policies.length, 0);
   const nFeed = devs.reduce((n, d) => n + d.objects.filter(isFeed).length, 0);
   const totFeed = r.totals.feedEntries || 0;
-  const found = [ipHasIps(r) && `${nObj} address objects`, totFeed && `${nFeed} threat feed entries`, `${nPol} policies`].filter(Boolean).join(', ');
+  const found = [`${nPol} ${nPol === 1 ? 'policy' : 'policies'}`, ipHasIps(r) && plural(nObj, 'address object'), totFeed && `${nFeed} threat feed ${nFeed === 1 ? 'entry' : 'entries'}`].filter(Boolean).join(', ');
   const left = r.leftOut ? ` · ${r.leftOut} ${r.leftOut === 1 ? 'policy' : 'policies'} left out by Ignore` : '';
   const only = ipFilterText(r.filters);
   const exactPort = r.conditions.some((c) => c.field === 'port') && !r.broaderPorts ? ' · exact port, without wider ranges such as ALL' : '';
@@ -6172,23 +6181,27 @@ function renderIpResults() {
   $('#ipMsg').className = 'msg ' + (r.devices.length ? 'ok' : '');
   $('#ipMsg').innerHTML = !r.devices.length
     ? `${ipQueryText(r.conditions)}: ${only ? 'nothing meets all of this' : ipHasIps(r) ? `not in any address object or stored threat feed${r.broader ? '' : ' (try “Include broader networks”)'}` : 'no policy matches'}${r.ignored.length ? `. Ignored: ${esc(shortList(r.ignored))}` : ''}${where}${left}.`
-    : `${ipQueryText(r.conditions)}: ${found} on ${devs.length} firewalls${r.broader ? ' · including broader networks' : ''}${where}${r.ignored.length ? ` · ignored: ${esc(shortList(r.ignored))}` : ''}${left}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
-      narrowed && ipHasIps(r) && !r.totals.policies && !r.leftOut && !only && !$('#ipAny').checked ? '. No policy matches these conditions: tick “Include address all” to add broader networks and “all”' : ' — click a firewall to see its objects and policies'}.`;
-    const summary = !r.devices.length ? '' : `<div class="wrap gap"><table data-ipsort="summary"><thead><tr><th scope="col">Firewall</th><th scope="col">Address objects</th><th scope="col">Policies</th><th scope="col">VDOMs</th></tr></thead><tbody>${
-      r.devices.map((d) => `<tr><td><a href="#ipdev-${d.snapshotId}" data-ipdev="${d.snapshotId}"><b>${esc(d.hostname)}</b></a></td><td>${d.objects.filter((o) => !isFeed(o)).length}${
-        d.objects.some(isFeed) ? ` <span class="tag">+${d.objects.filter(isFeed).length} in threat feeds</span>` : ''}</td><td><span class="pill ${d.policies.length ? 'ok' : ''}">${d.policies.length}</span></td><td>${ipList([...new Set([...d.objects.map((o) => o.vdom), ...d.policies.map((p) => p.vdom)])])}</td></tr>`).join('')
-    }</tbody></table></div>`;
-    $('#ipResults').innerHTML = (r.devices.length ? `<h3>${ipHasIps(r) ? 'Address objects and policies' : 'Policies'}</h3>` : '') + summary + r.devices.map(renderIpDevice).join('');
-    $('#ipResults').querySelectorAll('[data-ipdev]').forEach((a) => a.onclick = (e) => {
-      e.preventDefault();
-      const el = document.getElementById('ipdev-' + a.dataset.ipdev);
-      el.open = true; el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' });
-    });
+    : `${ipQueryText(r.conditions)}: ${found} on ${plural(devs.length, 'firewall')}${r.broader ? ' · including broader networks' : ''}${where}${r.ignored.length ? ` · ignored: ${esc(shortList(r.ignored))}` : ''}${left}${r.truncated ? ' · <b>too many results, some are missing</b>' : ''}${
+      narrowed && ipHasIps(r) && !r.totals.policies && !r.leftOut && !only && !$('#ipAny').checked ? '. No policy matches these conditions: tick “Include address all” to add broader networks and “all”' : ''}.`;
+  // The policies are what matters: firewalls that only have the address as an object go folded, at the end.
+  const used = devs.filter((d) => d.policies.length), unused = devs.filter((d) => !d.policies.length);
+  const summary = used.length < 2 ? '' : `<div class="wrap gap"><table data-ipsort="summary"><thead><tr><th scope="col">Firewall</th><th scope="col">Policies</th><th scope="col">VDOMs</th></tr></thead><tbody>${
+    used.map((d) => `<tr><td><a href="#ipdev-${d.snapshotId}" data-ipdev="${d.snapshotId}"><b>${esc(d.hostname)}</b></a></td><td><span class="pill ok">${d.policies.length}</span></td><td>${ipList([...new Set(d.policies.map((p) => p.vdom))])}</td></tr>`).join('')
+  }</tbody></table></div>`;
+  $('#ipResults').innerHTML = (!devs.length ? '' : used.length ? '<h3>Policies</h3>' : '<p class="empty">No policy found.</p>') + summary
+    + used.map((d) => renderIpDevice(d, used.length <= IP_OPEN)).join('')
+    + (unused.length ? `<details class="ipdev"><summary>Found, but in no policy <span class="pill">${plural(unused.length, 'firewall')}</span></summary>${unused.map((d) => renderIpDevice(d, false)).join('')}</details>` : '');
+  $('#ipResults').querySelectorAll('[data-ipdev]').forEach((a) => a.onclick = (e) => {
+    e.preventDefault();
+    const el = document.getElementById('ipdev-' + a.dataset.ipdev);
+    el.open = true; el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' });
+  });
   sortIpTables($('#ipResults'));
-  ipShown.devices = devs;
+  ipShown.devices = [...used, ...unused];
   renderIpExport();
 }
-function renderIpDevice(d) {
+const IP_OPEN = 5; // with more firewalls than this, their policies start folded
+function renderIpDevice(d, open) {
   const pols = d.policies;
   const addrs = d.objects.filter((o) => o.kind !== 'external');
   const feedHits = d.objects.filter((o) => o.kind === 'external');
@@ -6197,17 +6210,18 @@ function renderIpDevice(d) {
   // What is ignored stays visible, since the policy does have it, but crossed out.
   const addrsOf = (p, list, gone = p.ignored) => (list || []).map((x) => gone?.includes(x) ? `<span class="tag gone" title="Ignored in this search"><s>${esc(x)}</s></span>` : `<span class="tag">${esc(x)}</span>`).join(' ');
   const how = (p) => p.matches.map((m) => `<div><span class="tag">${esc(m.field)}</span>${p.negated?.includes(m.field) ? ' <span class="pill warn" title="The policy applies to everything except what this field lists">negated</span>' : ''} ${esc(m.origin)}${m.field === 'service' || isFeed(d, m) ? ignoreBtn(m.origin, m.field === 'service') : ''}${m.via.length ? ` <span class="ipvia">via ${m.via.map((g) => esc(g) + ignoreBtn(g, m.field === 'service')).join(' › ')}</span>` : ''}${ipHits(m)}</div>`).join('') || '<span class="muted">Has none of the values left out</span>';
-  return `<details class="ipdev" id="ipdev-${d.snapshotId}"><summary>${esc(d.hostname)} <span class="pill">${esc(d.model || '')}</span>
-      <span class="pill">${addrs.length} objects</span>${feedHits.length ? `<span class="pill warn">${feedHits.length} in threat feeds</span>` : ''}<span class="pill ${pols.length ? 'ok' : ''}">${pols.length} policies</span>
+  return `<details class="ipdev" id="ipdev-${d.snapshotId}" ${open ? 'open' : ''}><summary>${esc(d.hostname)} <span class="pill">${esc(d.model || '')}</span>
+      <span class="pill ${pols.length ? 'ok' : ''}">${pols.length} ${pols.length === 1 ? 'policy' : 'policies'}</span>${feedHits.length ? `<span class="pill warn">${feedHits.length} in threat feeds</span>` : ''}
       <span class="sub mono">${esc(d.backupFile)} · ${fmtShort(d.takenAt)}</span></summary><div>
-    ${sec('Address objects', addrs.length, ['VDOM', 'Name', 'Type', 'Value', 'Match', 'Comment'], addrs.map((o) =>
-      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><b>${esc(o.name)}</b></td><td><span class="tag">${esc(o.type || '')}</span></td><td class="mono">${esc(o.value)}${ipHits(o)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td>${esc(o.comment || '')}</td></tr>`).join(''))}
-    ${sec('Threat feed entries', feedHits.length, ['Scope', 'Feed', 'Entry', 'Match', 'List from'], feedHits.map((o) =>
-      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><a href="#inventory?snap=${d.snapshotId}&sec=feeds&q=${encodeURIComponent(o.name)}" title="Open in Inventory"><b>${esc(o.name)}</b></a></td><td class="mono">${esc(o.value)}${ipHits(o)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td title="${esc(fmtDate(o.pulled_at))}">${ago(o.pulled_at)}</td></tr>`).join(''))}
     ${sec('Firewall policies', pols.length, ['VDOM', 'ID', 'Name', 'Action', 'From → To', 'Source', 'Destination', 'Service', 'Matched by'], pols.map((p) =>
       `<tr${p.status === 'disable' ? ' class="off" title="disabled"' : ''}><td>${esc(p.vdom)}</td><td class="mono"><b>${esc(p.ref_id)}</b>${p.status === 'disable' ? ' <span class="tag">disabled</span>' : ''}</td><td>${esc(p.policy_name || '')}${p.comments ? `<div class="ipvia">${esc(p.comments)}</div>` : ''}</td>
         <td><span class="pill ${p.action === 'accept' ? 'ok' : ''}">${esc(p.action || '')}</span>${p.nat ? ' <span class="tag">NAT</span>' : ''}</td>
         <td>${ipList(p.srcintf)} → ${ipList(p.dstintf)}</td><td>${addrsOf(p, p.srcaddr)}</td><td>${addrsOf(p, p.dstaddr)}</td><td>${addrsOf(p, p.service, p.ignoredServices)}</td><td>${how(p)}</td></tr>`).join(''))}
+    ${!d.objects.length ? '' : `<details class="cmds ipmore"${pols.length ? '' : ' open'}><summary>${[addrs.length && plural(addrs.length, 'address object'), feedHits.length && `${feedHits.length} threat feed ${feedHits.length === 1 ? 'entry' : 'entries'}`].filter(Boolean).join(' and ')} matched</summary>
+    ${sec('Address objects', addrs.length, ['VDOM', 'Name', 'Type', 'Value', 'Match', 'Comment'], addrs.map((o) =>
+      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><b>${esc(o.name)}</b></td><td><span class="tag">${esc(o.type || '')}</span></td><td class="mono">${esc(o.value)}${ipHits(o)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td>${esc(o.comment || '')}</td></tr>`).join(''))}
+    ${sec('Threat feed entries', feedHits.length, ['Scope', 'Feed', 'Entry', 'Match', 'List from'], feedHits.map((o) =>
+      `<tr class="m-${esc(o.match)}"><td>${esc(o.vdom)}</td><td><a href="#inventory?snap=${d.snapshotId}&sec=feeds&q=${encodeURIComponent(o.name)}" title="Open in Inventory"><b>${esc(o.name)}</b></a></td><td class="mono">${esc(o.value)}${ipHits(o)}</td><td><span class="pill m-${esc(o.match)}">${esc(o.match)}</span></td><td title="${esc(fmtDate(o.pulled_at))}">${ago(o.pulled_at)}</td></tr>`).join(''))}</details>`}
   </div></details>`;
 }
 $('#ipForm').onsubmit = (e) => { e.preventDefault(); runIpLookup(); };
