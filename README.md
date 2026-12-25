@@ -780,6 +780,7 @@ It can't make them: every request waits in **AI agents** until an admin approves
    *Only read*, *Ask for objects* or *Ask for objects and policies*. The token is shown once.
 2. **Connect the agent**, with the token in the header `Authorization: Bearer rvl_…`:
    - MCP: `https://<ravelin>/api/agent/mcp` (Streamable HTTP). See [Connecting an MCP client](#connecting-an-mcp-client).
+     **How to connect** on the page has the settings ready to copy for the usual agents.
    - REST: `https://<ravelin>/api/agent/v1/`; `/openapi.json` below it describes it.
 3. **Decide.** Each request shows what would change on each firewall, what the names in it stand for today, the policies
    affected and any warnings. This is worked out by Ravelin; only the reason is the agent's own words. Approving needs
@@ -1040,8 +1041,8 @@ Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servic
   - No one can delete, disable or demote themselves, and the last enabled admin stays an
     admin. A new password, role or disabled state logs that user out everywhere.
   - Sessions live in memory: they end after 12 hours without activity, on **Log out**, and
-    when the server restarts. Five failed attempts from one address (logins,
-    current passwords) lock it out for 15 minutes. Failed logins are logged.
+    when the server restarts. Five wrong passwords from one address, or in the
+    sessions of one user, lock it out for 15 minutes. Failed logins are logged.
   - Pushes and deletions in `data/push-log.jsonl` record the user who made them.
   - The session cookie is `HttpOnly` and `SameSite=Strict`, and requests from other sites
     are refused. There is no two-factor authentication.

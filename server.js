@@ -563,7 +563,7 @@ async function handle(req, res) {
       const seen = new Set();
       files = files.filter((f) => !seen.has(f.device) && seen.add(f.device));
     }
-    return send(res, 200, search(files, q.get('q') || '', {
+    return send(res, 200, await search(files, q.get('q') || '', {
       regex: q.get('regex') === '1',
       caseSensitive: q.get('case') === '1',
       within: q.get('in') || '',

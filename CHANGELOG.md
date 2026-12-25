@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-25 — A pass over everything
+
+**AI agents**
+- An approval only covers what was shown: long lists are complete, a comment changed along with a group is listed, two
+  objects can't share a name, and each firewall is checked again just before its change. A request that the safety rules
+  refuse by now can't be approved.
+- Closed ways around the rules: TCP written as IP protocol 6, wildcard addresses, masks with holes, extra objects, groups
+  used negated, hidden characters, very long texts.
+- The page shows what goes from where to where, before and after, and has settings to copy for the usual agents.
+- Tokens, requests and the log survive a full disk, a damaged file and a clock change. MCP clients are told why when agents
+  are paused or call too often.
+
+**Pushes**
+- Changes to the same VDOM wait for each other. Policies are matched by their exact name, an unclear answer is checked
+  instead of trusted, members that can't be read are not overwritten, and a policy is read again before it is deleted.
+- Stopping Ravelin waits for running changes.
+
+**Security**
+- Passwords can't be guessed in parallel, a login under way ends when its account is disabled, and pages can't be framed.
+- A slow regex search is stopped instead of holding up the server.
+- Encrypted values under any name are redacted in the inventory. Snapshots loaded before keep them: load those again.
+
+**Backups, audit and CVEs**
+- The cleanup tells firewalls with "_" in their names apart, and stops when more than half of the backups are due by age.
+- An incomplete CVE list no longer replaces a good one, and more version ranges are understood.
+- FortiOS branches past their support are reported. Policies on zones and SD-WAN are judged; fewer false "shadowed" ones.
+
+**Speed**
+- IP lookup of large networks takes seconds instead of minutes, and large tables stay responsive while you type.
+- After login you return to the page you were on.
+
 ## 2026-12-24 — AI agents
 
 - New **AI agents** page: tokens for AI agents, which can read the firewalls you tick and ask for changes.
