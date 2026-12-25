@@ -8608,7 +8608,7 @@ function renderTrPick() {
 const TR_PROTOCOLS = { tcp: 'TCP', udp: 'UDP', icmp: 'Ping' };
 const TR_MAX = 20; // connections, as in traffic.js
 const trRow = (c = {}) => `<div class="trconn" role="group">
-  <label><span>Source IP</span><input type="text" data-f="source" class="mono" placeholder="10.0.67.30" autocomplete="off" spellcheck="false" value="${esc(c.source)}"></label>
+  <label><span>Source IP</span><input type="text" data-f="source" class="mono" placeholder="10.1.20.30" autocomplete="off" spellcheck="false" value="${esc(c.source)}"></label>
   <label><span>Destination IP</span><input type="text" data-f="destination" class="mono" placeholder="8.8.8.8" autocomplete="off" spellcheck="false" value="${esc(c.destination)}"></label>
   <label><span>Protocol</span><select data-f="protocol">${Object.entries(TR_PROTOCOLS).map(([v, t]) => `<option value="${v}"${v === c.protocol ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
   <label><span>Port</span><input type="text" data-f="port" class="mono" inputmode="numeric" placeholder="443" autocomplete="off" value="${esc(c.port)}"></label>

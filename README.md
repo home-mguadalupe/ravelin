@@ -9,12 +9,25 @@ address and service objects and groups, IPsec tunnels, VIPs, IP pools, SSL-VPN s
 policy routes, with a cross-reference of which policies and groups use which objects. On top
 of the backups it audits the configuration, matches each firewall's FortiOS version against
 known CVEs, maps the results to CIS and PCI DSS, and can push objects, policies and
-administrators to several firewalls at once.
+administrators to several firewalls at once. It also asks the firewalls which policy a connection
+hits, and lets AI agents do the same and ask for changes over MCP.
 
 No build step and no framework: plain Node.js, a single HTML page and two
 dependencies (`pg`, only used when the inventory database is enabled, and `yaml`, for playbooks).
 
 ![Overview](docs/screenshots/overview.png)
+
+## What's new
+
+- **[Traffic check](#traffic-check)**: does `10.1.20.30` reach `8.8.8.8` on UDP 53? Type it, tick the VDOMs it goes
+  through, and see which policy allows or blocks it in each one. The firewalls answer live, several connections at
+  once, with a summary ready to paste in a ticket.
+- **[AI agents over MCP](#ai-agents)**: connect Claude or any other MCP client. It can read the firewalls you choose, check
+  traffic and ask for changes. It never makes them: an admin approves each one.
+
+![Traffic check](docs/screenshots/traffic-check.png)
+
+Everything else is in the [changelog](CHANGELOG.md).
 
 ## Why use it
 
@@ -27,6 +40,7 @@ each firewall in turn:
 |----------|------------------------|
 | *Do I have a recent backup of every firewall?* | Backups run on a schedule, failures are retried, and **Firewalls** shows in red any firewall not backed up for a week. A known-good config is always at hand after a bad change or a hardware swap. |
 | *Where is this IP, object or setting used?* | Search every config at once, open any object to see where it is used (through nested groups), and use **IP lookup** to see, per firewall, where an address is configured, the objects that contain it, the policies that apply and the threat feeds that list it. |
+| *Is this connection allowed, and by which policy?* | **Traffic check** asks the firewalls live, VDOM by VDOM, and shows the policy, which of its objects match and the routes. |
 | *What can I clean up?* | Objects no policy or group uses are marked `unused`; shadowed policies are listed in **Security**. |
 | *What changed, and does it matter?* | Each backup is compared with the one before it. Changes that matter for security (admins, trusted hosts, management access, VIPs, VPN, HA…) are listed, and those that open management to the internet are marked critical. |
 | *How well hardened are we?* | The **Security** tab checks admin access, crypto, VPN, policies, logging and more, and explains why each finding matters and how to fix it. |
@@ -36,7 +50,7 @@ each firewall in turn:
 | *How do I fix each risky policy?* | **Mitigation** ranks risky policies across the fleet and gives the checks before, GUI steps, CLI, how to verify and how to roll back. |
 | *I need the same change on 20 firewalls.* | **Push** creates addresses, services, schedules, groups, external connectors, policies, administrators and REST API administrators on many firewalls and VDOMs at once. It always previews first and logs every push with the user who made it. |
 | *I need all firewalls to have the same objects and policies, and to stay that way.* | **Playbooks** describe that as a list of steps, like Ansible, made with forms or written in YAML. A check shows what is different on each firewall, and a run changes only that. |
-| *Can an AI agent help, without the keys to the firewalls?* | **AI agents** can read the firewalls you choose and ask for changes. Ravelin works out what each one would do and refuses the dangerous ones, and an admin approves the rest. |
+| *Can an AI agent help, without the keys to the firewalls?* | **AI agents** connect over MCP or REST, read the firewalls you choose, check traffic and ask for changes. Ravelin works out what each one would do and refuses the dangerous ones, and an admin approves the rest. |
 
 It is also designed to be easy to trust:
 
@@ -375,7 +389,7 @@ old one, for example while a server moves:
 
 ### Traffic check
 Says which policy allows or blocks one connection, in each VDOM you choose. Type the source, the
-destination, the protocol and the port (e.g. `10.0.67.30` to `8.8.8.8`, UDP 53), tick the VDOMs the traffic
+destination, the protocol and the port (e.g. `10.1.20.30` to `8.8.8.8`, UDP 53), tick the VDOMs the traffic
 goes through, and press **Check**. **Add connection** adds a row, to check up to 20 connections at once in the same VDOMs. The buttons of the VDOM categories tick all of theirs.
 
 For each VDOM, Ravelin asks the firewall itself, live:

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 // Stands in for the firewall before traffic.js loads it.
 const fortigate = require('../lib/fortigate');
 const route = (ip_mask, iface, more) => ({ ip_mask, interface: iface, gateway: '0.0.0.0', distance: 10, priority: 0, type: 'static', ...more });
-const ROUTES = [route('0.0.0.0/0', 'wan1', { gateway: '192.0.2.1' }), route('10.0.0.0/8', 'core'), route('10.0.67.0/24', 'lan', { type: 'connect', distance: 0 })];
+const ROUTES = [route('0.0.0.0/0', 'wan1', { gateway: '192.0.2.1' }), route('10.0.0.0/8', 'core'), route('10.1.20.0/24', 'lan', { type: 'connect', distance: 0 })];
 let routes, answers, policies, calls, tables, usage;
 fortigate.getPolicyUsage = async () => { if (!usage) throw new Error('HTTP 403'); return usage; };
 fortigate.getRoutes = async (fw, vdom) => {
@@ -26,7 +26,7 @@ fortigate.request = async (fw, method, url) => {
 };
 const traffic = require('../lib/traffic');
 
-const DNS = { source: '10.0.67.30', destination: '8.8.8.8', protocol: 'udp', port: 53 };
+const DNS = { source: '10.1.20.30', destination: '8.8.8.8', protocol: 'udp', port: 53 };
 const one = async (body = DNS, vdom = 'root') => (await traffic.check(body, [{ fw: { id: 'a', name: 'FW-A', host: 'a' }, vdom }])).results[0];
 const hit = (id) => ({ match: true, policy_id: id, matched_policy_type: 'policy' });
 
@@ -41,7 +41,7 @@ test('asks with the interface of the most specific route to the source', async (
   assert.equal(r.verdict, 'accept');
   assert.deepEqual([r.lookups[0].interface, r.lookups[0].policy.id, r.lookups[0].policy.name, r.lookups[0].policy.nat], ['lan', 7, 'DNS out', true]);
   assert.equal(r.destinationRoutes[0].interface, 'wan1');
-  assert.deepEqual(calls[0].q, { vdom: 'root', srcintf: 'lan', sourceip: '10.0.67.30', dest: '8.8.8.8', protocol: 'udp', sourceport: '50000', destport: '53' });
+  assert.deepEqual(calls[0].q, { vdom: 'root', srcintf: 'lan', sourceip: '10.1.20.30', dest: '8.8.8.8', protocol: 'udp', sourceport: '50000', destport: '53' });
   assert.ok(calls.every((c) => c.method === 'GET'), 'it only reads');
 });
 
@@ -99,7 +99,7 @@ test('ICMP is a ping, and IPv6 is asked as IPv6', async () => {
 });
 
 test('refuses what is not one connection', () => {
-  for (const wrong of [{ source: '10.0.67.0/24' }, { source: '' }, { source: '10.0.67.30:53' }, { source: 'fe80::1%lan' }, { destination: 'dns.google' }, { destination: '2001:db8::1' }, { protocol: 'gre' },
+  for (const wrong of [{ source: '10.1.20.0/24' }, { source: '' }, { source: '10.1.20.30:53' }, { source: 'fe80::1%lan' }, { destination: 'dns.google' }, { destination: '2001:db8::1' }, { protocol: 'gre' },
     { port: '' }, { port: 0 }, { port: 70000 }, { port: '53&vdom=x' }]) {
     assert.throws(() => traffic.parseTraffic({ ...DNS, ...wrong }), { status: 400 }, JSON.stringify(wrong));
   }
@@ -108,7 +108,7 @@ test('refuses what is not one connection', () => {
 test('the policy comes with what its objects have, and which one matches', async () => {
   const n = (...list) => list.map((name) => ({ name }));
   tables = {
-    'firewall/address': [{ name: 'all', type: 'ipmask', subnet: '0.0.0.0 0.0.0.0' }, { name: 'LAN', type: 'ipmask', subnet: '10.0.67.0 255.255.255.0' }, { name: 'PC', type: 'ipmask', subnet: '10.9.9.9 255.255.255.255' },
+    'firewall/address': [{ name: 'all', type: 'ipmask', subnet: '0.0.0.0 0.0.0.0' }, { name: 'LAN', type: 'ipmask', subnet: '10.1.20.0 255.255.255.0' }, { name: 'PC', type: 'ipmask', subnet: '10.9.9.9 255.255.255.255' },
       { name: 'DNS-range', type: 'iprange', 'start-ip': '8.8.8.0', 'end-ip': '8.8.8.9' }, { name: 'web', type: 'fqdn', fqdn: 'example.com' }],
     'firewall/addrgrp': [{ name: 'Users', member: n('PC', 'Inner') }, { name: 'Inner', member: n('LAN', 'Users') }, { name: 'Not', member: n('all'), exclude: 'enable' }],
     'firewall.service/custom': [{ name: 'DNS', protocol: 'TCP/UDP/SCTP', 'tcp-portrange': '53', 'udp-portrange': '53' }, { name: 'High', protocol: 'TCP/UDP/SCTP', 'udp-portrange': '1000-2000:1-65535' }],
@@ -117,7 +117,7 @@ test('the policy comes with what its objects have, and which one matches', async
   usage = [{ policyid: 7, hit_count: 12, bytes: 3456, last_used: 1790000000 }];
   Object.assign(policies[7], { srcaddr: n('PC', 'Not', 'Users'), dstaddr: n('web', 'DNS-range', 'gone'), service: n('High', 'DNS'), 'utm-status': 'enable', 'ips-sensor': 'strict', ippool: 'enable', poolname: n('pool1') });
   const { policy } = (await one()).lookups[0];
-  assert.deepEqual(policy.source[0], { name: 'Users', group: true, value: '2 members', match: true, through: 'Inner > LAN', throughValue: '10.0.67.0/24' });
+  assert.deepEqual(policy.source[0], { name: 'Users', group: true, value: '2 members', match: true, through: 'Inner > LAN', throughValue: '10.1.20.0/24' });
   assert.deepEqual(policy.source.slice(1).map((x) => [x.name, x.value, x.match]), [['PC', '10.9.9.9', false], ['Not', '1 member', false]]);
   assert.deepEqual(policy.destination.map((x) => [x.name, x.value, x.match]), [['DNS-range', '8.8.8.0 - 8.8.8.9', true], ['web', 'example.com', false], ['gone', null, false]]);
   assert.deepEqual(policy.service.map((x) => [x.name, x.value, x.match]), [['DNS', 'TCP 53 · UDP 53', true], ['High', 'UDP 1000-2000', false]]);
@@ -144,7 +144,7 @@ test('the summary is one line for each VDOM, whatever the names have in them', a
   routes.two = [route('0.0.0.0/0', 'lan'), route('0.0.0.0/0', 'b')];
   answers.b = hit(9);
   const { summary } = await traffic.check(DNS, [['a', 'root'], ['a', 'dmz'], ['a', 'two'], ['down', 'root']].map(([id, vdom]) => ({ fw: fw(id), vdom })));
-  assert.deepEqual(summary.split('\n'), ['10.0.67.30 -> 8.8.8.8, UDP 53',
+  assert.deepEqual(summary.split('\n'), ['10.1.20.30 -> 8.8.8.8, UDP 53',
     'FW-a / root: allowed by policy 7 (DNS FW-x / root: allowed), only for IT', 'FW-a / dmz: blocked, no policy matches',
     'FW-a / two, from lan: allowed by policy 7 (DNS FW-x / root: allowed), only for IT', 'FW-a / two, from b: blocked by policy 9',
     'FW-down / root: not known. Timeout after 20s']);
