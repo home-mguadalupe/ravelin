@@ -81,6 +81,7 @@ test('a viewer reaches nothing of the admins', async () => {
     assert.equal((await http('GET', p, undefined, { cookie })).status, 403, p);
   }
   for (const [m, p] of [['POST', '/api/users'], ['PATCH', '/api/users/vic'], ['POST', '/api/firewalls'], ['DELETE', `/api/firewalls/${fw}`],
+    ['PATCH', `/api/firewalls/${fw}`], ['PUT', '/api/vdom-categories'], ['DELETE', '/api/vdom-categories/x'], ['POST', `/api/firewalls/${fw}/test`], ['POST', `/api/firewalls/${fw}/backup`],
     ['POST', '/api/push'], ['POST', '/api/push/delete'], ['POST', '/api/backups/cleanup'], ['PUT', '/api/webaddress'], ['POST', '/api/test'],
     ['PUT', '/api/agents/paused'], ['POST', '/api/agents/requests/x/approve'], ['POST', '/api/ip/alongside']]) {
     assert.equal((await http(m, p, {}, { cookie })).status, 403, `${m} ${p}`);

@@ -184,6 +184,9 @@ What to fix is in **Action plan** and **Detailed reports**.
 The category buttons limit the whole page to the firewalls of those categories.
 
 ### Firewalls
+Under **Administration**, only for admins: read-only accounts don't have this page, and the server refuses
+them to add, change or delete a firewall or to set categories.
+
 Add, test, back up and delete firewalls. You only enter the IP/hostname, HTTPS port
 and API key: the firewall's name is taken from the device hostname when you save it.
 If the device can't be reached at that moment, it is listed under its IP until the
@@ -223,7 +226,7 @@ again. Each firewall gets its own copy: removing a saved proxy, or saving it aga
 password, does not change the firewalls already set up with it.
 
 ### Backups
-Opened with **Backup files** in **Firewalls**; it has no entry of its own in the menu.
+Opened with **Backup files** in **Firewalls**; read-only accounts, which don't have that page, have it in the menu.
 
 - **Search configs**: searches inside the backup files as you type.
   - Literal by default. Every character, including `" / * $ \ # [ ]` and spaces,
@@ -1029,8 +1032,9 @@ Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servic
   mode); nothing about them lives in `.env`.
   - Passwords need at least 12 characters and are kept only as scrypt hashes.
   - **Roles.** *Admin* can do everything, including managing accounts. *Read-only* can look
-    at firewalls, backups, inventory and reports, and run the read-only threat feed status
-    check; the server refuses everything else (`403`), the Push tab included.
+    at the firewalls in the Overview, backups, inventory and reports, and run the read-only threat feed status
+    check; the server refuses everything else (`403`), adding or removing firewalls, categories and
+    the Push tab included.
   - **First start.** While there is no account, the temporary login `admin` / `admin` works.
     It can only open `/setup`, which creates your own admin account; right after, the
     temporary login stops working (it is never stored) and you continue as the new admin.

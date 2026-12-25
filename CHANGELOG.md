@@ -6,6 +6,8 @@
   Inventory. It has a search. The problems are no longer there: see **Action plan** and **Detailed reports**.
 - **Firewalls** now warns when the disk of the backups has less than 10% free or a cleanup fails.
 - **Backups** is no longer in the menu: open it with **Backup files** in **Firewalls**. Links to it still work.
+- **Firewalls**, with the categories of firewalls and VDOMs, is under **Administration** and only for admins. Read-only
+  accounts could not change anything there before either; now they don't see it, and have **Backup files** in the menu.
 
 ## 2026-12-25 — A pass over everything
 

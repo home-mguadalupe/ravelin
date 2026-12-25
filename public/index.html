@@ -89,6 +89,8 @@
   .theme-btn .sun, :root[data-theme="dark"] .theme-btn .moon { display:none; }
   /* What only an admin can use; the server refuses it for read-only accounts anyway. */
   body[data-role="viewer"] .admin-only { display:none !important; }
+  /* Admins open the backups from Firewalls, which read-only accounts don't have. */
+  body:not([data-role="viewer"]) .viewer-only { display:none !important; }
   :root[data-theme="dark"] .theme-btn .sun { display:block; }
 
   .sidemenu nav a svg { width:18px; height:18px; flex:none; align-self:center; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; color:var(--muted); }
@@ -1157,11 +1159,10 @@
   </div>
   <nav id="nav" aria-label="Main">
     <a href="#overview" data-view="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v3h-7zM13 11h7v8h-7zM4 14h7v5H4z"/></svg>Overview</a>
-    <h3>Devices</h3>
-    <a href="#firewalls" data-view="firewalls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 9.7h16M4 14.3h16M12 5v4.7M8 9.7v4.6M16 9.7v4.6M12 14.3V19"/></svg>Firewalls<span class="count" id="fwCount"></span></a>
     <h3>Look up</h3>
     <a href="#inventory" data-view="inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Inventory<span class="count" id="invCount" hidden></span></a>
     <a href="#iplookup" data-view="iplookup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4 4"/></svg>IP lookup</a>
+    <a href="#backups" data-view="backups" class="viewer-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v4H4zM5.5 9v10h13V9M10 13h4"/></svg>Backup files</a>
     <h3>Assess</h3>
     <a href="#plan" data-view="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11.5 6.5H20M11.5 12.5H20M11.5 18.5H20"/></svg>Action plan<span class="count" id="planCount" hidden></span></a>
     <details class="navmore" id="navMore">
@@ -1173,6 +1174,7 @@
       <a href="#policies" data-view="policies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 12h7M4 17h7M15 14l5 5M20 14l-5 5"/></svg>Policies<span class="count" id="polCount" title="Disabled policies and policies with an expired schedule" hidden></span></a>
     </details>
     <h3 class="admin-only">Administration</h3>
+    <a href="#firewalls" data-view="firewalls" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 9.7h16M4 14.3h16M12 5v4.7M8 9.7v4.6M16 9.7v4.6M12 14.3V19"/></svg>Firewalls<span class="count" id="fwCount"></span></a>
     <a href="#push" data-view="push" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5M5 3h14"/></svg>Push</a>
     <a href="#playbooks" data-view="playbooks" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9.5 8.5H15M9.5 12H15M9.5 15.5H13"/></svg>Playbooks</a>
     <a href="#agents" data-view="agents" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM12 9V5M9.5 13v2M14.5 13v2M3 13v2M21 13v2"/></svg>AI agents<span class="count" id="agCount" title="Requests waiting for you" hidden></span></a>
@@ -1284,7 +1286,7 @@
 
 <div class="view" data-view="backups" hidden>
   <section aria-labelledby="srTitle">
-    <a class="backlink" href="#firewalls">Back to Firewalls</a>
+    <a class="backlink admin-only" href="#firewalls">Back to Firewalls</a>
     <h2 id="srTitle">Search configs</h2>
     <div class="toolbar" role="search">
       <label class="grow searchbox">Text to find
@@ -2231,7 +2233,7 @@ syncThemeBtn();
 // The hash holds the view plus its state, e.g. #inventory?dev=2&sec=vips&q=10.1
 // so links can be shared and the back button works.
 const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'playbooks', 'agents', 'users', 'webaddress'];
-const ADMIN_VIEWS = ['push', 'playbooks', 'agents', 'users', 'webaddress'];
+const ADMIN_VIEWS = ['firewalls', 'push', 'playbooks', 'agents', 'users', 'webaddress'];
 const route = () => {
   const [view, qs] = location.hash.slice(1).split('?');
   const ok = VIEWS.includes(view) && (me.role === 'admin' || !ADMIN_VIEWS.includes(view));
@@ -2242,7 +2244,7 @@ function setHash(view, params, push) {
   const qs = [...params].filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   const hash = `#${view}${qs ? '?' + qs : ''}`;
   // Nav links return to the last state of each view.
-  $(`#nav a[data-view=${view}], a[data-nav=${view}]`).href = hash;
+  document.querySelectorAll(`#nav a[data-view=${view}], a[data-nav=${view}]`).forEach((a) => { a.href = hash; });
   if (route().view !== view || location.hash === hash) return;
   history[push ? 'pushState' : 'replaceState'](null, '', hash);
 }
@@ -2253,7 +2255,7 @@ function showView() {
   document.querySelectorAll('.view').forEach((el) => { el.hidden = el.dataset.view !== view; });
   document.querySelectorAll('#nav a').forEach((a) => {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
-    // Backups has no entry of its own: it is opened from Firewalls.
+    // For admins Backups has no entry of its own: it is opened from Firewalls.
     else if (view === 'backups' && a.dataset.view === 'firewalls') a.setAttribute('aria-current', 'true');
     else a.removeAttribute('aria-current');
   });
@@ -8504,7 +8506,7 @@ function renderOvInv() {
     const s = d?.snaps[0];
     const link = (vdom) => esc(`#inventory?dev=${d.id}&sec=policies${vdom === undefined ? '' : `&vdom=${encodeURIComponent(vdom)}`}`);
     const name = esc(f?.name || d.hostname);
-    return `<tr><th scope="row"><a href="${d ? link() : '#firewalls'}">${name}</a></th>
+    return `<tr><th scope="row">${d || me.role === 'admin' ? `<a href="${d ? link() : '#firewalls'}">${name}</a>` : name}</th>
       <td>${esc(s?.model || '')}</td><td>${esc(s?.fw_version || '')}</td><td>${guiLink(s?.host || f?.host)}</td>
       <td class="vds">${d ? `<ul aria-label="VDOMs of ${name}">${vdoms.map((v) => `<li><a href="${link(v)}">${esc(v)}</a></li>`).join('')}</ul>` : 'No backup yet'}</td></tr>`;
   }).join('');
