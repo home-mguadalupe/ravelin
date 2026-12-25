@@ -1,6 +1,6 @@
 {
   "name": "ravelin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Self-hosted web UI for FortiGate fleets: config backups, searchable inventory, security audit, CVE checks, CIS / PCI DSS compliance and multi-firewall push",
   "keywords": [
     "fortigate",

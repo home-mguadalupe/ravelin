@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 — v0.2.0
+
+- Second tagged release, with everything below down to v0.1.0. The main news: **Traffic check**, and **AI agents**
+  over MCP.
+- **Upgrading with Docker:** Ravelin is now at `https://<IP of the server>`, no longer at port 5555. See **HTTPS** below.
+
 ## 2026-12-25 — Traffic check
 
 - New **Traffic check** page: type a source, a destination and a port, tick the VDOMs the traffic goes through, and see
