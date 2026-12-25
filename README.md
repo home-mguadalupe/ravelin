@@ -36,12 +36,14 @@ each firewall in turn:
 | *How do I fix each risky policy?* | **Mitigation** ranks risky policies across the fleet and gives the checks before, GUI steps, CLI, how to verify and how to roll back. |
 | *I need the same change on 20 firewalls.* | **Push** creates addresses, services, schedules, groups, external connectors, policies, administrators and REST API administrators on many firewalls and VDOMs at once. It always previews first and logs every push with the user who made it. |
 | *I need all firewalls to have the same objects and policies, and to stay that way.* | **Playbooks** describe that as a list of steps, like Ansible, made with forms or written in YAML. A check shows what is different on each firewall, and a run changes only that. |
+| *Can an AI agent help, without the keys to the firewalls?* | **AI agents** can read the firewalls you choose and ask for changes. Ravelin works out what each one would do and refuses the dangerous ones, and an admin approves the rest. |
 
 It is also designed to be easy to trust:
 
 - **Self-hosted, data stays with you.** Configs, the inventory and the API keys never leave
   your server. The only outbound call besides your firewalls is the CVE list download from
-  NVD, which sends only the product name.
+  NVD, which sends only the product name. If you connect an [AI agent](#ai-agents), what it reads goes to
+  whoever runs its model.
 - **Read-only by default.** Most of it works from backups alone. Changing firewalls needs
   `ENABLE_PUSH=1`, an admin account and a preview of the exact change.
 - **Secrets are protected.** API keys are encrypted at rest and never sent to the browser.
@@ -777,9 +779,7 @@ It can't make them: every request waits in **AI agents** until an admin approves
 1. **Create a token**: a name, the firewalls it can see, how long it lasts (at most 90 days) and its access:
    *Only read*, *Ask for objects* or *Ask for objects and policies*. The token is shown once.
 2. **Connect the agent**, with the token in the header `Authorization: Bearer rvl_…`:
-   - MCP: `https://<ravelin>/api/agent/mcp`, e.g.
-     `claude mcp add --transport http ravelin https://<ravelin>/api/agent/mcp --header "Authorization: Bearer rvl_…"`.
-     The agent's computer has to trust [Ravelin's CA](#web-address-and-https).
+   - MCP: `https://<ravelin>/api/agent/mcp` (Streamable HTTP). See [Connecting an MCP client](#connecting-an-mcp-client).
    - REST: `https://<ravelin>/api/agent/v1/`; `/openapi.json` below it describes it.
 3. **Decide.** Each request shows what would change on each firewall, what the names in it stand for today, the policies
    affected and any warnings. This is worked out by Ravelin; only the reason is the agent's own words. Approving needs
@@ -795,14 +795,55 @@ These are refused before an admin sees them, whatever names are used:
 - The interface `any` together with every address as source or destination. Between known addresses it is allowed, with a warning.
 - FTP, SSH, Telnet, RPC, NetBIOS, SMB, RDP or VNC open to every address.
 - Policies that block all traffic.
-- Addresses larger than a /8, and changes to objects that stand for everything, such as `all`.
+- Addresses larger than a /8, groups that add up to more than four of them (in a policy, that many count as every address), and changes to objects that stand for everything, such as `all`.
 - Changes to an object or group that would make a policy using it break one of these rules.
 - A policy without a name that does the same as one the firewall already has. A name is optional for a new policy, but
   one without a name can't be changed by an agent later.
-- Names that don't exist, unknown fields, and anything that Ravelin could not read from the firewall.
+- Names that don't exist, settings of a present policy that Ravelin can't judge (such as negated addresses), unknown fields, and anything that Ravelin could not read from the firewall.
 
 Never possible for an agent: deleting, administrators, API keys, external connectors, playbooks, downloading backups, and approving.
 Only firewall policies are looked at to see where an object is used, not VPNs or routing. A token is limited to firewalls, not to VDOMs.
+
+Limits: 60 calls a minute per token, 10 of them reading live from firewalls (checking and asking included); 10 targets and
+20 new objects per request; 20 waiting requests per token. A request nobody decides on expires after 24 hours. The last 500
+requests are kept, and the log starts a new file at 10 MB, keeping one old one.
+
+#### Connecting an MCP client
+
+Any MCP client that can send a header over HTTPS works. It needs three things:
+
+- The address, `https://<ravelin>/api/agent/mcp`, with the IP address or DNS name set in [Web address](#web-address-and-https):
+  the certificate is only good for those.
+- The header `Authorization: Bearer rvl_…`. There is no OAuth login.
+- Trust in Ravelin's CA. Download `ravelin-ca.crt` in **Web address** and copy it to the agent's computer. Don't turn the
+  certificate check off instead: anyone in between could then read the token.
+
+**Claude Code**, with the CA in the file named by `NODE_EXTRA_CA_CERTS` (set it where you start `claude`, e.g. in `~/.bashrc`):
+
+```bash
+export NODE_EXTRA_CA_CERTS=~/ravelin-ca.crt
+claude mcp add --transport http ravelin https://<ravelin>/api/agent/mcp --header "Authorization: Bearer rvl_…"
+```
+
+**Hermes**, in `~/.hermes/config.yaml`, with the line `RAVELIN_TOKEN=rvl_…` in `~/.hermes/.env`:
+
+```yaml
+mcp_servers:
+  ravelin:
+    url: "https://<ravelin>/api/agent/mcp"
+    headers:
+      Authorization: "Bearer ${RAVELIN_TOKEN}"
+    ssl_verify: "/home/me/ravelin-ca.crt"
+```
+
+To test the address, the token and the certificate without an agent:
+
+```bash
+curl --cacert ravelin-ca.crt -H "Authorization: Bearer rvl_…" https://<ravelin>/api/agent/v1/
+```
+
+`401` means a wrong, expired or revoked token (the answer says which), `403` that the agents are paused, and a certificate
+error that the CA or the address is not the right one.
 
 ### Web address and HTTPS
 
@@ -929,7 +970,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/ip/places?c=&broader=1&fw=&vdom=&match=` | Every setting of the newest backup per device that has any of the IPs or networks (lists); `fw` (hostname, repeatable) searches only those firewalls |
 | POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
-| POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }`, with `scope: "vdom"` for external connectors of the VDOMs instead of global ones (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `feed`, `admin`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
+| POST   | `/api/push`                                  | Create / update an object on firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, data, update, append, dryRun }`, with `scope: "vdom"` for external connectors of the VDOMs instead of global ones (or `firewalls: [ids], vdom`); `type` = `address`, `addrgrp`, `service`, `servicegrp`, `schedule`, `schedonce`, `feed`, `admin`, `apiuser`, `policy`; `objects: [{ type, data }]` are created first where missing; `append` adds group members instead of replacing them; `dryRun` only checks |
 | POST   | `/api/push/validate`                         | Check one object definition (`{ type, data }`) without touching a firewall |
 | POST   | `/api/push/delete`                           | Delete an entry (administrator, API administrator, address, group, service, schedule, external connector) from firewalls. Body: `{ targets: [{ firewall: id, vdom }], type, name }`, with `scope: "vdom"` as in a push (or `firewalls: [ids]` for root) |
 | GET    | `/api/firewalls/:id/existing?type=&vdom=&scope=`    | What the firewall (VDOM) has of a type today, read live |
@@ -948,7 +989,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/inventory/snapshots`                   | List inventory snapshots             |
 | GET    | `/api/inventory/snapshots/:id/:section`      | Rows of one section of a snapshot    |
 | GET    | `/api/inventory/snapshots/:id/xref/:section?vdom=&name=` | Settings, contents and where-used of one object (`name` = policy ID / route seq for policies) |
-
+| GET    | `/api/auto`                                  | The automatic jobs (backups, routes, threat feeds, policy usage, cleanup): how often, and the last result per firewall |
 | GET / POST | `/api/agents`                           | AI agents, their requests and log / create a token: `{ name, access: "read"\|"objects"\|"policies", firewalls: [ids], days }` (admin, like the four below) |
 | DELETE | `/api/agents/:id`                            | Revoke a token |
 | PUT    | `/api/agents/paused`                         | Stop or resume all agents: `{ paused }` |
@@ -962,14 +1003,17 @@ For AI agents, with a token instead of a session, under `/api/agent/v1` (the sam
 | GET    | `/`                       | What the token can do, and its limits |
 | GET    | `/firewalls`              | Firewalls it can see |
 | GET    | `/policies?firewall=&vdom=&text=&offset=&limit=` | Policies in the newest backup |
-| GET    | `/findings?firewall=&severity=` | Security findings and how to fix them |
+| GET    | `/findings?firewall=&severity=&offset=&limit=` | Security findings and how to fix them |
 | GET    | `/find-ip?firewall=&ip=&broader=true` | Where an IP is configured |
-| GET    | `/objects?firewall=&vdom=&type=&text=` | Objects on the firewall, read live |
+| GET    | `/objects?firewall=&vdom=&type=&text=&offset=&limit=` | Objects on the firewall, read live |
 | POST   | `/checks`                 | What a change would do: `{ type, mode: "create"\|"update"\|"append", data, objects, targets }`. Stores nothing |
 | POST   | `/requests`               | Ask for it: the same with `reason` and `ticket`. `202` when it waits for an admin, `422` when the safety rules refuse it |
 | GET    | `/requests`, `/requests/:id` | Its own requests and their results |
 | POST   | `/requests/:id/cancel`    | Withdraw one |
 | GET    | `/openapi.json`           | Description of all this |
+
+Lists come in pages of 100 (`limit` up to 500). `reason` is needed, 10-1000 characters; `ticket` is optional. Errors are
+`{ error, code }`; `429` has a `Retry-After`.
 
 Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servicegrps`, `routepolicies`, `phase1`, `phase2`,
 `vips`, `ippools`, `sslvpn`. Correlation (`xref`) works for `policies`, `routepolicies`,
@@ -1021,7 +1065,7 @@ Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servic
   - Anyone who has both the master key and the database (or who controls the
     running server) can decrypt the keys. Give the FortiGate API user a
     **read-only** profile and restrict its **trusted hosts** to this server.
-- **Pushing changes is off by default.** With `ENABLE_PUSH=1`, anyone who is logged in
+- **Pushing changes is off by default.** With `ENABLE_PUSH=1`, any admin
   can change firewall policies and create, change or delete administrators and API administrators. Pushing also needs a
   **read-write** API profile; limit it to Firewall configuration (and the VDOMs you manage), add
   System only if you manage administrators here, or keep read-only firewalls for backups only.
