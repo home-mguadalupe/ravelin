@@ -24,7 +24,7 @@ RUN mkdir -p data backups && chown node:node data backups && chmod 700 data back
 
 USER node
 
-# Listen on all interfaces; docker-compose.yml publishes the port on all host interfaces.
+# Listen on all interfaces of the container; docker-compose.yml publishes only Caddy.
 ENV BIND=0.0.0.0 PORT=5555
 EXPOSE 5555
 VOLUME ["/app/data", "/app/backups"]

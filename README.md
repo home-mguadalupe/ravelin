@@ -87,14 +87,19 @@ Runs the app and the inventory database together; only Docker is needed.
 docker compose up -d --build
 ```
 
-Open <http://127.0.0.1:5555>. On first start it asks you to create the first admin
-account: log in with the temporary login `admin` / `admin`, which works only until then. The port is published on all host interfaces. Use
-`PORT=8080 docker compose up -d` for another host port. Set `PGPASSWORD`,
+Open `https://<IP of the server>`. The browser warns about the certificate until you
+[install Ravelin's CA](#web-address-and-https). On first start it asks you to create the first admin
+account: log in with the temporary login `admin` / `admin`, which works only until then. The same page
+takes the DNS name you want to use, if any.
+
+[Caddy](https://caddyserver.com) serves HTTPS on port 443, and port 80 only redirects to it, on all
+host interfaces. The app's own port is not published. Use `HTTPS_PORT=8443 HTTP_PORT=8080` for other
+host ports. Set `PGPASSWORD`,
 `ENABLE_PUSH` or `FGT_MASTER_KEY` in the shell or in a `.env` file next to
 `docker-compose.yml` (URL-safe characters only in `PGPASSWORD`).
 
 `data/` (master key, push log) and `backups/` live in the `appdata` and `backups`
-volumes, and the database in `pgdata`. `docker compose down` keeps them;
+volumes, the database in `pgdata`, and the key of the HTTPS CA in `caddydata`. `docker compose down` keeps them;
 `docker compose down -v` **deletes them**, including the master key. Without
 that key, the stored API keys can't be decrypted. To copy the key out:
 
@@ -140,8 +145,11 @@ existing databases pick up new tables automatically.
 
 | Variable       | Default     | Description                                                               |
 |----------------|-------------|---------------------------------------------------------------------------|
-| `PORT`         | `5555`      | HTTP port                                                                 |
-| `BIND`         | `0.0.0.0`   | Listen address. Use `127.0.0.1` to keep it local only (see Security).     |
+| `HTTPS_PORT`   | `443`       | With Docker: host port for HTTPS                                          |
+| `HTTP_PORT`    | `80`        | With Docker: host port that redirects to HTTPS                            |
+| `PORT`         | `5555`      | Without Docker: HTTP port                                                 |
+| `BIND`         | `0.0.0.0`   | Without Docker: listen address. Use `127.0.0.1` to keep it local only (see Security). |
+| `TRUST_PROXY`  | *(unset)*   | `1` takes the client's address from `X-Forwarded-For`. Only when nothing but your reverse proxy can reach the app; `docker-compose.yml` sets it |
 | `DATABASE_URL` | *(unset)*   | PostgreSQL connection string; enables the inventory features              |
 | `PGPASSWORD`   | `fortiinv`  | Password for the Postgres container in `docker-compose.yml`               |
 | `FGT_MASTER_KEY` | *(unset)* | Master key that encrypts the stored API keys (32 bytes, base64)          |
@@ -719,6 +727,17 @@ tasks:
 
 Keyboard: `/` focuses the search box, `Esc` clears it.
 
+### Web address and HTTPS
+
+**Web address**, under **Administration** (admins only, with Docker), sets the IP address and DNS name
+that Ravelin is opened at. The certificate is made for both, and renewed automatically. A change takes
+effect at once, without a restart. The DNS name is optional, and your DNS server must point it to the
+server. The IP address keeps working, so a wrong name does not lock you out.
+
+The certificates are signed by a CA that belongs to this installation and never needs the internet.
+To remove the browser's warning, download the CA certificate on that page, compare its fingerprint, and
+install it as a trusted root on each computer.
+
 ## Project layout
 
 ```
@@ -728,6 +747,7 @@ public/login.html    login form (/login)
 public/setup.html    first admin account (/setup, only while there is none)
 lib/auth.js          login: password check, sessions, roles, failed-login lockout
 lib/users.js         user accounts (database or data/users.json)
+lib/webaddress.js    IP address and DNS name for HTTPS, configures Caddy
 lib/fortigate.js     FortiGate REST API client (status, config backup, routing table)
 lib/routes.js        routing tables: pull from firewalls, store, look up
 lib/audit.js         security checks on a backup (Security tab)
@@ -777,9 +797,12 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | POST   | `/api/login`                                 | Log in: `{ user, password }`; sets the session cookie. Everything else answers `401` without it |
 | POST   | `/api/logout`                                | End the session                      |
 | GET    | `/api/login/info`                            | `{ firstStart }`: whether the temporary login `admin` / `admin` works (no account yet) |
-| POST   | `/api/setup`                                 | Create the first admin: `{ user, password }`. Only from a session of the temporary login |
+| POST   | `/api/setup`                                 | Create the first admin: `{ user, password, name }` (`name`: optional DNS name). Only from a session of the temporary login |
 | GET    | `/api/me`                                    | The logged-in user and role          |
 | POST   | `/api/me/password`                           | Change your own password: `{ current, password }` |
+| GET    | `/api/webaddress`                            | The IP address and DNS name set for HTTPS, and the CA's fingerprint |
+| PUT    | `/api/webaddress`                            | Set them (admin): `{ ip, name }`     |
+| GET    | `/api/webaddress/ca.crt`                     | The CA certificate (PEM)             |
 | GET    | `/api/users`                                 | List accounts (admin)                |
 | POST   | `/api/users`                                 | Add an account (admin): `{ user, role: "admin"\|"viewer", password }` |
 | PATCH  | `/api/users/:name`                           | Change `role`, `disabled` or `password` of an account (admin) |
@@ -853,7 +876,7 @@ Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servic
     It can only open `/setup`, which creates your own admin account; right after, the
     temporary login stops working (it is never stored) and you continue as the new admin.
     Until then anyone who can reach the port can do the same, so create the account right
-    after starting, or publish the port on `127.0.0.1` only for that moment.
+    after starting, or let only your computer reach the server for that moment.
   - **Upgrading from the single login.** `AUTH_USER` / `AUTH_PASSWORD` and `data/auth.json`
     are no longer read: after upgrading, log in with the temporary login and create your account.
   - No one can delete, disable or demote themselves, and the last enabled admin stays an
@@ -864,8 +887,9 @@ Sections: `interfaces`, `policies`, `addresses`, `addrgrps`, `services`, `servic
   - Pushes and deletions in `data/push-log.jsonl` record the user who made them.
   - The session cookie is `HttpOnly` and `SameSite=Strict`, and requests from other sites
     are refused. There is no two-factor authentication.
-  - The app speaks plain HTTP, so on a network the password travels unencrypted. It listens on
-    `0.0.0.0` by default; set `BIND=127.0.0.1` to keep it local, or put a reverse proxy with HTTPS in front.
+  - With Docker, only HTTPS is reachable. **Without Docker the app speaks plain HTTP**, so on a network
+    the password travels unencrypted. It listens on `0.0.0.0` by default; set `BIND=127.0.0.1` to
+    keep it local, or put a reverse proxy with HTTPS in front.
 - **API keys are encrypted at rest** with AES-256-GCM, in the `firewalls` table
   (database mode) or `data/firewalls.json` (file mode). The key is never sent to
   the browser, not even masked.

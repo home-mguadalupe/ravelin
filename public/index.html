@@ -1059,6 +1059,7 @@
     <a href="#push" data-view="push" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5M5 3h14"/></svg>Push</a>
     <a href="#playbooks" data-view="playbooks" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9.5 8.5H15M9.5 12H15M9.5 15.5H13"/></svg>Playbooks</a>
     <a href="#users" data-view="users" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5c2 .8 3 2.8 3 5.5"/></svg>Users</a>
+    <a href="#webaddress" data-view="webaddress" class="admin-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10.5h12V20H6zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14v2.5"/></svg>Web address</a>
   </nav>
   <div class="sidemenu-foot">
     <div class="who"><strong id="meName"></strong><span id="meRole"></span></div>
@@ -1672,6 +1673,24 @@
   </section>
 </div>
 
+<div class="view" data-view="webaddress" hidden>
+  <section aria-labelledby="waTitle">
+    <div class="page-head">
+      <div>
+        <h2 id="waTitle">Web address</h2>
+        <div class="sub">The IP address and DNS name you open Ravelin at. The HTTPS certificate is made for both.</div>
+      </div>
+    </div>
+    <form id="waForm" hidden>
+      <label>IP address<input name="ip" placeholder="10.0.0.5" autocomplete="off" spellcheck="false"></label>
+      <label>DNS name (optional)<input name="name" placeholder="ravelin.example.lab" maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <div class="formbtns"><button type="submit" class="primary">Save</button></div>
+    </form>
+    <div class="msg" id="waMsg" role="status" aria-live="polite"></div>
+    <div id="waInfo"></div>
+  </section>
+</div>
+
 </main>
 <!-- Select Entries, for the forms of Push and Playbooks -->
     <datalist id="pu-dl-interfaces"></datalist><datalist id="pu-dl-categories"></datalist>
@@ -1949,8 +1968,8 @@ syncThemeBtn();
 // ---------- routing ----------
 // The hash holds the view plus its state, e.g. #inventory?dev=2&sec=vips&q=10.1
 // so links can be shared and the back button works.
-const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'playbooks', 'users'];
-const ADMIN_VIEWS = ['push', 'playbooks', 'users'];
+const VIEWS = ['overview', 'firewalls', 'backups', 'inventory', 'iplookup', 'plan', 'security', 'cves', 'compliance', 'mitigation', 'policies', 'push', 'playbooks', 'users', 'webaddress'];
+const ADMIN_VIEWS = ['push', 'playbooks', 'users', 'webaddress'];
 const route = () => {
   const [view, qs] = location.hash.slice(1).split('?');
   const ok = VIEWS.includes(view) && (me.role === 'admin' || !ADMIN_VIEWS.includes(view));
@@ -1974,20 +1993,21 @@ function showView() {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  const VIEW_TITLE = { iplookup: 'IP lookup', plan: 'Action plan', cves: 'CVEs' };
+  const VIEW_TITLE = { iplookup: 'IP lookup', plan: 'Action plan', cves: 'CVEs', webaddress: 'Web address' };
   const title = VIEW_TITLE[view] || view[0].toUpperCase() + view.slice(1);
   document.title = `${title} · Ravelin`;
   $('#viewTitle').textContent = title;
   if ($('#navMore a[aria-current]')) $('#navMore').open = true;
   if ($('#sidemenu').open) $('#sidemenu').close();
   // Inventory tables and search results need more room.
-  $('main').classList.toggle('wide', !['overview', 'firewalls', 'push', 'playbooks', 'users'].includes(view));
+  $('main').classList.toggle('wide', !['overview', 'firewalls', 'push', 'playbooks', 'users', 'webaddress'].includes(view));
   if (view === 'overview') applyOverview();
   if (view === 'inventory') applyInvState(params);
   if (view === 'backups') applySearchState(params);
   if (view === 'push') loadPushHistory();
   if (view === 'playbooks') applyPbState(params);
   if (view === 'users') loadUsers();
+  if (view === 'webaddress') loadWebAddress();
   if (view === 'iplookup') applyIpState(params);
   if (view === 'plan') applyPlanState(params);
   else plan.shown = false;
@@ -2153,6 +2173,43 @@ $('#usBody').onclick = async (e) => {
       $('#usMsg').className = 'msg'; $('#usMsg').textContent = '';
       await loadUsers();
     } catch (err) { setMsg($('#usMsg'), false, esc(err.message)); }
+  });
+};
+
+// ---------- web address ----------
+function renderWebAddress(w) {
+  const f = $('#waForm');
+  f.hidden = !w.managed;
+  // Before anything is saved, offer the address this browser is using.
+  f.ip.value = w.ip || w.current.ip || '';
+  f.elements.name.value = w.name || w.current.name || '';
+  if (!w.managed) {
+    $('#waInfo').innerHTML = '<p>Ravelin does not manage HTTPS here, because it runs without the Caddy container of docker-compose.yml.</p>';
+    return;
+  }
+  const port = w.port === 443 ? '' : `:${w.port}`;
+  const links = [w.name, w.ip && (w.ip.includes(':') ? `[${w.ip}]` : w.ip)].filter(Boolean)
+    .map((h) => `<a href="https://${esc(h)}${port}/">https://${esc(h)}${port}</a>`).join(' and ');
+  $('#waInfo').innerHTML = `
+    ${links ? `<p>Open Ravelin at ${links}.</p>` : '<p>No address is saved yet, so browsers warn that the certificate does not match.</p>'}
+    ${w.name ? `<p>Your DNS server must point <b>${esc(w.name)}</b> to this server.</p>` : ''}
+    <h3>Remove the browser warning</h3>
+    ${w.ca ? `<p>Ravelin signs its certificate with its own CA. Install the CA certificate as a trusted root on each computer that opens Ravelin.</p>
+    <p><a href="/api/webaddress/ca.crt" download="ravelin-ca.crt">Download CA certificate</a> (valid until ${esc(fmtDate(w.ca.validTo))})</p>
+    <p>SHA-256 fingerprint:<br><span class="mono" style="overflow-wrap:anywhere">${esc(w.ca.fingerprint)}</span></p>` : `<p>${esc(w.error)}</p>`}`;
+}
+async function loadWebAddress() {
+  $('#waMsg').className = 'msg'; $('#waMsg').textContent = '';
+  try { renderWebAddress(await api('GET', '/api/webaddress')); } catch (err) { setMsg($('#waMsg'), false, esc(err.message)); }
+}
+$('#waForm').onsubmit = (e) => {
+  e.preventDefault();
+  const f = e.target;
+  return busy(e.submitter, async () => {
+    try {
+      renderWebAddress(await api('PUT', '/api/webaddress', { ip: f.ip.value, name: f.elements.name.value }));
+      setMsg($('#waMsg'), true, 'Saved. The new certificate is in use.');
+    } catch (err) { setMsg($('#waMsg'), false, esc(err.message)); }
   });
 };
 

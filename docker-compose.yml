@@ -24,11 +24,30 @@ services:
       FEEDS_KEEP_DAYS: ${FEEDS_KEEP_DAYS:-}
       CVE_REFRESH_HOURS: ${CVE_REFRESH_HOURS:-}
       NVD_API_KEY: ${NVD_API_KEY:-}
-    ports:
-      - "${PORT:-5555}:5555"
+      # Only Caddy can reach the app, so its X-Forwarded-For is safe to trust.
+      TRUST_PROXY: "1"
+      CADDY_ADMIN_SOCKET: /run/caddy/admin.sock
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+    # No `ports`: the app speaks plain HTTP and is only reached through Caddy.
     volumes:
       - appdata:/app/data
       - backups:/app/backups
+      - caddysock:/run/caddy
+  # HTTPS in front of the app. The app configures it (lib/webaddress.js) over a unix socket;
+  # --resume brings the last configuration back when only this container restarts.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ["caddy", "run", "--resume"]
+    environment:
+      CADDY_ADMIN: unix//run/caddy/admin.sock|0666
+    ports:
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTP_PORT:-80}:80" # only redirects to HTTPS
+    volumes:
+      - caddysock:/run/caddy
+      - caddydata:/data # the CA key: without it every computer has to trust a new CA
+      - caddyconfig:/config
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -50,3 +69,6 @@ volumes:
   pgdata:
   appdata:
   backups:
+  caddysock:
+  caddydata:
+  caddyconfig:

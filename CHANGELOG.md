@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-24 — HTTPS
+
+- With Docker, Ravelin is served over **HTTPS on port 443** by a new `caddy` container. Port 80
+  redirects to it, and port 5555 is no longer published.
+- New **Web address** page under **Administration**: the IP address and DNS name the certificate is
+  made for, and the CA certificate to install on your computers. The first-start page asks for the DNS name too.
+- The lockout after failed logins still counts each client on its own behind the proxy (`TRUST_PROXY`).
+- **Upgrading:** open `https://<IP of the server>` instead of `http://…:5555`. `PORT` is replaced by
+  `HTTPS_PORT` and `HTTP_PORT` with Docker.
+- New: `/api/webaddress`.
+
 ## 2026-12-24 — IP lookup: several IPs, source, destination and ports
 
 - **IP lookup** takes several IPs, networks and ranges at once, typed or pasted as a list.

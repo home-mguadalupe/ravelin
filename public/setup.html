@@ -34,6 +34,10 @@
     <input name="password2" type="password" autocomplete="new-password" required minlength="12">
   </label>
   <p class="intro" id="pwHint">At least 12 characters.</p>
+  <label id="nameField" hidden>DNS name for Ravelin (optional)
+    <input name="name" placeholder="ravelin.example.lab" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="253" aria-describedby="nameHint">
+  </label>
+  <p class="intro" id="nameHint" hidden></p>
   <p class="msg" id="msg" role="alert"></p>
   <button type="submit" id="submitBtn">Create admin</button>
 </form>
@@ -46,6 +50,15 @@ const btn = document.getElementById('submitBtn');
 form.password.oninput = form.password2.oninput = () => form.password2.setCustomValidity(
   form.password2.value && form.password2.value !== form.password.value ? 'The passwords do not match' : '');
 
+// Only when Ravelin manages HTTPS itself (Docker).
+fetch('/api/webaddress').then((r) => r.json()).then((w) => {
+  if (!w.managed) return;
+  form.elements.name.value = w.name || w.current.name || '';
+  document.getElementById('nameHint').textContent = `Your DNS server must point it to this server. ${
+    w.current.ip ? `https://${location.host} keeps working. ` : ''}You can change it later in Web address.`;
+  document.getElementById('nameField').hidden = document.getElementById('nameHint').hidden = false;
+}).catch(() => {});
+
 form.onsubmit = async (e) => {
   e.preventDefault();
   btn.disabled = true;
@@ -54,7 +67,7 @@ form.onsubmit = async (e) => {
     const res = await fetch('/api/setup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user: form.user.value, password: form.password.value }),
+      body: JSON.stringify({ user: form.user.value, password: form.password.value, name: form.elements.name.value }),
     });
     if (res.ok) return location.replace('/');
     // The temporary session ended (restart, or someone else finished the setup).

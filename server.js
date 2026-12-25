@@ -22,6 +22,7 @@ const cve = require('./lib/cve');
 const threatfeeds = require('./lib/threatfeeds');
 const plan = require('./lib/plan');
 const auth = require('./lib/auth');
+const webaddress = require('./lib/webaddress');
 // Inventory DB is optional: only loaded when DATABASE_URL is set.
 const inventory = process.env.DATABASE_URL ? require('./lib/inventory') : null;
 const iplookup = process.env.DATABASE_URL ? require('./lib/iplookup') : null;
@@ -245,8 +246,16 @@ async function handle(req, res) {
     if (m === 'GET' && p === '/setup') return sendPage(req, res, 'setup.html');
     if (m === 'POST' && p === '/api/setup') {
       const b = await readJson(req);
-      return authResult(await auth.setup(req, user, b.user, b.password));
+      const name = webaddress.normName(b.name); // a wrong one is refused before the account exists
+      const r = await auth.setup(req, user, b.user, b.password);
+      if (r.cookie && webaddress.managed) {
+        // The account counts, also when this fails: Web address can set it later.
+        await webaddress.save({ ...webaddress.fromHost(req), ...(name && { name }) })
+          .catch((err) => console.error(`Web address: ${err.message}`));
+      }
+      return authResult(r);
     }
+    if (m === 'GET' && p === '/api/webaddress') return send(res, 200, await webaddress.status(req));
     if (p.startsWith('/api/')) return send(res, 403, { error: 'Create your own admin account first: open /setup' });
     res.writeHead(302, { Location: '/setup' });
     return res.end();
@@ -299,6 +308,25 @@ async function handle(req, res) {
     const r = m === 'PATCH' ? await auth.updateUser(user, name, await readJson(req)) : await auth.removeUser(user, name);
     if (m === 'DELETE' && r.ok) await searches.removeUser(name.trim().toLowerCase()); // not for a later account with this name
     return authResult(r, r.user || { ok: true });
+  }
+
+  // ---------- web address and HTTPS ----------
+  if (m === 'GET' && p === '/api/webaddress') {
+    return send(res, 200, await webaddress.status(req));
+  }
+
+  // Body: { ip, name }; empty removes it.
+  if (m === 'PUT' && p === '/api/webaddress') {
+    await webaddress.save(await readJson(req));
+    return send(res, 200, await webaddress.status(req));
+  }
+
+  // The CA certificate, for computers to trust. It is public: the key stays in Caddy.
+  if (m === 'GET' && p === '/api/webaddress/ca.crt') {
+    if (!webaddress.managed) return send(res, 404, { error: 'HTTPS is not managed by Ravelin here' });
+    const pem = await webaddress.caCert();
+    res.writeHead(200, { 'Content-Type': 'application/x-x509-ca-cert', 'Content-Disposition': 'attachment; filename="ravelin-ca.crt"' });
+    return res.end(pem);
   }
 
   // ---------- saved searches (each user's own) ----------
@@ -877,6 +905,7 @@ firewalls
         console.log(`Ravelin on http://${BIND}:${PORT} (firewalls stored in ${firewalls.backend}, `
           + `config push ${PUSH_ENABLED ? 'ENABLED' : 'disabled - set ENABLE_PUSH=1 to enable'})`);
         jobs.start();
+        webaddress.start();
         const a = jobs.status();
         console.log(`Automatic backups: ${a.backupHours ? `every ${a.backupHours} h` : 'off'}, `
           + `routing tables: ${a.routesHours ? `every ${a.routesHours} h` : 'off (needs DATABASE_URL)'}, `
