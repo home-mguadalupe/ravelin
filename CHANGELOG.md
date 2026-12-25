@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-24 — VDOM categories
+
+- New **VDOM categories** in **Firewalls**: named groups of VDOMs, apart from the categories of the firewalls.
+- **Playbooks** can run only on the VDOMs of a category: `vdoms: [{ category: name }]` in YAML.
+  The page lists the firewalls and VDOMs it will run on.
+- The **VDOM** filter of **Inventory** and **IP lookup** offers the VDOM categories too.
+- **Policies**, **Security** and **Mitigation** can be filtered by VDOM, VDOM category and firewall
+  category, and **Policies** also by action. The filters are kept in the address.
+- New: `PUT /api/vdom-categories`, `DELETE /api/vdom-categories/:name` and the column `firewalls.vdom_categories`.
+
 ## 2026-12-24 — IP lookup: policies first
 
 - The results of **IP lookup** start with the policies, already open when there are up to 5 firewalls.

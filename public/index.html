@@ -275,6 +275,13 @@
   .catlist { display:grid; gap:2px; max-height:min(300px, 40vh); overflow:auto; margin:0; padding:0; list-style:none; }
   .catlist label.check { overflow-wrap:anywhere; }
   .catadd { display:flex; gap:8px; align-items:flex-end; }
+  /* VDOM categories: each one with its VDOMs, by firewall */
+  dialog.confirm#vcDlg { width:min(600px, calc(100vw - 32px)); }
+  .vcfws { display:grid; gap:12px; max-height:min(380px, 45vh); overflow:auto; margin:0; padding:3px; list-style:none; }
+  .vcfws b { display:block; margin-bottom:4px; font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+  .vcfws .hint2 { margin-top:4px; }
+  .vcon { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+  .vcon li { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
   .catadd label { flex:1; min-width:0; }
   .fwname b { display:block; font-weight:600; }
   .fwname .mono { color:var(--muted); font:inherit; font-size:12.5px; }
@@ -760,7 +767,7 @@
   .pbchips button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); font-weight:600; }
   .pbchips button.gone { border-color:var(--err); color:var(--err); }
   .pbwhere { display:grid; gap:10px; }
-  .pbwhere .row { display:grid; grid-template-columns:96px minmax(0, 1fr); gap:4px 12px; }
+  .pbwhere .row { display:grid; grid-template-columns:136px minmax(0, 1fr); gap:4px 12px; }
   .pbwhere .row > span { font-size:13px; line-height:34px; color:var(--muted); }
   .pbwhere p { margin:0; font-size:13px; color:var(--muted); }
   .pbsteps { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
@@ -1158,6 +1165,23 @@
       </table>
     </div>
   </section>
+
+  <section aria-labelledby="vcTitle">
+    <div class="page-head">
+      <div>
+        <h2 id="vcTitle">VDOM categories</h2>
+        <div class="sub">Groups of VDOMs, such as the ones with the way out to the internet. A playbook can run only on them, and the VDOM filters offer them too.</div>
+      </div>
+      <div class="btns"><button type="button" class="admin-only" id="vcNew">New VDOM category</button></div>
+    </div>
+    <div class="msg" id="vcListMsg" role="status" aria-live="polite"></div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th scope="col">Category</th><th scope="col">VDOMs</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody id="vcBody"></tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <div class="view" data-view="backups" hidden>
@@ -1353,7 +1377,7 @@
           </div>
         </div>
         <div class="pupart" data-mode="steps" role="group" aria-labelledby="pbWhereT">
-          <h3 class="pustep"><span class="no">1</span><span id="pbWhereT">Which firewalls</span></h3>
+          <h3 class="pustep"><span class="no">1</span><span id="pbWhereT">Where to run it</span></h3>
           <div class="pbwhere" id="pbWhere"></div>
         </div>
         <div class="pupart" data-mode="steps" role="group" aria-labelledby="pbStepsT">
@@ -1376,7 +1400,7 @@
           <textarea id="pbSource" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="pbState"></textarea>
           <details class="cmds pbhelp"><summary>How to write a playbook</summary>
             <ul>
-              <li><b>hosts</b>: firewall names, <code>category: name</code>, or <code>all</code>. <b>vdoms</b>: names or <code>all</code>; root if left out.</li>
+              <li><b>hosts</b>: firewall names, <code>category: name</code>, or <code>all</code>. <b>vdoms</b>: names, <code>category: name</code> for the VDOMs of a VDOM category, or <code>all</code>; root if left out.</li>
               <li><b>state</b> of a task: <code>present</code> (create or update, the default), <code>absent</code> (delete) or <code>append</code> (add members to a group).</li>
               <li><b>Variables</b>: <code>"{{ name }}"</code>, in quotes. Set them in <b>vars</b>, or per firewall in <b>host_vars</b>. <code>{{ firewall }}</code>, <code>{{ host }}</code> and <code>{{ vdom }}</code> are always there.</li>
               <li><b>loop</b>: repeats a task for each entry of a list, as <code>{{ item }}</code> or <code>{{ item.field }}</code>.</li>
@@ -1443,7 +1467,7 @@
   </section>
   <section aria-labelledby="secChgTitle" id="secChgSec" hidden>
     <h2 id="secChgTitle">Security-relevant changes</h2>
-    <div class="sub muted">Each backup compared with the one before it (last 20 per firewall): administrators, API users, trusted hosts, local-in policies, interface access, local users, VIPs, inbound policies, SSL-VPN, IPsec, SNMP, HA and key global settings, plus findings that appeared or were fixed. The firewall, severity and search filters below apply here too.</div>
+    <div class="sub muted">Each backup compared with the one before it (last 20 per firewall): administrators, API users, trusted hosts, local-in policies, interface access, local users, VIPs, inbound policies, SSL-VPN, IPsec, SNMP, HA and key global settings, plus findings that appeared or were fixed. The firewall, VDOM, severity and search filters below apply here too.</div>
     <div id="secChgMsg" class="msg empty" role="status" aria-live="polite"></div>
     <div class="secfind secchg" id="secChg"></div>
   </section>
@@ -1451,6 +1475,7 @@
     <h2 id="secFindTitle">Findings</h2>
     <div class="toolbar">
       <label>Firewall<select id="secFw"><option value="">All firewalls</option></select></label>
+      <label>VDOM<select id="secVdom"></select></label>
       <label>Minimum severity<select id="secSev"><option value="">All</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
       <label>Category<select id="secCat"><option value="">All</option></select></label>
       <label class="grow searchbox">Search<input type="search" id="secQ" placeholder="Object, VDOM, interface, detail…" autocomplete="off" spellcheck="false"></label>
@@ -1534,6 +1559,7 @@
     </table></div>
     <div class="toolbar">
       <label>Firewall<select id="mitDev"><option value="">All firewalls</option></select></label>
+      <label>VDOM<select id="mitVdom"></select></label>
       <label>Issue<select id="mitCheck"><option value="">All issues</option></select></label>
       <label>Effort<select id="mitEffort"><option value="">Any</option><option value="safe">Low impact</option><option value="review">Review first</option><option value="risky">Can break traffic</option></select></label>
       <label class="grow searchbox">Search<input type="search" id="mitQ" placeholder="Policy ID, name, interface, object…" autocomplete="off" spellcheck="false"></label>
@@ -1558,6 +1584,8 @@
     <div class="catbar" id="polStatus" role="group" aria-label="Policy status"></div>
     <div class="toolbar">
       <label id="polDevLabel">Firewall<select id="polDev"><option value="">All firewalls</option></select></label>
+      <label>VDOM<select id="polVdom"></select></label>
+      <label>Action<select id="polAct"><option value="">All</option><option value="accept">Accept</option><option value="deny">Deny</option></select></label>
       <label id="polDaysLabel">Unused for (days)<input type="number" id="polDays" min="1" max="3650" step="1" value="90" inputmode="numeric" list="polDaysList"></label>
       <datalist id="polDaysList"><option value="30"></option><option value="60"></option><option value="90"></option><option value="180"></option><option value="365"></option></datalist>
       <label class="grow searchbox">Search<input type="search" id="polQ" placeholder="Policy ID, name, interface, object, comment…" autocomplete="off" spellcheck="false"></label>
@@ -1741,6 +1769,21 @@
     <div class="msg" id="catMsg" role="alert"></div>
     <div class="formbtns">
       <button type="button" id="catCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="confirm" id="vcDlg" aria-labelledby="vcDlgT">
+  <h2 id="vcDlgT"></h2>
+  <p id="vcFor"></p>
+  <form class="stack" id="vcForm">
+    <label>Name<input name="name" type="text" required maxlength="40" placeholder="Internet exit" autocomplete="off"></label>
+    <label>VDOMs<input id="vcFilter" type="search" placeholder="Filter by firewall or VDOM…" autocomplete="off" spellcheck="false"></label>
+    <ul class="vcfws" id="vcFws" aria-label="VDOMs by firewall"></ul>
+    <div class="hint2" id="vcN" role="status" aria-live="polite"></div>
+    <div class="msg" id="vcMsg" role="alert"></div>
+    <div class="formbtns">
+      <button type="button" id="vcCancel">Cancel</button>
       <button type="submit" class="primary">Save</button>
     </div>
   </form>
@@ -2346,9 +2389,154 @@ $('#catForm').onsubmit = (e) => {
       filterFirewalls();
       renderPushTargets();
       renderDevices();
+      refreshFilters();
     } catch (err) { setMsg($('#catMsg'), false, esc(err.message)); }
   });
 };
+
+// ----- VDOM categories -----
+// name -> [{ f, vdoms }], from the firewalls, which carry them.
+function vdomCats() {
+  const cats = new Map();
+  for (const f of fws.list) {
+    for (const [vdom, names] of Object.entries(f.vdomCategories || {})) {
+      for (const c of names) {
+        if (!cats.has(c)) cats.set(c, []);
+        const on = cats.get(c).find((x) => x.f === f);
+        if (on) on.vdoms.push(vdom); else cats.get(c).push({ f, vdoms: [vdom] });
+      }
+    }
+  }
+  for (const on of cats.values()) for (const x of on) x.vdoms.sort(byVdomName);
+  return new Map([...cats].sort((a, b) => collator.compare(a[0], b[0])));
+}
+const placesText = (on) => `${plural(on.reduce((n, x) => n + x.vdoms.length, 0), 'VDOM')} on ${plural(on.length, 'firewall')}`;
+
+function renderVdomCats() {
+  $('#vcNew').disabled = !fws.list.length;
+  $('#vcBody').innerHTML = [...vdomCats()].map(([c, on]) => `<tr data-name="${esc(c)}">
+      <td class="fwname"><b>${esc(c)}</b><span>${placesText(on)}</span></td>
+      <td><ul class="vcon">${on.map((x) => `<li><span>${esc(x.f.name)}</span>${x.vdoms.map((v) => `<span class="tag">${esc(v)}</span>`).join('')}</li>`).join('')}</ul></td>
+      <td class="actions admin-only">
+        <button type="button" class="small" data-act="edit" aria-label="Edit ${esc(c)}">Edit</button>
+        <button type="button" class="small ghost icon-btn danger" data-act="delete" aria-label="Delete ${esc(c)}" title="Delete">${SVG.trash}</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="3" class="empty">No VDOM categories yet.</td></tr>';
+}
+
+const vcDlg = { was: undefined, picked: new Set() };  // "<fw id>|<vdom>"
+function renderVcFws() {
+  const q = $('#vcFilter').value.trim().toLowerCase();
+  const rows = fws.list.map((f) => {
+    const i = fwVdoms(f);
+    const mine = [...vcDlg.picked].filter((k) => k.startsWith(`${f.id}|`)).map((k) => k.slice(f.id.length + 1));
+    const all = [...new Set([...(i?.vdoms || (i?.loading ? [] : ['root'])), ...mine])].sort(byVdomName);
+    const shown = !q || `${f.name} ${f.host}`.toLowerCase().includes(q) ? all : all.filter((v) => v.toLowerCase().includes(q));
+    if (q && !shown.length) return '';
+    const note = i?.loading ? 'Reading its VDOMs…' : i && !i.vdoms ? 'Its VDOMs could not be read: the firewall does not answer.' : '';
+    return `<li><b>${esc(f.name)}</b><ul class="vdlist" aria-label="VDOMs of ${esc(f.name)}">${shown.map((v) => {
+      const k = `${f.id}|${v}`;
+      const on = vcDlg.picked.has(k);
+      return `<li><label class="check vd${on ? ' on' : ''}"><input type="checkbox" data-key="${esc(k)}" ${on ? 'checked' : ''}> ${esc(v)}${i?.vdoms && !i.vdoms.includes(v) ? ' <span class="err">not on the firewall</span>' : ''}</label></li>`;
+    }).join('')}</ul>${note ? `<div class="hint2">${note}</div>` : ''}</li>`;
+  }).join('');
+  keepFocus($('#vcFws'), () => { $('#vcFws').innerHTML = rows || '<li class="empty">Nothing matches.</li>'; });
+  const n = vcDlg.picked.size;
+  $('#vcN').textContent = n ? `${plural(n, 'VDOM')} on ${plural(new Set([...vcDlg.picked].map((k) => k.split('|')[0])).size, 'firewall')} ticked.` : 'Tick the VDOMs that belong to it.';
+}
+function openVcDlg(was) {
+  Object.assign(vcDlg, { was, picked: new Set((vdomCats().get(was) || []).flatMap((x) => x.vdoms.map((v) => `${x.f.id}|${v}`))) });
+  $('#vcForm').reset();
+  $('#vcForm').elements.name.value = was || '';
+  $('#vcDlgT').textContent = was ? `VDOM category ${was}` : 'New VDOM category';
+  $('#vcFor').textContent = was ? 'Playbooks find it by its name: if you change it here, change it in them too.' : 'It has only the VDOMs you tick here, whatever the categories of their firewalls.';
+  $('#vcMsg').textContent = '';
+  renderVcFws();
+  $('#vcDlg').showModal();
+  readVdoms(fws.list, renderVcFws);
+}
+$('#vcNew').onclick = () => openVcDlg();
+$('#vcFilter').oninput = renderVcFws;
+$('#vcFilter').onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+$('#vcFws').onchange = (e) => {
+  const k = e.target.dataset.key;
+  if (e.target.checked) vcDlg.picked.add(k); else vcDlg.picked.delete(k);
+  renderVcFws();
+};
+$('#vcCancel').onclick = () => $('#vcDlg').close();
+$('#vcForm').onsubmit = (e) => {
+  e.preventDefault();
+  const vdoms = [...vcDlg.picked].map((k) => ({ firewall: k.split('|')[0], vdom: k.slice(k.indexOf('|') + 1) }));
+  busy(e.submitter || $('#vcForm button[type=submit]'), async () => {
+    try {
+      await api('PUT', '/api/vdom-categories', { name: $('#vcForm').elements.name.value, was: vcDlg.was, vdoms });
+      await reloadVdomCats();
+      $('#vcDlg').close();
+    } catch (err) { setMsg($('#vcMsg'), false, esc(err.message)); }
+  });
+};
+// Only the categories change, so the rows of the firewalls keep their status messages.
+async function reloadVdomCats() {
+  const now = new Map((await api('GET', '/api/firewalls')).map((f) => [f.id, f.vdomCategories]));
+  for (const f of fws.list) f.vdomCategories = now.get(f.id) || {};
+  $('#vcListMsg').textContent = '';
+  renderVdomCats();
+  renderPbBuilder();
+  refreshFilters();
+}
+$('#vcBody').onclick = async (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const { name } = b.closest('tr').dataset;
+  if (b.dataset.act === 'edit') return openVcDlg(name);
+  if (!await ask({ title: `Delete ${name}?`, body: 'Only the category is deleted; nothing changes on the firewalls. A playbook that uses it will not run until you choose other VDOMs.', ok: 'Delete', danger: true })) return;
+  try {
+    await api('DELETE', `/api/vdom-categories/${encodeURIComponent(name)}`);
+    await reloadVdomCats();
+  } catch (err) { setMsg($('#vcListMsg'), false, esc(err.message)); }
+};
+
+// ----- filters by category -----
+// The Firewall and VDOM filters offer single ones and categories, whose value is "cat:<name>". A
+// picked category stays on offer when it is gone, so a filter never widens on its own.
+const CAT = 'cat:';
+const isCat = (v) => v.startsWith(CAT);
+const sameText = (a, b) => a.toLowerCase() === b.toLowerCase();
+function filterOptions(all, [catLabel, cats], [label, items], picked) {
+  const opt = (value, text) => `<option value="${esc(value)}"${value === picked ? ' selected' : ''}>${esc(text)}</option>`;
+  const name = isCat(picked) ? picked.slice(CAT.length) : '';
+  const known = cats.find((c) => sameText(c, name));
+  if (known) picked = CAT + known;
+  const list = [...cats.map((c) => opt(CAT + c, c)), ...(name && !known ? [opt(picked, fws.list.length ? `${name} (not found)` : name)] : [])];
+  const rest = items.map(([value, text]) => opt(value, text)).join('');
+  return opt('', all) + (list.length ? `<optgroup label="${catLabel}">${list.join('')}</optgroup><optgroup label="${label}">${rest}</optgroup>` : rest);
+}
+const vdomOptions = (vdoms, picked, all = 'All VDOMs') => filterOptions(all, ['VDOM categories', [...vdomCats().keys()]],
+  ['VDOMs', [...new Set(vdoms)].filter((v) => v && v !== 'global').sort(byVdomName).map((v) => [v, v])], picked);
+// `devices`: [{ file, name }]
+const fwOptions = (devices, picked) => filterOptions('All firewalls',
+  ['Firewall categories', [...new Set(devices.flatMap((d) => backupFw(d.file)?.categories || []))].sort(collator.compare)], ['Firewalls', devices.map((d) => [d.file, d.name])], picked);
+// The entry in the firewall list a backup came from.
+function backupFw(file) {
+  const host = bk.list.find((b) => b.file === file)?.host;
+  return fws.list.find((f) => (host ? f.host === host : file.includes(`_${safeName(f.host)}_`)));
+}
+// (firewall entry, VDOM) -> whether the filter lets it through; the same for (backup file).
+const vdomTest = (v) => (!v ? () => true : !isCat(v) ? (f, vdom) => vdom === v
+  : (f, vdom) => !!f?.vdomCategories?.[vdom]?.some((c) => sameText(c, v.slice(CAT.length))));
+const fwTest = (v) => (!v ? () => true : !isCat(v) ? (file) => file === v
+  : (file) => !!backupFw(file)?.categories.some((c) => sameText(c, v.slice(CAT.length))));
+
+// After a change of the firewalls or the categories. Other views fill theirs when they are opened.
+function refreshFilters() {
+  fillInvVdoms();
+  fillIpVdoms();
+  const view = route().view;
+  if (view === 'inventory' && inv.rows?.length) renderInventory();
+  if (view === 'policies' && pol.data) { fillPolFilters(); renderPolicies(); }
+  if (view === 'security' && secData) { fillSecFilters(); renderSecurity(); }
+  if (view === 'mitigation' && mit.data) { fillMitFilters(); renderMitigation(); }
+}
 
 // ----- proxy -----
 const fwNameCell = (f) => `<b>${esc(f.name)}</b><span class="mono">${esc(f.host)}:${esc(f.port)}</span>`
@@ -2423,10 +2611,12 @@ async function loadFirewalls() {
       </td>
     </tr>`).join('') : `<tr><td colspan="5" class="empty">No firewalls yet.${me.role === 'admin' ? ' Add one above to get started.' : ''}</td></tr>`;
   filterFirewalls();
+  renderVdomCats();
   renderLastBackups();
   renderPushTargets();
   renderPbBuilder();
   renderDevices();
+  refreshFilters();
   renderAuto();
   loadProxies().catch((err) => setMsg($('#addMsg'), false, esc(err.message)));
 }
@@ -3069,11 +3259,14 @@ async function refreshSelection(vdom = $('#invVdom').value) {
     $('#invSnap').innerHTML = '<option>Latest snapshot of each</option>';
     $('#invSnap').disabled = true;
   }
-  const vdoms = [...new Set(activeSnaps().flatMap((s) => s.vdoms))].sort(collator.compare);
-  $('#invVdom').innerHTML = '<option value="">All VDOMs</option>'
-    + vdoms.map((v) => `<option${v === vdom ? ' selected' : ''}>${esc(v)}</option>`).join('');
-  $('#invVdom').disabled = vdoms.length < 2;
+  fillInvVdoms(vdom);
   await loadRows();
+}
+function fillInvVdoms(vdom = $('#invVdom').value) {
+  if (!inv.selected?.size) return;
+  const vdoms = new Set(activeSnaps().flatMap((s) => s?.vdoms || []));
+  $('#invVdom').innerHTML = vdomOptions([...vdoms], vdom);
+  $('#invVdom').disabled = vdoms.size < 2 && !vdomCats().size && !$('#invVdom').value;
 }
 
 // Fetches the current section for every active snapshot (cached) and merges the rows.
@@ -3209,7 +3402,10 @@ function renderInventory() {
   // "10.1.2.3, 10.1.2.4": rows with any of them.
   // Unless something has the whole text, commas included.
   const qs = inv.rows.some((r) => q && r._text.includes(q)) ? [q] : [...new Set(q.split(',').map((x) => x.trim()).filter(Boolean))];
-  let rows = inv.rows.filter((r) => (!vdom || r.vdom === vdom || r.vdoms?.includes(vdom)) && (!qs.length || qs.some((x) => r._text.includes(x))));
+  const inVdom = vdomTest(vdom);
+  const fwOf = new Map(vdom ? activeSnaps().map((s) => [s.id, fws.list.find((f) => f.host === s.host)]) : []);
+  const ofVdom = (r) => !vdom || inVdom(fwOf.get(r._snap), r.vdom) || !!r.vdoms?.some((v) => inVdom(fwOf.get(r._snap), v));
+  let rows = inv.rows.filter((r) => ofVdom(r) && (!qs.length || qs.some((x) => r._text.includes(x))));
   // Unsorted, an object named exactly like the search comes first ("all" before "all-users").
   if (q && !inv.sort) {
     const exact = (r) => qs.includes(String(r.name ?? '').toLowerCase()) || qs.includes(r.uuid);
@@ -3762,17 +3958,22 @@ function fwVdoms(fw) {
   return pu.fwVdoms.get(fw.id) || null;
 }
 
-async function loadLiveVdoms() {
-  const todo = fws.list.filter((f) => pu.selected.has(f.id) && !fwVdoms(f));
-  if (!todo.length) return;
+// Asks the firewalls of the list whose VDOMs are not known; `render` shows the progress.
+async function readVdoms(list, render) {
+  const todo = list.filter((f) => !fwVdoms(f));
+  if (!todo.length) return false;
   for (const f of todo) pu.fwVdoms.set(f.id, { vdoms: null, loading: true });
-  keepFocus($('#puFwList'), renderPushTargets);
+  render();
   await Promise.all(todo.map(async (f) => {
     let vdoms = null;
     try { vdoms = (await api('GET', `/api/firewalls/${encodeURIComponent(f.id)}/vdoms`)).vdoms; } catch {}
     pu.fwVdoms.set(f.id, { vdoms, from: 'device' });
   }));
-  keepFocus($('#puFwList'), renderPushTargets);
+  render();
+  return true;
+}
+async function loadLiveVdoms() {
+  if (!await readVdoms(fws.list.filter((f) => pu.selected.has(f.id)), () => keepFocus($('#puFwList'), renderPushTargets))) return;
   loadSuggestions();
   loadExisting();
 }
@@ -5016,8 +5217,14 @@ const pbCats = (h) => (h && typeof h === 'object' ? [].concat(h.category ?? []) 
 const pbAll = () => pb.model.hosts.some((h) => typeof h !== 'object' && pbSame(h, 'all'));
 const pbFirewalls = () => fws.list.filter((f) => pbAll() || pb.model.hosts.some((h) => pbIsFw(h, f) || pbCats(h).some((c) => (f.categories || []).some((x) => pbSame(x, c)))));
 
+// With VDOM categories: the VDOMs it runs on, by firewall.
+const pbVdomCats = () => pb.model.vdoms.flatMap(pbCats);
+const pbHasVdomCat = (names, cats) => names.some((n) => cats.some((c) => pbSame(n, c)));
+const pbVdomsIn = (f, cats) => Object.entries(f.vdomCategories || {}).filter(([, names]) => pbHasVdomCat(names, cats)).map(([v]) => v).sort(byVdomName);
+
 function renderPbWhere() {
-  const { hosts, vdoms } = pb.model;
+  const { hosts } = pb.model;
+  const vdoms = pb.model.vdoms.filter((v) => typeof v !== 'object');
   const all = pbAll();
   const chip = (key, label, on, cls = '') => `<button type="button" data-key="${esc(key)}" aria-pressed="${on}" ${cls && `class="${cls}"`}>${esc(label)}</button>`;
   const cats = [...new Set([...fws.list.flatMap((f) => f.categories || []), ...hosts.flatMap(pbCats)])].sort(collator.compare);
@@ -5025,26 +5232,42 @@ function renderPbWhere() {
   const mine = pbFirewalls();
   const known = [...new Set(['root', ...mine.flatMap((f) => fwVdoms(f)?.vdoms || []), ...vdoms.filter((v) => !pbSame(v, 'all'))])].sort(byVdomName);
   const allV = vdoms.some((v) => pbSame(v, 'all'));
+  const vcs = [...vdomCats().keys()];
+  const vcSel = pbVdomCats();
+  const vcLost = vcSel.filter((c) => !vcs.some((x) => pbSame(x, c)));
+  // Only categories, or categories and names written in the YAML.
+  const on = vcSel.length && !allV ? mine.map((f) => ({ f, vdoms: [...new Set([...vdoms, ...pbVdomsIn(f, vcSel)])] })).filter((x) => x.vdoms.length) : null;
+  const text = !on ? '' : on.length ? `Runs on ${placesText(on)}${on.length <= 12 ? `: ${on.map((x) => `${esc(x.f.name)} (${esc(x.vdoms.join(', '))})`).join(', ')}` : ''}. VDOMs added to a category later are included too.`
+    : mine.length ? 'None of these firewalls has a VDOM in that category.' : '';
   keepFocus($('#pbWhere'), () => {
     $('#pbWhere').innerHTML = `
       <div class="row"><span id="pbW1">Firewalls</span><div class="pbchips" role="group" aria-labelledby="pbW1">${chip('all', 'All firewalls', all)}${
         fws.list.map((f) => chip(`fw:${f.id}`, f.name, !all && hosts.some((h) => pbIsFw(h, f)))).join('')}${lost.map((h) => chip(`lost:${h}`, `${h}: not found`, true, 'gone')).join('')}</div></div>
-      ${cats.length ? `<div class="row"><span id="pbW2">Categories</span><div class="pbchips" role="group" aria-labelledby="pbW2">${cats.map((c) => chip(`cat:${c}`, c, !all && hosts.some((h) => pbCats(h).some((x) => pbSame(x, c))))).join('')}</div></div>` : ''}
+      ${cats.length ? `<div class="row"><span id="pbW2">Firewall categories</span><div class="pbchips" role="group" aria-labelledby="pbW2">${cats.map((c) => chip(`cat:${c}`, c, !all && hosts.some((h) => pbCats(h).some((x) => pbSame(x, c))))).join('')}</div></div>` : ''}
       <div class="row"><span id="pbW3">VDOMs</span><div class="pbchips" role="group" aria-labelledby="pbW3">${known.map((v) => chip(`vdom:${v}`, v, !allV && vdoms.includes(v))).join('')}${chip('vdoms', 'All VDOMs', allV)}</div></div>
-      <p>${mine.length ? `Applies to ${plural(mine.length, 'firewall')}${mine.length <= 6 && !all ? `: ${esc(mine.map((f) => f.name).join(', '))}` : ''}.${
-        !all && hosts.some((h) => pbCats(h).length) ? ' Firewalls added to a category later are included too.' : ''}` : fws.list.length ? 'Choose at least one firewall or category.' : 'There are no firewalls yet: add one in <a href="#firewalls">Firewalls</a>.'}</p>`;
+      <div class="row"><span id="pbW4">VDOM categories</span><div class="pbchips" role="group" aria-labelledby="pbW4">${vcs.map((c) => chip(`vcat:${c}`, c, pbHasVdomCat([c], vcSel))).join('')}${
+        vcLost.map((c) => chip(`vcat:${c}`, `${c}: not found`, true, 'gone')).join('')}<button type="button" class="ghost" data-vcnew data-key="vcnew" ${fws.list.length ? '' : 'disabled'}>+ New</button></div></div>
+      <p>${text || (mine.length ? `Applies to ${plural(mine.length, 'firewall')}${mine.length <= 6 && !all ? `: ${esc(mine.map((f) => f.name).join(', '))}` : ''}.${
+        !all && hosts.some((h) => pbCats(h).length) ? ' Firewalls added to a category later are included too.' : ''}` : fws.list.length ? 'Choose at least one firewall or category.' : 'There are no firewalls yet: add one in <a href="#firewalls">Firewalls</a>.')}</p>`;
   });
 }
 $('#pbWhere').onclick = async (e) => {
   const key = e.target.closest('button')?.dataset.key;
   if (!key) return;
+  if (key === 'vcnew') return openVcDlg();
   await pb.queue;
   const [, kind, v] = key.match(/^(\w+):?(.*)$/s);
   let { hosts, vdoms } = pb.model;
   if (kind === 'all') hosts = pbAll() ? [] : ['all'];
-  else if (kind === 'vdoms') vdoms = vdoms.some((x) => pbSame(x, 'all')) ? ['root'] : ['all'];
-  else if (kind === 'vdom') {
-    vdoms = vdoms.filter((x) => !pbSame(x, 'all'));
+  else if (kind === 'vdoms') vdoms = vdoms.some((x) => typeof x !== 'object' && pbSame(x, 'all')) ? ['root'] : ['all'];
+  else if (kind === 'vcat') {
+    // Instead of the VDOM names: with both, root would stay in by default.
+    const cats = pbVdomCats();
+    const next = pbHasVdomCat([v], cats) ? cats.filter((c) => !pbSame(c, v)) : [...cats, v];
+    vdoms = next.length ? next.map((category) => ({ category })) : ['root'];
+    if (next.length && !hosts.length) hosts = ['all'];  // the category already says which
+  } else if (kind === 'vdom') {
+    vdoms = vdoms.filter((x) => typeof x !== 'object' && !pbSame(x, 'all'));
     vdoms = vdoms.includes(v) ? vdoms.filter((x) => x !== v) : [...vdoms, v];
   } else {
     const fw = kind === 'fw' && fws.list.find((f) => f.id === v);
@@ -5055,6 +5278,8 @@ $('#pbWhere').onclick = async (e) => {
     const newPlain = kind === 'cat' ? plain : has ? plain.filter((h) => !(fw ? pbIsFw(h, fw) : pbSame(h, v))) : [...plain, pbHostOf(fw)];
     hosts = [...newCats.map((category) => ({ category })), ...newPlain];
   }
+  // Without the category, "all firewalls" would go from a few VDOMs to every firewall: choose again.
+  if (pbVdomCats().length && !vdoms.some((x) => typeof x === 'object') && pbAll()) hosts = [];
   const failed = await pbEdit({ op: 'set', hosts, vdoms });
   if (failed) pbMsg(false, esc(failed));
   renderPbWhere();
@@ -5247,7 +5472,7 @@ function openPbStep(index, type) {
       <h4 class="ptitle" id="pbFormT">${t ? `Step ${index + 1}: ` : 'New step: '}${esc(pu.types[type])}</h4>
       ${t?.loop != null && !t.many ? '<p class="puhint">This step repeats for each entry of a list. {{ item }} is that entry; the list is in the YAML view.</p>' : ''}
       ${states.length > 1 ? row('state', 'What to do', segHtml('pb-_state', states, '', 'pb-_state-l')) : ''}
-      ${type === 'feed' ? row('scope', 'Scope', segHtml('pb-_scope', [['global', 'Global'], ['vdom', 'VDOM']], '', 'pb-_scope-l')) : ''}
+      ${type === 'feed' ? row('scope', 'Scope', segHtml('pb-_scope', [['global', 'Global'], ['vdom', 'VDOM']], '', 'pb-_scope-l') + '<span class="hint2">Global: created once per firewall, and all its VDOMs can use it. VDOM: created only in the VDOMs the playbook runs on.</span>') : ''}
       ${type === 'address' && (!t || t.loop == null || t.many) ? row('count', 'How many', segHtml('pb-_count', [['one', 'One'], ['many', 'Several']], '', 'pb-_count-l'))
         + row('many', 'Addresses', '<textarea class="pbmany" id="pb-_many" aria-labelledby="pb-_many-l" spellcheck="false" placeholder="SRV-1 10.0.0.11&#10;SRV-2 10.0.0.12&#10;LAN 10.1.0.0/24"></textarea><span class="hint2">One per line: name, then IP or subnet. You can paste two columns from a spreadsheet. A line with only an IP is also named after it.</span>') : ''}
       ${fields.map((f) => fieldHtml(f, 'pb')).join('')}
@@ -5357,8 +5582,10 @@ async function savePbStep() {
 
 // Object names to pick from, read from the first firewall of the playbook.
 async function loadPbNames() {
-  const fw = pbFirewalls()[0];
-  const vdom = pb.model.vdoms.find((v) => !pbSame(v, 'all')) || 'root';
+  const cats = pbVdomCats();
+  const name = pb.model.vdoms.find((v) => typeof v !== 'object' && !pbSame(v, 'all'));
+  const fw = pbFirewalls().find((f) => !cats.length || name || pbVdomsIn(f, cats).length);
+  const vdom = name || (fw && pbVdomsIn(fw, cats)[0]) || 'root';
   const { step } = pb;
   Object.assign(pbNames, { cur: null, fw: fw?.id });
   if (!fw) return renderPick();
@@ -5782,7 +6009,7 @@ function ipQueryText(conditions) {
     return groups.length > 1 && g.length > 1 ? `(${text})` : text;
   }).join(' OR ');
 }
-const ipFilterText = (f) => [f.vdom && `VDOM <b>${esc(f.vdom)}</b>`, f.action && `action <b>${esc(f.action)}</b>`, f.status && `<b>${esc(f.status)}d</b>`,
+const ipFilterText = (f) => [f.vdomCategory ? `VDOM category <b>${esc(f.vdomCategory)}</b>` : f.vdom && (isCat(f.vdom) ? `VDOM category <b>${esc(f.vdom.slice(CAT.length))}</b>` : `VDOM <b>${esc(f.vdom)}</b>`), f.action && `action <b>${esc(f.action)}</b>`, f.status && `<b>${esc(f.status)}d</b>`,
   f.match && `<b>${esc(f.match)}</b> matches`, f.text && `with the text <b>${esc(f.text)}</b>`, f.withPolicies && 'firewalls with policies'].filter(Boolean).join(', ');
 const ipFilterVal = (k) => $(IP_FILTERS[k]).value.trim();
 const ipFilters = () => ({ ...Object.fromEntries(Object.keys(IP_FILTERS).map((k) => [k, ipFilterVal(k)])), withPolicies: $('#ipfWithPol').checked });
@@ -5790,9 +6017,9 @@ const ipFilters = () => ({ ...Object.fromEntries(Object.keys(IP_FILTERS).map((k)
 function fillIpVdoms(wanted = $('#ipfVdom').value) {
   const devs = (inv.devices || []).filter((d) => !ipFw.picked || ipFw.picked.has(d.hostname.toLowerCase()));
   const all = new Map([...devs.flatMap((d) => d.snaps.flatMap((s) => s.vdoms || [])),
-    ...(inv.devices?.length ? [] : ipPlaces?.devices || []).flatMap((d) => d.places.map((x) => x.vdom)).filter((v) => v !== 'global'), wanted]
+    ...(inv.devices?.length ? [] : ipPlaces?.devices || []).flatMap((d) => d.places.map((x) => x.vdom)).filter((v) => v !== 'global'), isCat(wanted) ? '' : wanted]
     .filter(Boolean).map((v) => [v.toLowerCase(), v]));
-  $('#ipfVdom').innerHTML = '<option value="">All</option>' + [...all.values()].sort(collator.compare).map((v) => `<option${v === wanted ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  $('#ipfVdom').innerHTML = vdomOptions([...all.values()], wanted, 'All');
 }
 function syncIpRows() {
   const els = [...$('#ipRows').children];
@@ -6255,25 +6482,25 @@ function loadAudit(force) {
 }
 
 function secState() {
-  return { fw: $('#secFw').value, sev: $('#secSev').value, cat: $('#secCat').value, q: $('#secQ').value.trim() };
+  return { fw: $('#secFw').value, vdom: $('#secVdom').value, sev: $('#secSev').value, cat: $('#secCat').value, q: $('#secQ').value.trim() };
 }
 
 async function applySecState(p) {
   try { await loadAudit(); } catch { return; }
-  fillSecFilters();
-  $('#secFw').value = p.get('fw') || '';
+  fillSecFilters(p.get('fw') || '', p.get('vdom') || '');
   $('#secSev').value = p.get('sev') || '';
   $('#secCat').value = p.get('cat') || '';
   $('#secQ').value = p.get('q') || '';
   renderSecurity();
 }
 
-function fillSecFilters() {
+function fillSecFilters(fw = $('#secFw').value, vdom = $('#secVdom').value) {
   const keep = secState();
-  $('#secFw').innerHTML = '<option value="">All firewalls</option>' + secData.devices.map((d) => `<option value="${esc(d.file)}">${esc(d.device.hostname || d.file)}</option>`).join('');
+  $('#secFw').innerHTML = fwOptions(secData.devices.map((d) => ({ file: d.file, name: d.device.hostname || d.file })), fw);
+  $('#secVdom').innerHTML = vdomOptions(secData.devices.flatMap((d) => [...(d.device.vdoms || []), ...(d.findings || []).map((f) => f.vdom)]), vdom);
   const cats = [...new Set(Object.values(secData.checks).map((c) => c.category))].sort();
   $('#secCat').innerHTML = '<option value="">All</option>' + cats.map((c) => `<option>${esc(c)}</option>`).join('');
-  $('#secFw').value = keep.fw; $('#secCat').value = keep.cat;
+  $('#secCat').value = keep.cat;
 }
 
 function syncSecHash() {
@@ -6309,10 +6536,14 @@ function renderSecurity() {
   // Group findings by check: one card per problem, listing every place it occurs.
   const minSev = st.sev ? SEVS.indexOf(st.sev) : SEVS.length;
   const q = st.q.toLowerCase();
+  const inFw = fwTest(st.fw);
+  const inVdom = vdomTest(st.vdom);
   const groups = new Map();
   for (const d of r.devices) {
-    if (!d.findings || (st.fw && d.file !== st.fw)) continue;
+    if (!d.findings || !inFw(d.file)) continue;
+    const entry = st.vdom && backupFw(d.file);
     for (const f of d.findings) {
+      if (!inVdom(entry, f.vdom)) continue;
       if (SEVS.indexOf(f.severity) > minSev || (st.cat && f.category !== st.cat)) continue;
       const fw = d.device.hostname || d.file;
       if (q && ![fw, f.vdom, f.object, f.detail, f.title].some((v) => String(v || '').toLowerCase().includes(q))) continue;
@@ -6321,7 +6552,7 @@ function renderSecurity() {
     }
   }
   const list = [...groups.entries()].sort(([a], [b]) => SEVS.indexOf(r.checks[a].severity) - SEVS.indexOf(r.checks[b].severity));
-  const multi = !st.fw && r.devices.length > 1;
+  const multi = (!st.fw || isCat(st.fw)) && r.devices.length > 1;
   $('#secFindMsg').textContent = list.length ? '' : 'No findings match the filters.';
   $('#secFind').innerHTML = list.map(([id, items]) => {
     const c = r.checks[id];
@@ -6342,7 +6573,7 @@ function renderSecurity() {
   // For one firewall, also list what is fine, so the result reads as a full report.
   const d = st.fw && r.devices.find((x) => x.file === st.fw);
   const na = (d && d.notApplicable) || [];
-  $('#secPassed').innerHTML = d && d.passed && !st.q && !st.sev && !st.cat
+  $('#secPassed').innerHTML = d && d.passed && !st.q && !st.vdom && !st.sev && !st.cat
     ? `<details class="passed"><summary class="muted">${d.passed.length} checks passed${na.length ? `, ${na.length} not applicable` : ''}</summary><ul class="secpass">${
       d.passed.map((id) => `<li>${esc(r.checks[id].title)}</li>`).join('')}${
       na.map((id) => `<li class="na" title="Not applicable: nothing in this config it applies to">${esc(r.checks[id].title)} <span class="muted">(n/a)</span></li>`).join('')}</ul></details>` : '';
@@ -6354,15 +6585,18 @@ const recentChanges = (d) => (d.changes || []).filter((c) => Date.now() - new Da
 
 function renderSecChanges(st, minSev, q) {
   const events = [];
+  const inFw = fwTest(st.fw);
+  const inVdom = vdomTest(st.vdom);
   for (const d of secData.devices) {
-    if (!d.changes || (st.fw && d.file !== st.fw)) continue;
+    if (!d.changes || !inFw(d.file)) continue;
+    const entry = st.vdom && backupFw(d.file);
     const fw = d.device.hostname || d.file;
     for (const c of d.changes) {
       const rows = [
         ...c.items.map((i) => ({ ...i })),
         ...c.newFindings.map((f) => ({ check: f.check, area: 'New finding', vdom: f.vdom, object: f.object || f.title, kind: 'added', severity: f.severity, note: `${f.title}${f.detail ? ` · ${f.detail}` : ''}` })),
         ...c.resolvedFindings.map((f) => ({ check: f.check, area: 'Fixed finding', vdom: f.vdom, object: f.object || f.title, kind: 'removed', severity: 'info', note: f.title })),
-      ].filter((r) => SEVS.indexOf(r.severity) <= minSev
+      ].filter((r) => SEVS.indexOf(r.severity) <= minSev && inVdom(entry, r.vdom)
         && (!st.cat || !r.check || secData.checks[r.check]?.category === st.cat)
         && (!q || [fw, r.area, r.vdom, r.object, r.note, ...(r.fields || []).flatMap((f) => [f.field, f.before, f.after])].some((v) => String(v || '').toLowerCase().includes(q))));
       if (rows.length) events.push({ fw, ...c, rows });
@@ -6383,7 +6617,7 @@ function renderSecChanges(st, minSev, q) {
   }).join('');
 }
 
-['secFw', 'secSev', 'secCat'].forEach((id) => $('#' + id).addEventListener('change', () => { syncSecHash(); renderSecurity(); }));
+['secFw', 'secVdom', 'secSev', 'secCat'].forEach((id) => $('#' + id).addEventListener('change', () => { syncSecHash(); renderSecurity(); }));
 $('#secQ').addEventListener('input', debounce(() => { syncSecHash(); renderSecurity(); }, 150));
 $('#secReload').onclick = (e) => busy(e.target, async () => { try { await loadAudit(true); fillSecFilters(); renderSecurity(); } catch {} });
 
@@ -6667,9 +6901,13 @@ const mitRich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(
 
 // Every policy of the firewalls in view, most urgent first across firewalls.
 function mitAll() {
-  const fw = $('#mitDev').value;
-  return mit.data.devices.filter((d) => !d.error && (!fw || d.file === fw))
-    .flatMap((d) => d.policies.map((p) => ({ ...p, hostname: d.hostname })))
+  const inFw = fwTest($('#mitDev').value);
+  const vdom = $('#mitVdom').value;
+  const inVdom = vdomTest(vdom);
+  return mit.data.devices.filter((d) => !d.error && inFw(d.file)).flatMap((d) => {
+    const f = vdom && backupFw(d.file);
+    return d.policies.filter((p) => inVdom(f, p.vdom)).map((p) => ({ ...p, hostname: d.hostname }));
+  })
     .sort((a, b) => b.priority - a.priority);
 }
 
@@ -6749,7 +6987,7 @@ function renderMitigation() {
   msg.className = 'msg empty';
   if (!mit.data.devices.length) { msg.textContent = 'No backups yet: back up a firewall first.'; return; }
   const total = mitAll().length;
-  if (!total) { msg.textContent = 'No risky policies found in these backups.'; return; }
+  if (!total) { msg.textContent = $('#mitVdom').value || isCat($('#mitDev').value) ? 'No risky policies match the filters.' : 'No risky policies found in these backups.'; return; }
   const shown = mitShown();
   const cards = shown.slice(0, MIT_MAX_CARDS);
   msg.textContent = `${total} risky polic${total === 1 ? 'y' : 'ies'}, most urgent first: by severity, then internet exposure, then number of issues.`
@@ -6771,25 +7009,29 @@ async function loadMitigation() {
   const open = mit.data.devices.reduce((n, d) => n + (d.policies?.length || 0), 0);
   $('#mitCount').hidden = !open;
   $('#mitCount').textContent = open;
-  $('#mitDev').innerHTML = '<option value="">All firewalls</option>' + mit.data.devices.map((d) => `<option value="${esc(d.file)}">${esc(d.hostname)}</option>`).join('');
   const titles = new Map(mit.data.devices.flatMap((d) => (d.policies || []).flatMap((p) => p.findings.map((f) => [f.check, f.title]))));
   $('#mitCheck').innerHTML = '<option value="">All issues</option>' + [...titles].map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join('');
   return mit.data;
 }
 
-const syncMitHash = () => setHash('mitigation', [['fw', $('#mitDev').value], ['check', $('#mitCheck').value], ['effort', $('#mitEffort').value], ['q', $('#mitQ').value.trim()]], false);
+function fillMitFilters(fw = $('#mitDev').value, vdom = $('#mitVdom').value) {
+  $('#mitDev').innerHTML = fwOptions(mit.data.devices.map((d) => ({ file: d.file, name: d.hostname })), fw);
+  $('#mitVdom').innerHTML = vdomOptions(mit.data.devices.flatMap((d) => (d.policies || []).map((p) => p.vdom)), vdom);
+}
+
+const syncMitHash = () => setHash('mitigation', [['fw', $('#mitDev').value], ['vdom', $('#mitVdom').value], ['check', $('#mitCheck').value], ['effort', $('#mitEffort').value], ['q', $('#mitQ').value.trim()]], false);
 
 async function applyMitState(p) {
   try { await loadMitigation(); } catch { return; }
   const known = (sel, v) => ([...$(sel).options].some((o) => o.value === v) ? v : '');
-  $('#mitDev').value = known('#mitDev', p.get('fw') || '');
+  fillMitFilters(p.get('fw') || '', p.get('vdom') || '');
   $('#mitCheck').value = known('#mitCheck', p.get('check') || '');
   $('#mitEffort').value = known('#mitEffort', p.get('effort') || '');
   $('#mitQ').value = p.get('q') || '';
   renderMitigation();
 }
 
-['mitDev', 'mitCheck', 'mitEffort'].forEach((id) => $('#' + id).addEventListener('change', () => { syncMitHash(); renderMitigation(); }));
+['mitDev', 'mitVdom', 'mitCheck', 'mitEffort'].forEach((id) => $('#' + id).addEventListener('change', () => { syncMitHash(); renderMitigation(); }));
 $('#mitQ').addEventListener('input', debounce(() => { syncMitHash(); renderMitigation(); }, 150));
 
 // ---------- policies (split by status) ----------
@@ -6835,7 +7077,7 @@ async function loadPolicies() {
   $('#polCount').textContent = off;
 }
 
-const syncPolHash = () => setHash('policies', [['st', pol.status], ['days', polDays() === POL_DAYS ? '' : polDays()], ['fw', $('#polDev').value], ['q', $('#polQ').value.trim()]], false);
+const syncPolHash = () => setHash('policies', [['st', pol.status], ['days', polDays() === POL_DAYS ? '' : polDays()], ['fw', $('#polDev').value], ['vdom', $('#polVdom').value], ['act', $('#polAct').value], ['q', $('#polQ').value.trim()]], false);
 
 function renderPolSummary() {
   keepFocus($('#polSumBody'), () => {
@@ -6877,8 +7119,15 @@ function renderPolicies() {
   renderPolSummary();
   const fw = $('#polDev').value;
   const q = $('#polQ').value.trim().toLowerCase();
-  const devices = pol.data.devices.filter((d) => !d.error && (!fw || d.file === fw));
-  const all = devices.flatMap((d) => d.policies);
+  const vdom = $('#polVdom').value;
+  const act = $('#polAct').value;
+  const inFw = fwTest(fw);
+  const inVdom = vdomTest(vdom);
+  const devices = pol.data.devices.filter((d) => !d.error && inFw(d.file));
+  const all = devices.flatMap((d) => {
+    const f = vdom && backupFw(d.file);
+    return d.policies.filter((p) => inVdom(f, p.vdom) && (!act || p.action === act));
+  });
   const [, , match, kind] = POL_STATUS.find(([k]) => k === pol.status);
   const ofStatus = all.filter(match);
   const shown = ofStatus.filter((p) => !q || p.text.includes(q));
@@ -6892,11 +7141,12 @@ function renderPolicies() {
   const msg = $('#polMsg');
   msg.className = 'msg empty';
   msg.textContent = !pol.data.devices.length ? 'No backups yet: back up a firewall first.'
-    : !devices.length ? 'The backups could not be read.'
+    : !devices.length && !isCat(fw) ? 'The backups could not be read.'
+    : !ofStatus.length && (vdom || act || isCat(fw)) ? `No ${kind}policies match the filters.`
     : !ofStatus.length ? `No ${kind}policies in ${fw ? 'this backup' : 'these backups'}.`
     : !shown.length ? `None of the ${ofStatus.length} ${kind}policies match the search.`
     : `${shown.length}${q ? ` of ${ofStatus.length}` : ''} ${kind}polic${(q ? ofStatus : shown).length === 1 ? 'y' : 'ies'}`
-      + (shown.length > POL_MAX_ROWS ? `. Showing the first ${POL_MAX_ROWS}: pick a firewall or search to reach the rest.` : '');
+      + (shown.length > POL_MAX_ROWS ? `. Showing the first ${POL_MAX_ROWS}: use the filters to reach the rest.` : '');
 
   // An empty Unused list says where the policies without traffic are for now.
   const early = pol.status === 'unused' ? all.filter(POL_STATUS.find(([k]) => k === 'early')[2]) : [];
@@ -7051,6 +7301,12 @@ async function loadPolLog() {
 }
 
 // Read again on every visit, so a new backup shows up (the server keeps the parsed lists).
+function fillPolFilters(fw = $('#polDev').value, vdom = $('#polVdom').value) {
+  const read = pol.data.devices.filter((d) => !d.error);
+  $('#polDev').innerHTML = fwOptions(read.map((d) => ({ file: d.file, name: d.hostname })), fw);
+  $('#polVdom').innerHTML = vdomOptions(read.flatMap((d) => d.policies.map((p) => p.vdom)), vdom);
+}
+
 async function applyPolState(p) {
   if (!pol.data) {
     $('#polMsg').className = 'msg empty';
@@ -7063,8 +7319,8 @@ async function applyPolState(p) {
     return;
   }
   if (route().view !== 'policies') return;
-  $('#polDev').innerHTML = '<option value="">All firewalls</option>' + pol.data.devices.filter((d) => !d.error).map((d) => `<option value="${esc(d.file)}">${esc(d.hostname)}</option>`).join('');
-  $('#polDev').value = pol.data.devices.some((d) => !d.error && d.file === p.get('fw')) ? p.get('fw') : '';
+  fillPolFilters(p.get('fw') || '', p.get('vdom') || '');
+  $('#polAct').value = ['accept', 'deny'].includes(p.get('act')) ? p.get('act') : '';
   $('#polDays').value = p.get('days') || POL_DAYS;
   $('#polDays').value = polDays();
   pol.status = polStatuses().some(([k]) => k === p.get('st')) ? p.get('st') : '';
@@ -7087,7 +7343,7 @@ $('#polSumBody').onkeydown = (e) => {
   e.preventDefault();
   pickPolFw(e.target);
 };
-$('#polDev').onchange = polChanged;
+$('#polDev').onchange = $('#polVdom').onchange = $('#polAct').onchange = polChanged;
 $('#polDays').oninput = debounce(polChanged, 250);
 // An empty or impossible number goes back to the default that is being used.
 $('#polDays').onchange = () => { $('#polDays').value = polDays(); polChanged(); };

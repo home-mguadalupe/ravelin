@@ -196,6 +196,12 @@ above the list filter it by category (with several pressed, firewalls with any o
 shown), and **Back up all** then backs up only the firewalls shown. The same buttons are on
 the Overview, in the Inventory's firewall filter and in the Push targets.
 
+**VDOM categories**, below the list, are apart from the categories of the firewalls: each one is a set
+of VDOMs on any firewalls, such as the ones with the way out to the internet. Name it and tick its
+VDOMs. The **VDOM** filter of Inventory, IP lookup, Policies, Security and Mitigation offers them next to
+the single VDOMs, and a [playbook](#playbooks) can run only on them. Playbooks find a category by its name: after
+renaming or deleting it, a playbook that uses the old name stops with an error instead of running elsewhere.
+
 **Proxy** sets an HTTP proxy for one firewall, e.g. `http://10.0.0.1:8080`, with an optional
 username and password. It can also be filled in when adding the firewall. Empty means a direct
 connection, so some firewalls can use a proxy (each its own, if needed) and others none.
@@ -655,7 +661,7 @@ A playbook is a list of steps that brings several firewalls to the same configur
 Ansible, but runs inside Ravelin with the same checks and log as **Push**; it does not read Ansible's
 own playbooks.
 
-The page has three parts: **Which firewalls** (all, by name or by category, and their VDOMs),
+The page has three parts: **Where to run it** (firewalls: all, by name or by category; VDOMs: all, by name or by VDOM category),
 **Steps, in order**, and **Check, then run**. A step is made with the form of Push: choose what it is
 about, and whether to create or update it, add members to a group, or delete it. Objects that earlier
 steps create can be picked like the ones on the firewall, and a new one made in **Select Entries**
@@ -711,7 +717,16 @@ tasks:
   `onetime_schedule`, `external_connector` and `policy`, with the FortiOS field names.
 - **state**: `present` (create or update, the default), `absent` (delete) or `append` (add members
   to a group). Policies are not deleted here: **Policies** backs up and documents each deletion.
-- **vdoms**: names or `all`; root if left out. A global external connector goes once to each
+- **vdoms**: names, `category: name` or `all`; root if left out. With a category, only the VDOMs that
+  have that VDOM category are used, and only on the firewalls of `hosts`:
+
+  ```yaml
+  hosts: [all]
+  vdoms:
+    - category: Internet exit
+  ```
+
+  A global external connector goes once to each
   firewall, unless the task has `scope: vdom`.
 - **Variables**: `vars`, `host_vars` (which win over `vars`), and always `firewall`, `host` and
   `vdom`. A value that starts with `{{` needs quotes.
@@ -814,6 +829,8 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/proxies`                               | Saved proxies, without passwords (admin) |
 | DELETE | `/api/proxies/:id`                           | Remove a saved proxy (admin); firewalls that use it keep it |
 | DELETE | `/api/firewalls/:id`                         | Remove a firewall                    |
+| PUT    | `/api/vdom-categories`                       | Set the VDOMs of a VDOM category: `{ name, was, vdoms: [{ firewall: id, vdom }] }`; `was` is its present name, left out for a new one. `GET /api/firewalls` returns them as `vdomCategories` |
+| DELETE | `/api/vdom-categories/:name`                 | Delete a VDOM category |
 | GET    | `/api/categories`                            | Names of the categories in use |
 | POST   | `/api/firewalls/:id/test`                    | Test the connection                  |
 | POST   | `/api/firewalls/:id/backup`                  | Take a backup                        |

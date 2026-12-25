@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS firewalls (
 );
 -- Labels named by the users; a firewall can have several.
 ALTER TABLE firewalls ADD COLUMN IF NOT EXISTS categories text[] NOT NULL DEFAULT '{}';
+-- Labels of its VDOMs, apart from those of the firewall: { "<vdom>": ["name", ...] }.
+ALTER TABLE firewalls ADD COLUMN IF NOT EXISTS vdom_categories jsonb NOT NULL DEFAULT '{}';
 -- HTTP proxy used to reach the firewall (http://host:port); empty = direct connection.
 ALTER TABLE firewalls ADD COLUMN IF NOT EXISTS proxy text NOT NULL DEFAULT '';
 ALTER TABLE firewalls ADD COLUMN IF NOT EXISTS proxy_user text NOT NULL DEFAULT '';
