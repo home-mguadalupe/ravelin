@@ -176,11 +176,8 @@ existing databases pick up new tables automatically.
 
 ### Overview
 
-The page the app opens on. It starts with the inventory: every firewall with its model, version,
-management IP and totals, and below it **a row per VDOM** with the networks of its interfaces and how
-many policies, interfaces, addresses, VIPs and IPsec tunnels it has. Click a row to see the VDOM's policies
-in the Inventory, or a number to see just that. The search (`/`) finds a VDOM, network or firewall, and
-Enter opens the first one.
+The page the app opens on: **one line per firewall** with its name, model, version, management IP and
+VDOMs. Click a VDOM to see its policies in the Inventory, or the IP to open the firewall itself.
 
 Below it, folded, is **what needs fixing**; its title always says how many problems there are. Open it
 for firewalls never backed up or not backed up for a week, backups that can't be read, failed automatic

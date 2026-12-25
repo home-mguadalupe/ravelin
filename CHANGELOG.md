@@ -2,10 +2,8 @@
 
 ## 2026-12-25 — Overview starts with the firewalls and their VDOMs
 
-- **Overview** opens with a table of every firewall and its VDOMs: the networks of each one and how many policies,
-  interfaces, addresses, VIPs and IPsec tunnels it has. A row opens the VDOM's policies, a number opens just that, and
-  the search finds a VDOM, network or firewall. The problems are folded below; the title says how many there are.
-- New: `GET /api/inventory/vdoms`.
+- **Overview** shows one line per firewall: name, model, version, management IP and its VDOMs, which open in the
+  Inventory. The problems, findings and recent changes are folded below; the title says how many problems there are.
 - **Backups** is no longer in the menu: open it with **Backup files** in **Firewalls**. Links to it still work.
 
 ## 2026-12-25 — A pass over everything
