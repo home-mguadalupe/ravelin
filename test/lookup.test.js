@@ -10,7 +10,7 @@ if (modules) {
   process.env.NODE_PATH = modules;
   require('node:module').Module._initPaths();
 }
-const { search, scan } = require('../lib/search');
+const { search, scan, LIMITS } = require('../lib/search');
 const { parse } = require('../lib/fgtparse');
 const { extract } = require('../lib/extract');
 
@@ -61,16 +61,21 @@ test('a search gives the same in a worker, and says what is wrong', async () => 
   await assert.rejects(search(files, '(', { regex: true }), /Invalid regex/);
 });
 
-test('a regex that never ends is stopped, without holding up the rest', { timeout: 30000 }, async () => {
+test('a regex that never ends is stopped, without holding up the rest', { timeout: 30000 }, async (t) => {
+  // Long enough to take years on any computer, and a shorter limit so that the test does not.
+  const endless = [{ name: 'slow.conf', path: path.join(dir, 'slow.conf') }];
+  fs.writeFileSync(endless[0].path, `config firewall address\n    edit "${'a'.repeat(60)}!"\n    next\nend\n`);
+  const was = LIMITS.file;
+  LIMITS.file = 700;
   let ticks = 0;
   const timer = setInterval(() => ticks++, 20);
-  const slow = Array.from({ length: 13 }, () => search(files, '(a+)+$', { regex: true }).then(() => 'done', (e) => e.message));
+  t.after(() => { clearInterval(timer); LIMITS.file = was; });
+  const slow = Array.from({ length: 13 }, () => search(endless, '(a+)+$', { regex: true }).then(() => 'done', (e) => e.message));
   // More than two at once wait, and more than ten waiting are refused.
   assert.match(await slow[12], /Too many regex searches/);
   assert.equal((await search(files, 'subnet')).total, 3);
-  assert.match(await slow[0], /takes too long/);
-  clearInterval(timer);
-  assert.ok(ticks > 100, `this thread was held up: ${ticks} ticks`);
+  for (const x of (await Promise.all(slow)).slice(0, 12)) assert.match(x, /takes too long/);
+  assert.ok(ticks > 50, `this thread was held up: ${ticks} ticks`);
 });
 
 test('secrets are neither found nor shown', () => {
