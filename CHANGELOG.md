@@ -3,7 +3,8 @@
 ## 2026-12-25 — Overview starts with the firewalls and their VDOMs
 
 - **Overview** shows one line per firewall: name, model, version, management IP and its VDOMs, which open in the
-  Inventory. The problems, findings and recent changes are folded below; the title says how many problems there are.
+  Inventory. It has a search. The problems are no longer there: see **Action plan** and **Detailed reports**.
+- **Firewalls** now warns when the disk of the backups has less than 10% free or a cleanup fails.
 - **Backups** is no longer in the menu: open it with **Backup files** in **Firewalls**. Links to it still work.
 
 ## 2026-12-25 — A pass over everything

@@ -14,7 +14,7 @@ administrators to several firewalls at once.
 No build step and no framework: plain Node.js, a single HTML page and two
 dependencies (`pg`, only used when the inventory database is enabled, and `yaml`, for playbooks).
 
-![Overview: what needs attention across the fleet, and one row per firewall](docs/screenshots/overview.png)
+![Overview](docs/screenshots/overview.png)
 
 ## Why use it
 
@@ -25,7 +25,7 @@ each firewall in turn:
 
 | Question | How Ravelin answers it |
 |----------|------------------------|
-| *Do I have a recent backup of every firewall?* | Backups run on a schedule, failures are retried, and the **Overview** flags any firewall not backed up for a week. A known-good config is always at hand after a bad change or a hardware swap. |
+| *Do I have a recent backup of every firewall?* | Backups run on a schedule, failures are retried, and **Firewalls** shows in red any firewall not backed up for a week. A known-good config is always at hand after a bad change or a hardware swap. |
 | *Where is this IP, object or setting used?* | Search every config at once, open any object to see where it is used (through nested groups), and use **IP lookup** to see, per firewall, where an address is configured, the objects that contain it, the policies that apply and the threat feeds that list it. |
 | *What can I clean up?* | Objects no policy or group uses are marked `unused`; shadowed policies are listed in **Security**. |
 | *What changed, and does it matter?* | Each backup is compared with the one before it. Changes that matter for security (admins, trusted hosts, management access, VIPs, VPN, HA…) are listed, and those that open management to the internet are marked critical. |
@@ -179,12 +179,8 @@ existing databases pick up new tables automatically.
 The page the app opens on: **one line per firewall** with its name, model, version, management IP and
 VDOMs. Click a VDOM to see its policies in the Inventory, or the IP to open the firewall itself.
 
-Below it, folded, is **what needs fixing**; its title always says how many problems there are. Open it
-for firewalls never backed up or not backed up for a week, backups that can't be read, failed automatic
-jobs, critical and high findings, CVEs for the running FortiOS version, and findings that
-appeared in the last 7 days, and for one row per firewall (findings, changes in the last 7 days,
-compliance score, risky policies, last backup). The latest security-relevant changes come last. Every
-number links to the tab that explains it, filtered to that firewall. It is re-read on every visit.
+The search (`/`) finds a firewall by name, IP, model or version, or a VDOM; Enter opens the first one.
+What to fix is in **Action plan** and **Detailed reports**.
 The category buttons limit the whole page to the firewalls of those categories.
 
 ### Firewalls
@@ -255,7 +251,7 @@ Opened with **Backup files** in **Firewalls**; it has no entry of its own in the
     deleting policies, and files that can't be read as a complete configuration.
   - The inventory snapshot of a backup is deleted with it. `data/backup-cleanup.jsonl` logs every cleanup.
   - The daily cleanup deletes nothing if more than 20% of the backups (and more than 20, or more than half) are due
-    because of their age, e.g. after a wrong clock. The Overview says so.
+    because of their age, e.g. after a wrong clock. The Firewalls page says so.
 
 ### Inventory
 - **Firewalls** (top of the sidebar) is a one-line-per-device overview: model, FortiOS
@@ -436,7 +432,7 @@ newest backup to see whether the affected feature is in use.
 - Each CVE shows its CVSS score (the higher of the vendor's and NVD's), what an attacker
   needs (network / local access, login or not), whether it is in the CISA Known Exploited
   Vulnerabilities catalogue, and links to NVD and the Fortinet advisory.
-- The tab's counter and the Overview show critical / high CVEs the backup does not rule out.
+- The tab's counter shows critical / high CVEs the backup does not rule out.
 
 ### Action plan
 The place to start under **Assess**: what to do, in order, instead of everything that is

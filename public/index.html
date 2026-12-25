@@ -417,23 +417,11 @@
 
   /* ---------- overview ---------- */
   #ovTitle { font-size:clamp(24px, 2.6vw, 30px); font-weight:650; line-height:1.15; text-wrap:balance; }
-  /* One row per problem, with the firewalls that have it: the same fix usually goes to several. */
-  .probs { list-style:none; margin:0; padding:0; border-top:1px solid var(--line-strong); }
-  .probs > li { display:grid; grid-template-columns:minmax(220px, 340px) minmax(0, 1fr); gap:8px 28px; padding:16px 0; border-bottom:1px solid var(--line); }
-  .prob { display:grid; grid-template-columns:18px minmax(0, 1fr); gap:0 12px; align-content:start; }
-  .prob svg { width:18px; height:18px; margin-top:2px; fill:var(--dot); }
-  .prob b { font-size:15.5px; font-weight:640; line-height:1.4; }
-  .prob span { grid-column:2; color:var(--muted); font-size:13px; }
-  .lv-err { --dot:var(--err); } .lv-warn { --dot:var(--warn); } .lv-ok { --dot:var(--ok); }
-  .on { display:flex; flex-wrap:wrap; align-content:start; gap:8px; margin:0; padding:0; list-style:none; }
-  .on a { display:flex; align-items:center; gap:10px; min-height:34px; padding:0 11px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); color:var(--fg); text-decoration:none; font-weight:500; }
-  .on a:hover { background:var(--accent-soft); border-color:var(--accent); }
-  .on li { max-width:100%; }
-  .on a > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .on b { flex:none; font-weight:700; font-variant-numeric:tabular-nums; color:var(--dot); }
-  .on small { max-width:44ch; font-size:13px; color:var(--muted); }
-  .on button { height:34px; }
-
+  .page-head .ovtools { flex:0 1 400px; flex-wrap:nowrap; }
+  .ovtools .searchbox { flex:1; min-width:0; }
+  .ovtools .searchbox input { padding-right:34px; }
+  .ovtools .searchbox .hint { position:absolute; right:9px; top:50%; transform:translateY(-50%); pointer-events:none; }
+  .ovtools .searchbox input:not(:placeholder-shown) + .hint { display:none; }
   /* One line per firewall: what it is, and its VDOMs beside it. */
   .fgwrap { container:fleet / inline-size; }
   .fgtab td, .fgtab tbody th { padding:13px 12px; font-size:14px; vertical-align:baseline; white-space:nowrap; }
@@ -457,26 +445,6 @@
     .fgtab td.vds { margin-top:8px; }
     .fgtab li a { padding:6px 11px; }
   }
-
-  /* Problems, folded: the summary line says how many there are. */
-  .ovhealth > summary { display:flex; align-items:center; gap:10px; min-height:32px; cursor:pointer; list-style:none; }
-  .ovhealth > summary::-webkit-details-marker { display:none; }
-  .ovhealth > summary::before { content:""; flex:none; width:8px; height:8px; margin:0 4px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
-  .ovhealth[open] > summary::before { transform:rotate(45deg); }
-  .ovhealth > summary h2 { margin:0; font-size:14px; font-weight:500; color:var(--muted); }
-  .ovhealth > summary:hover h2 { text-decoration:underline; text-underline-offset:3px; }
-  .ovhealth .sub { margin:8px 0 14px; font-size:13px; color:var(--muted); }
-  .ovhealth h3 { margin:28px 0 8px; font-size:16px; font-weight:650; }
-
-  .fwcell { display:grid; grid-template-columns:18px minmax(0, 1fr); gap:0 10px; align-items:start; }
-  .fwcell svg { width:18px; height:18px; margin-top:2px; fill:var(--dot); }
-  .fwcell .cats { grid-column:2; }
-  .fwcell .mono { grid-column:2; }
-  /* findings by severity, to one scale for the whole fleet */
-  .mix { display:flex; gap:1px; height:10px; min-width:110px; }
-  .mix i { flex:0 0 auto; background:var(--c); }
-  .mix .critical { --c:var(--err); } .mix .high { --c:color-mix(in oklab, var(--err) 55%, var(--bg)); }
-  .mix .medium { --c:color-mix(in oklab, var(--warn) 60%, var(--bg)); } .mix .low { --c:var(--line-strong); }
 
   /* ---------- action plan ---------- */
   /* The tasks on the left, the one to work on at the right. Without room for both, the list
@@ -564,31 +532,8 @@
     .taskview > footer { padding:14px 0; }
   }
 
-  .attn { list-style:none; margin:0; padding:0; border-top:1px solid var(--line-strong); }
-  .attn > li { border-bottom:1px solid var(--line); }
-  .attn > li:last-child, .probs > li:last-child, .ovtab tbody tr:last-child > td { border-bottom:none; }
-  .attn a { display:grid; grid-template-columns:7px minmax(110px, 190px) minmax(0, 1fr) auto; gap:2px 12px; align-items:baseline; padding:10px 12px; color:inherit; text-decoration:none; }
-  .attn a:hover { background:var(--surface-2); }
-  .attn a:focus-visible { outline-offset:-2px; }
-  .attn .dot { width:7px; height:7px; border-radius:50%; background:var(--dot, var(--muted)); align-self:center; }
-  .attn .lv-info { --dot:var(--info); }
-  .attn b { font-weight:620; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .attn .go { color:var(--muted); font-size:12.5px; white-space:nowrap; }
-  .ovtab td { vertical-align:middle; }
-  .ovtab td.n, .ovtab th.n { text-align:right; font-variant-numeric:tabular-nums; }
-  .ovtab td.n.zero, .ovtab td.none { color:var(--muted); opacity:.6; }
-  .ovtab td.none { text-align:right; }
-  .ovtab td a { color:inherit; text-decoration:none; }
-  .ovtab td a:hover { text-decoration:underline; }
-  .ovtab td a.score:hover { text-decoration:none; }
-  .ovtab td a.score:hover b { text-decoration:underline; }
   @media (max-width: 760px) {
-    .probs > li { grid-template-columns:minmax(0, 1fr); }
-    .on { padding-left:30px; }
-  }
-  @media (max-width: 600px) {
-    .attn a { grid-template-columns:7px minmax(0, 1fr); }
-    .attn a > :nth-child(n+3) { grid-column:2; }
+    .page-head .ovtools { flex:1 0 100%; }
   }
 
   /* ---------- inventory ---------- */
@@ -1001,9 +946,7 @@
     *, *::before, *::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
   }
   @media (forced-colors: active) {
-    .prob svg, .fwcell svg { fill:CanvasText; }
     .rail { border-right:1px solid CanvasText; }
-    .mix { forced-color-adjust:none; }
     .dev.active, #invTable tbody tr.item.open { outline:2px solid Highlight; }
     .secnav button[aria-current="true"] { outline:2px solid Highlight; }
     .sidemenu nav a[aria-current] { outline:2px solid Highlight; }
@@ -1101,8 +1044,8 @@
   .secsum td.n, .secsum th.n { text-align:right; font-variant-numeric:tabular-nums; }
   .secsum td.n.zero { color:var(--muted); opacity:.5; }
   /* counts in the per-firewall summary: the column says what it is, so just a coloured number */
-  .secsum td.n .sev, .secsum td.n .cst, .ovtab td.n .sev { display:inline; font-size:inherit; font-weight:650; color:var(--dot, var(--fg)); }
-  .secsum td.n .sev::before, .secsum td.n .cst::before, .ovtab td.n .sev::before { content:none; }
+  .secsum td.n .sev, .secsum td.n .cst { display:inline; font-size:inherit; font-weight:650; color:var(--dot, var(--fg)); }
+  .secsum td.n .sev::before, .secsum td.n .cst::before { content:none; }
   .secsum tbody tr { cursor:pointer; }
   .secsum tbody tr:hover, .secsum tbody tr[aria-selected="true"] { background:var(--surface-2); }
   .secsum tbody tr[aria-selected="true"] > td:first-child { box-shadow:inset 2px 0 0 var(--fg); }
@@ -1250,7 +1193,10 @@
       <div>
         <h2 id="ovTitle">Firewalls</h2>
       </div>
-      <div class="btns"><button type="button" id="ovReload">Refresh</button></div>
+      <div class="btns ovtools">
+        <div class="searchbox" role="search"><input type="search" id="ovFind" placeholder="Search name, IP, version, VDOM…" aria-label="Search firewalls and VDOMs" autocomplete="off" spellcheck="false"><span class="hint" aria-hidden="true"><kbd>/</kbd></span></div>
+        <button type="button" id="ovReload">Refresh</button>
+      </div>
     </div>
     <div class="catbar" id="ovCats" role="group" aria-label="Filter by category" hidden></div>
     <div id="ovInvMsg" class="msg empty" role="status">Loading the inventory…</div>
@@ -1260,24 +1206,6 @@
         <tbody id="ovInvBody"></tbody>
       </table>
     </div>
-  </section>
-  <section aria-label="Problems">
-    <div id="ovMsg" class="msg empty" role="status" aria-live="polite"></div>
-    <details class="ovhealth" id="ovHealth" hidden>
-    <summary><h2 id="ovHealthTitle" aria-live="polite"></h2></summary>
-    <p class="sub">Most urgent first. <a href="#plan">What to do first</a></p>
-    <ul class="probs" id="ovAttn" aria-label="Problems, most urgent first" hidden></ul>
-    <h3 id="ovFleetTitle">Findings by firewall</h3>
-    <div class="wrap"><table class="ovtab">
-      <thead><tr><th scope="col">Firewall</th><th scope="col">Findings</th><th scope="col" class="n">Critical</th><th scope="col" class="n">High</th><th scope="col" class="n">Medium</th><th scope="col" class="n" title="CVEs known to be used in attacks that affect its version">Exploited CVEs</th><th scope="col" id="ovFwkHead">Compliance</th><th scope="col" class="n" title="Policies the Mitigation tab has a fix for">Risky policies</th><th scope="col" class="n" title="Security-relevant changes in the last 7 days">Changes (7 d)</th><th scope="col">Last backup</th></tr></thead>
-      <tbody id="ovBody"></tbody>
-    </table></div>
-    <div id="ovChgSec" hidden>
-      <h3 id="ovChgTitle">Recent changes</h3>
-      <p class="sub">Security-relevant differences between one backup and the next. <a href="#security">All changes</a></p>
-      <ul class="attn" id="ovChg" aria-labelledby="ovChgTitle"></ul>
-    </div>
-    </details>
   </section>
 </div>
 
@@ -1326,6 +1254,7 @@
         <button type="button" class="primary admin-only" id="addOpen"><span aria-hidden="true">+</span> Add firewall</button>
       </div>
     </div>
+    <div class="msg" id="fwTrouble" role="status"></div>
     <div class="catbar" id="fwCats" role="group" aria-label="Filter by category" hidden></div>
     <div class="wrap">
       <table>
@@ -2395,7 +2324,7 @@ $('#nav').addEventListener('click', (e) => { if (e.target.closest('a')) $('#side
 // "/" focuses the search box of the current view, Esc clears it.
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    const box = { backups: '#srQ', inventory: '#invSearch', iplookup: '#ipRows input[type=search]', security: '#secQ', cves: '#cveQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
+    const box = { overview: '#ovFind', backups: '#srQ', inventory: '#invSearch', iplookup: '#ipRows input[type=search]', security: '#secQ', cves: '#cveQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
     if (box) { e.preventDefault(); $(box).focus(); $(box).select(); }
   }
   if (e.key === 'Escape' && e.target.type === 'search' && e.target.value) {
@@ -3089,7 +3018,7 @@ function renderCatBar(bar, list) {
       `<button type="button" data-cat="${esc(c)}" aria-pressed="${catSel[bar].has(c)}">${esc(c)} <span class="n">${count.get(c)}</span></button>`).join('');
   });
 }
-for (const [bar, render] of [['ovCats', () => { renderOvInv(); if (ovData) renderOverview(); }], ['fwCats', () => filterFirewalls()], ['invCats', () => renderDevices()], ['puCats', () => renderPushTargets()], ['ipCats', () => renderIpFws()]]) {
+for (const [bar, render] of [['ovCats', () => renderOvInv()], ['fwCats', () => filterFirewalls()], ['invCats', () => renderDevices()], ['puCats', () => renderPushTargets()], ['ipCats', () => renderIpFws()]]) {
   $(`#${bar}`).onclick = (e) => {
     const btn = e.target.closest('button[data-cat]');
     if (!btn) return;
@@ -3394,6 +3323,10 @@ async function renderAuto() {
   let a;
   try { a = await api('GET', '/api/auto'); } catch { return; }
   $('#fwAuto').textContent = scheduleText(a);
+  const trouble = [a.disk?.low ? 'Less than 10% of the backup disk is free.' : '',
+    a.cleanup?.error ? `Backup cleanup, ${ago(a.cleanup.at)}: ${a.cleanup.error}` : ''].filter(Boolean).join(' ');
+  $('#fwTrouble').className = trouble ? 'msg err' : 'msg';
+  $('#fwTrouble').textContent = trouble;
   for (const [id, r] of Object.entries(a.results)) {
     const cell = document.querySelector(`#fwBody tr[data-id="${CSS.escape(id)}"] .status`);
     if (!cell || (cell.textContent && !cell.dataset.auto)) continue;
@@ -8542,204 +8475,60 @@ $('#planBody').addEventListener('click', async (e) => {
 });
 
 // ---------- overview ----------
-// First one line per firewall with its VDOMs. Below it, folded, what needs attention, the findings
-// by firewall and the latest changes. Every number links to the tab that explains it. It only combines
-// what the other tabs already load, and re-reads it on every visit so it is never stale.
-let ovSeq = 0;
-let ovData = null;
-const SEV_LEVEL = { critical: 'err', high: 'err', medium: 'warn', low: 'info' };
-const WEEK_MS = 7 * 864e5;
-
-// Needs only the firewalls and the inventory, so it doesn't wait for the checks below it.
+// One line per firewall with its VDOMs, and nothing else: what to fix is in the tabs under Assess.
+// Needs only the firewalls and the inventory, so it doesn't wait for the counts in the menu.
 function renderOvInv() {
   if (!inv.loaded) return;
   renderCatBar('ovCats', fws.list);
   const known = new Set(fws.list.map((f) => f.host));
-  const rows = [...fws.list.map((f) => ({ f, d: inv.devices.find((d) => d.snaps[0].host === f.host) })),
+  const q = $('#ovFind').value.trim().toLowerCase();
+  const has = (...texts) => texts.some((t) => t && String(t).toLowerCase().includes(q));
+  const all = [...fws.list.map((f) => ({ f, d: inv.devices.find((d) => d.snaps[0].host === f.host) })),
     ...inv.devices.filter((d) => !known.has(d.snaps[0].host)).map((d) => ({ d }))].filter((r) => catMatch('ovCats', r.f));
+  // A search for a VDOM leaves only the VDOMs that match; one for the firewall leaves all of them.
+  const rows = all.flatMap(({ f, d }) => {
+    const s = d?.snaps[0];
+    const vdoms = [...(s?.vdoms || [])].sort(byVdomName);
+    const found = q ? vdoms.filter((v) => has(v)) : vdoms;
+    if (found.length) return [{ f, d, vdoms: found }];
+    return !q || has(f?.name, d?.hostname, f?.host, s?.host, s?.model, s?.fw_version) ? [{ f, d, vdoms }] : [];
+  });
   $('#ovInv').hidden = !inv.enabled || !rows.length;
-  if (inv.enabled) { $('#ovInvMsg').className = 'msg'; $('#ovInvMsg').textContent = ''; }
-  else setMsg($('#ovInvMsg'), false, esc(inv.error));
-  $('#ovInvBody').innerHTML = rows.map(({ f, d }) => {
+  if (inv.enabled) {
+    $('#ovInvMsg').className = 'msg empty';
+    if (rows.length) $('#ovInvMsg').textContent = '';
+    else if (all.length) $('#ovInvMsg').textContent = `No firewall or VDOM matches "${$('#ovFind').value.trim()}".`;
+    else $('#ovInvMsg').innerHTML = me.role === 'admin' ? 'No firewalls yet. <a href="#firewalls">Add one</a> to get started.' : 'No firewalls yet.';
+  } else setMsg($('#ovInvMsg'), false, esc(inv.error));
+  $('#ovInvBody').innerHTML = rows.map(({ f, d, vdoms }) => {
     const s = d?.snaps[0];
     const link = (vdom) => esc(`#inventory?dev=${d.id}&sec=policies${vdom === undefined ? '' : `&vdom=${encodeURIComponent(vdom)}`}`);
     const name = esc(f?.name || d.hostname);
     return `<tr><th scope="row"><a href="${d ? link() : '#firewalls'}">${name}</a></th>
       <td>${esc(s?.model || '')}</td><td>${esc(s?.fw_version || '')}</td><td>${guiLink(s?.host || f?.host)}</td>
-      <td class="vds">${d ? `<ul aria-label="VDOMs of ${name}">${[...(s.vdoms || [])].sort(byVdomName).map((v) => `<li><a href="${link(v)}">${esc(v)}</a></li>`).join('')}</ul>` : 'No backup yet'}</td></tr>`;
+      <td class="vds">${d ? `<ul aria-label="VDOMs of ${name}">${vdoms.map((v) => `<li><a href="${link(v)}">${esc(v)}</a></li>`).join('')}</ul>` : 'No backup yet'}</td></tr>`;
   }).join('');
 }
 
-async function applyOverview() {
-  const seq = ++ovSeq;
+$('#ovFind').oninput = renderOvInv;
+// Enter opens the first VDOM found, or the firewall without any.
+$('#ovFind').onkeydown = (e) => {
+  if (e.key === 'Enter' && e.target.value.trim()) ($('#ovInvBody li a') || $('#ovInvBody th a'))?.click();
+};
+
+function applyOverview() {
   renderOvInv();
-  const soft = (p) => p.catch(() => null);
-  let fwList;
-  if (!ovData) $('#ovMsg').textContent = 'Checking the firewalls…';
+  // Only for the counts in the menu.
   mit.data = null;
-  loadPolicies().catch(() => {}); // only for the count in the menu
-  loadPlan().catch(() => {}); // the same
-  const rest = Promise.all([soft(api('GET', '/api/auto')), soft(loadAudit(true)), soft(loadCompliance(compFwkId, true)), soft(loadMitigation()), soft(api('GET', '/api/cves?cached=1'))]);
-  try { fwList = await api('GET', '/api/firewalls'); } catch (err) {
-    if (seq === ovSeq) setMsg($('#ovMsg'), false, esc(err.message));
-    return;
-  }
-  const [auto, audit, comp, mitig, cves] = await rest;
-  if (cves?.source.fetchedAt) { cveData = cves; setCveCount(cves); }
-  if (seq !== ovSeq) return;
-  ovData = { fwList, auto, audit, comp, mitig, cves };
-  renderOverview();
+  for (const load of [loadPolicies, loadPlan, () => loadAudit(true), loadMitigation]) load().catch(() => {});
+  api('GET', '/api/cves?cached=1').then((cves) => {
+    if (cves.source.fetchedAt) { cveData = cves; setCveCount(cves); }
+  }).catch(() => {});
 }
-
-// A ravelin seen from above, as in the logo: the mark for a firewall's or a problem's state.
-const RAVELIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22.5 12.5 17.5 20.5 12 17.5l-5.5 3L1.5 12.5z"/></svg>';
-// What can be wrong, most urgent first.
-const PROBLEMS = {
-  never: ['err', 'Never backed up', 'There is no copy of the configuration and nothing can be checked.'],
-  unread: ['err', 'Newest backup could not be read', 'Nothing can be checked until there is a good one.'],
-  exploited: ['err', 'CVEs used in real attacks', 'They affect the installed FortiOS version. Update these first.'],
-  critical: ['err', 'Critical findings', 'Settings that leave the firewall exposed.'],
-  job: ['err', 'Automatic job failed', 'The last scheduled run did not finish.'],
-  stale: ['err', 'No backup for over a week', 'Everything else on this page is as old as the backup.'],
-  high: ['err', 'High findings', 'Weak settings to fix after the critical ones.'],
-  urgent: ['err', 'Critical and high CVEs', 'The backup does not rule them out for the installed version.'],
-  exposed: ['warn', 'CVEs in features in use', 'Lower severity, but the affected feature is configured.'],
-  fresh: ['warn', 'New findings this week', 'They were not in the backup before.'],
-  jobwarn: ['warn', 'Automatic job warning', 'The last scheduled run finished with a warning.'],
-};
-const PROBLEM_FWS = 12; // firewalls shown per problem before "more"
-$('#ovAttn').onclick = (e) => {
-  const b = e.target.closest('[data-more]');
-  if (!b) return;
-  const list = b.closest('ul');
-  const first = list.querySelector('li[hidden]');
-  for (const li of list.querySelectorAll('li[hidden]')) li.hidden = false;
-  b.parentElement.remove();
-  first.querySelector('a').focus();
-};
-
-function renderOverview() {
-  const { fwList, auto, audit, comp, mitig, cves } = ovData;
-  renderCatBar('ovCats', fwList);
-
-  // Backups are matched to firewalls on the host in the file name, which survives renames.
-  let audits = audit?.devices || [];
-  let rows = fwList.map((f) => ({ id: f.id, name: f.name, host: f.host, categories: f.categories, a: audits.find((d) => d.file.includes(`_${safeName(f.host)}_`)) }));
-  const matched = new Set(rows.map((r) => r.a));
-  // Backups of a firewall that is no longer in the list still get audited.
-  for (const d of audits) if (!matched.has(d)) rows.push({ name: d.device.hostname || d.file, categories: [], a: d, removed: true });
-  if (catSel.ovCats.size) {
-    rows = rows.filter((r) => catMatch('ovCats', r));
-    audits = rows.map((r) => r.a).filter(Boolean);
-  }
-  for (const r of rows) {
-    r.c = r.a && comp?.devices.find((d) => d.file === r.a.file);
-    r.m = r.a && mitig?.devices.find((d) => d.file === r.a.file);
-    r.v = r.a && cves?.devices.find((d) => d.file === r.a.file);
-  }
-
-  const hasRows = rows.length > 0;
-  $('#ovHealth').hidden = !hasRows;
-  if (!hasRows) {
-    $('#ovAttn').hidden = true;
-    $('#ovMsg').className = 'msg empty';
-    $('#ovMsg').innerHTML = me.role === 'admin' ? 'No firewalls yet. <a href="#firewalls">Add one</a> to get started.' : 'No firewalls yet.';
-    $('#ovAttn').innerHTML = '';
-    $('#ovChgSec').hidden = true;
-    return;
-  }
-
-  // --- problems: { kind: [{ r, n, text, href }] }
-  const found = {};
-  for (const r of rows) {
-    r.lv = 'ok';
-    const add = (kind, href, n, text) => {
-      (found[kind] ||= []).push({ r, n, text, href });
-      if (r.lv !== 'err') r.lv = PROBLEMS[kind][0];
-    };
-    const sec = r.a && `#security?fw=${encodeURIComponent(r.a.file)}`;
-    if (!r.a) add('never', '#firewalls');
-    else if (r.a.error) add('unread', '#backups', 0, r.a.error);
-    else {
-      if (!r.removed && Date.now() - new Date(r.a.takenAt) >= WEEK_MS) add('stale', '#firewalls', 0, ago(r.a.takenAt));
-      const { critical, high } = r.a.counts;
-      if (critical) add('critical', `${sec}&sev=critical`, critical);
-      if (high) add('high', `${sec}&sev=high`, high);
-      const fresh7 = (r.a.changes || []).filter((c) => Date.now() - new Date(c.to) < WEEK_MS).reduce((n, c) => n + c.newFindings.length, 0);
-      if (fresh7) add('fresh', sec, fresh7);
-    }
-    if (r.v?.counts) {
-      const { urgent, exploited, exposed } = r.v.counts;
-      const href = `#cves?fw=${encodeURIComponent(r.a.file)}`;
-      if (exploited) add('exploited', href, exploited);
-      if (urgent) add('urgent', `${href}&sev=high`, urgent);
-      else if (exposed) add('exposed', `${href}&vd=exposed`, exposed);
-    }
-    const job = r.id && auto?.results?.[r.id];
-    if (job && (!job.ok || job.warning)) {
-      add(job.ok ? 'jobwarn' : 'job', '#firewalls', 0, `${job.kind === 'backup' ? 'Backup' : 'Routing table'}, ${ago(job.at)}: ${job.error || job.warning}`);
-    }
-  }
-  const kinds = Object.keys(PROBLEMS).filter((k) => found[k]);
-  const hit = rows.filter((r) => r.lv !== 'ok').length;
-  const checked = kinds.length || audit;
-  $('#ovHealthTitle').textContent = kinds.length ? `${plural(kinds.length, 'problem')} to fix on ${hit === rows.length && hit > 1 ? `all ${hit} firewalls` : plural(hit, 'firewall')}`
-    : checked ? 'Nothing needs attention' : 'Findings by firewall';
-  if (checked) {
-    const server = [auto?.disk?.low ? 'Less than 10% of the backup disk is free.' : '',
-      auto?.cleanup?.error ? `Backup cleanup, ${ago(auto.cleanup.at)}: ${auto.cleanup.error}` : ''].filter(Boolean);
-    if (server.length) setMsg($('#ovMsg'), false, `${esc(server.join(' '))} <a href="#backups">Backup files</a>`);
-    else { $('#ovMsg').className = 'msg'; $('#ovMsg').textContent = ''; }
-  } else setMsg($('#ovMsg'), false, 'Could not check the backups.');
-  $('#ovAttn').hidden = !kinds.length;
-  $('#ovAttn').innerHTML = kinds.map((k) => {
-    const [lv, title, why] = PROBLEMS[k];
-    const list = found[k].sort((a, b) => (b.n || 0) - (a.n || 0));
-    const more = list.length - PROBLEM_FWS;
-    return `<li class="lv-${lv}"><div class="prob">${RAVELIN}<b>${title}</b><span>${why}</span></div><ul class="on">${list.map((x, i) =>
-      `<li${more > 0 && i >= PROBLEM_FWS ? ' hidden' : ''}><a href="${esc(x.href)}"${x.text ? ` title="${esc(x.text)}"` : ''}><span>${esc(x.r.name)}</span>${x.n ? `<b>${x.n}</b>` : ''}${x.text ? `<small>${esc(x.text)}</small>` : ''}</a></li>`).join('')}${
-      more > 0 ? `<li><button type="button" class="ghost" data-more>Show ${more} more</button></li>` : ''}</ul></li>`;
-  }).join('');
-
-  // --- one row per firewall
-  const fwk = comp?.frameworks.find((f) => f.id === compFwkId);
-  $('#ovFwkHead').textContent = fwk ? fwk.name.replace(' Benchmark', '') : 'Compliance';
-  const none = '<td class="none">–</td>';
-  // Worst first; the bars share one scale, so their length compares firewalls.
-  const MIX = ['critical', 'high', 'medium', 'low'];
-  const sum = (r) => MIX.reduce((n, k) => n + (r.a?.counts?.[k] || 0), 0);
-  const most = Math.max(1, ...rows.map(sum));
-  const rank = (r) => !r.a || r.a.error ? Infinity : r.a.counts.critical * 1e6 + r.a.counts.high * 1e3 + r.a.counts.medium;
-  rows.sort((a, b) => rank(b) === rank(a) ? 0 : rank(b) - rank(a));
-  $('#ovBody').innerHTML = rows.map((r) => {
-    const a = r.a;
-    const name = `<td class="fwname"><div class="fwcell lv-${r.lv}">${RAVELIN}<b>${esc(r.name)}</b><span class="mono">${esc(a?.device ? [a.device.model, a.device.version].filter(Boolean).join(' · ') : r.host)}${r.removed ? ' · not in the firewall list' : ''}</span>${catTags(r)}</div></td>`;
-    if (!a) return `<tr>${name}${none.repeat(8)}<td><span class="age never">never</span></td></tr>`;
-    const hours = (Date.now() - new Date(a.takenAt)) / 36e5;
-    const age = `<td><span class="age ${hours < 24 ? 'fresh' : hours < 168 ? 'stale' : 'old'}" title="${esc(fmtDate(a.takenAt))}">${ago(a.takenAt)}</span></td>`;
-    if (a.error) return `<tr>${name}<td colspan="8" class="err">Could not read: ${esc(a.error)}</td>${age}</tr>`;
-    const file = encodeURIComponent(a.file);
-    const num = (n, href, cls) => n ? `<td class="n"><a href="${href}"${cls ? ` class="${cls}"` : ''}>${n}</a></td>` : '<td class="n zero">0</td>';
-    const mix = `<td><div class="mix" aria-hidden="true">${MIX.map((k) => a.counts[k] ? `<i class="${k}" style="width:${(a.counts[k] / most * 100).toFixed(1)}%" title="${a.counts[k]} ${k}"></i>` : '').join('')}</div></td>`;
-    return `<tr>${name}${mix}${
-      ['critical', 'high', 'medium'].map((s) => num(a.counts[s], `#security?fw=${file}&sev=${s}`, `sev sev-${s}`)).join('')}${
-      r.v?.counts ? num(r.v.counts.exploited, `#cves?fw=${file}`, 'sev sev-high') : none}${
-      r.c && !r.c.error ? `<td><a class="score" href="#compliance?framework=${esc(compFwkId)}&fw=${file}">${scoreBar(r.c.score)}</a></td>` : none}${
-      r.m && !r.m.error ? num(r.m.policies.length, `#mitigation?fw=${file}`) : none}${
-      num(recentChanges(a), `#security?fw=${file}`)}${age}</tr>`;
-  }).join('');
-
-  // --- latest changes across the firewalls shown
-  const events = audits.flatMap((d) => (d.changes || []).map((c) => ({ d, c }))).sort((x, y) => new Date(y.c.to) - new Date(x.c.to)).slice(0, 6);
-  $('#ovChgSec').hidden = !events.length;
-  $('#ovChg').innerHTML = events.map(({ d, c }) => {
-    const parts = [...c.items.map((i) => `${i.area} ${i.object} ${i.kind}`), ...c.newFindings.map((f) => `New finding: ${f.title}`), ...c.resolvedFindings.map((f) => `Fixed: ${f.title}`)];
-    const worst = SEVS.find((s) => [...c.items, ...c.newFindings].some((x) => x.severity === s));
-    return `<li><a href="#security?fw=${encodeURIComponent(d.file)}"><span class="dot lv-${SEV_LEVEL[worst] || 'none'}"></span><b>${esc(d.device.hostname || d.file)}</b><span>${
-      esc(parts.slice(0, 2).join(' · '))}${parts.length > 2 ? ` <span class="muted">+${parts.length - 2} more</span>` : ''}</span><span class="go" title="${esc(fmtDate(c.to))}">${ago(c.to)}</span></a></li>`;
-  }).join('');
-}
-$('#ovReload').onclick = (e) => busy(e.target, () => Promise.all([loadInventory(), applyOverview()]));
+$('#ovReload').onclick = (e) => busy(e.target, async () => {
+  await loadInventory(loadFirewallNames().catch(() => {}));
+  applyOverview();
+});
 
 // Start-up runs last: views read state declared anywhere above. The role comes first, since
 // it decides which views and controls there are.
@@ -8760,9 +8549,8 @@ loadMe().then(() => {
 }, (err) => {
   // Without this the page would stay empty.
   $('#ovTitle').textContent = 'Ravelin could not start';
-  $('#ovInvMsg').textContent = '';
-  $('#ovMsg').innerHTML = `${esc(err.message)}<br><button type="button" onclick="location.reload()">Try again</button>`;
-  $('#ovMsg').className = 'msg err';
+  $('#ovInvMsg').innerHTML = `${esc(err.message)}<br><button type="button" onclick="location.reload()">Try again</button>`;
+  $('#ovInvMsg').className = 'msg err';
   document.querySelector('[data-view=overview].view').hidden = false;
 });
 </script>
