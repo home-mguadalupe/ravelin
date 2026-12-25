@@ -42,7 +42,8 @@ const btn = document.getElementById('submitBtn');
 fetch('/api/login/info').then((r) => r.json()).then((i) => { document.getElementById('firstStart').hidden = !i.firstStart; }).catch(() => {});
 
 // Where to go afterwards: only a path on this site, never another host.
-const next = new URLSearchParams(location.search).get('next') || '/';
+// The browser keeps the #view of a link to the app when the server sends it here.
+const next = new URLSearchParams(location.search).get('next') || '/' + location.hash;
 const target = /^\/(?![/\\])/.test(next) ? next : '/';
 
 form.onsubmit = async (e) => {
