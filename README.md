@@ -535,6 +535,15 @@ has ever seen. The firewall itself forgets it when it restarts or its counters a
   Ravelin stopped makes the list less certain.
 - The API admin profile needs read access to **Firewall** policies.
 
+**Export** downloads the policies for Excel, with **one CSV per VDOM** of each firewall, together in a ZIP
+file (a single VDOM comes as a plain CSV). VDOMs without such policies get no file. Both exports follow the filters (firewall, VDOM, action and search):
+
+- **This list**: every policy of the open list, also beyond the first 1000 shown.
+- **Cleanup report**: the disabled, schedule-expired and unused policies, with the
+  reason of each one. Unused ones need the inventory database and use the number of days set under **Unused**.
+
+The last row of each CSV, **All IDs**, has the IDs of all its policies in one cell, separated by commas, to copy them at once.
+
 #### Deleting policies
 Admins can tick policies under **Disabled**, **Expired schedule** or **Unused** and delete them.
 It needs the inventory database, `ENABLE_PUSH=1` and an API admin profile with read-write

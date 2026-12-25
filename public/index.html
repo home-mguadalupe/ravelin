@@ -1608,6 +1608,7 @@
       <datalist id="polDaysList"><option value="30"></option><option value="60"></option><option value="90"></option><option value="180"></option><option value="365"></option></datalist>
       <label class="grow searchbox">Search<input type="search" id="polQ" placeholder="Policy ID, name, interface, object, comment…" autocomplete="off" spellcheck="false"></label>
     </div>
+    <div class="saved" id="polExport" role="group" aria-label="Export to CSV" hidden></div>
     <div class="msg" id="polDelMsg" role="status" aria-live="polite"></div>
     <div id="polBar">
       <div>
@@ -3443,17 +3444,54 @@ const invCols = () => (multi() && inv.section !== 'overview' ? [['Firewall', (r)
 // ---------- export ----------
 // A CSV file that Excel opens as it is: UTF-8 with BOM. Names and comments come from the
 // firewalls, so none may be taken for a formula.
-function downloadCsv(name, head, rows) {
+function csvText(head, rows) {
   const cell = (v) => {
     let s = Array.isArray(v) ? v.join(', ') : String(v ?? '');
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
+  return '\ufeff' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+function downloadFile(name, ext, type, data) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }));
-  a.download = `${safeName(name)}_${new Date().toLocaleString('sv-SE').replace(/:/g, '').replace(' ', '_')}.csv`;
+  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.download = `${safeName(name)}_${new Date().toLocaleString('sv-SE').replace(/:/g, '').replace(' ', '_')}.${ext}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+const downloadCsv = (name, head, rows) => downloadFile(name, 'csv', 'text/csv;charset=utf-8', csvText(head, rows));
+
+function crc32(bytes) {
+  let c = -1;
+  for (const b of bytes) {
+    c ^= b;
+    for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+  }
+  return ~c >>> 0;
+}
+// An uncompressed ZIP of text files ([{ name, text }], ASCII names): one download instead of
+// many, which browsers ask about or block.
+function zipFiles(files) {
+  const now = new Date();
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  // Little-endian [value, bytes] fields.
+  const pack = (fields) => Uint8Array.from(fields.flatMap(([v, n]) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255)));
+  const enc = new TextEncoder();
+  const body = [], dir = [];
+  let at = 0, dirSize = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.text);
+    const info = [[20, 2], [0, 2], [0, 2], [time, 2], [date, 2], [crc32(data), 4], [data.length, 4], [data.length, 4], [name.length, 2], [0, 2]];
+    const local = pack([[0x04034b50, 4], ...info]);
+    const entry = pack([[0x02014b50, 4], [20, 2], ...info, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]]);
+    body.push(local, name, data);
+    dir.push(entry, name);
+    at += local.length + name.length + data.length;
+    dirSize += entry.length + name.length;
+  }
+  const end = pack([[0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [dirSize, 4], [at, 4], [0, 2]]);
+  return new Blob([...body, ...dir, end]);
 }
 
 // Columns that the table shortens or shows as tags: exported whole.
@@ -7232,6 +7270,7 @@ function renderPolicies() {
       ${early.length === 1 ? '1 policy has' : `${early.length} policies have`} had no traffic so far. <button type="button" class="small" data-st="early">Show ${early.length === 1 ? 'it' : 'them'}</button>`;
   }
   $('#polUsage').textContent = polUsageNote(devices);
+  renderPolExport(shown, all.filter((p) => polReasons(p).length && (!q || p.text.includes(q))));
 
   const id = (p) => {
     const dev = inv.devices.find((d) => d.hostname === p.hostname);
@@ -7270,6 +7309,58 @@ function renderPolicies() {
   if (canPick) syncPolPicked(pickable);
   $('#polTable tbody').innerHTML = shown.slice(0, POL_MAX_ROWS).map((p) => `<tr>${cols.map(([h, fn]) => `<td${cls(h)}>${fn(p)}</td>`).join('')}</tr>`).join('');
 }
+
+// ----- export -----
+// Why a policy can be cleaned up; more than one can apply.
+const polReasons = (p) => [
+  !p.enabled && 'disabled',
+  polExpired(p) && 'expired schedule',
+  polUnused(p) && `unused for ${plural(polDays(), 'day')} or more`,
+].filter(Boolean);
+const POL_EXPORT_HEAD = ['Firewall', 'VDOM', 'ID', 'Name', 'Status', 'Cleanup reason', 'Schedule', 'Schedule end', 'Last used', 'Hits', 'Usage read',
+  'From', 'To', 'Source', 'Destination', 'Service', 'Action', 'Comments', 'UUID', 'Backup', 'Backup date'];
+const polExportRow = (p) => {
+  const d = pol.data.devices.find((x) => x.file === p.key.split('|')[0]);
+  const u = p.usage;
+  return [p.hostname, p.vdom, p.id, p.name, p.enabled ? 'enabled' : 'disabled', polReasons(p).join('; '), p.schedule, p.scheduleEnd != null ? fmtDate(p.scheduleEnd) : '',
+    !u ? 'not read' : u.lastUsed ? fmtDate(u.lastUsed) : `not since ${fmtDate(u.watchedSince)}`, u?.hits, u ? fmtDate(u.checkedAt) : '',
+    p.srcintf, p.dstintf, p.srcaddr, p.dstaddr, p.service, p.action, p.comments, p.uuid, d.file, fmtDate(d.takenAt)];
+};
+// What the buttons export: every policy that matches the filters, also beyond POL_MAX_ROWS.
+let polExports = {};
+function renderPolExport(list, cleanup) {
+  const what = pol.data.storing ? `Disabled, expired schedule and unused for ${plural(polDays(), 'day')}` : 'Disabled and expired schedule';
+  polExports = {
+    list: { label: 'This list', file: pol.status || 'disabled', title: 'Every policy of this list that matches the filters', rows: list },
+    cleanup: { label: 'Cleanup report', file: 'cleanup', title: `${what}, with the reason of each policy. Uses the filters above`, rows: cleanup },
+  };
+  $('#polExport').hidden = !pol.data.devices.length;
+  $('#polExport').innerHTML = '<span class="muted">Export, one CSV per VDOM:</span>' + Object.entries(polExports).map(([k, x]) =>
+    `<button type="button" data-polexport="${k}" ${x.rows.length ? '' : 'disabled'} title="${esc(x.title)}">${x.label} (${x.rows.length})</button>`).join('');
+}
+$('#polExport').onclick = (e) => {
+  const x = polExports[e.target.closest('[data-polexport]')?.dataset.polexport];
+  if (!x) return;
+  const groups = new Map(); // one per VDOM of each firewall
+  for (const p of x.rows) {
+    const k = `${p.key.split('|')[0]}|${p.vdom}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(p);
+  }
+  const used = new Set();
+  const files = [...groups.values()].map((list) => {
+    const base = safeName(`${list[0].hostname}_${list[0].vdom}_${x.file}`);
+    let name = base;
+    // Firewalls can share a name, and Windows ignores case.
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base}_${n}`;
+    used.add(name.toLowerCase());
+    // Last, all the IDs in one cell to copy. With a space after the comma: Excel would read
+    // "101,102" as the number 101102.
+    return { name, rows: [...list.map(polExportRow), [], [`All IDs (${list.length})`, list.map((p) => p.id).join(', ')]] };
+  });
+  if (files.length === 1) return downloadCsv(files[0].name, POL_EXPORT_HEAD, files[0].rows);
+  downloadFile(`policies_${x.file}`, 'zip', 'application/zip', zipFiles(files.map((f) => ({ name: `${f.name}.csv`, text: csvText(POL_EXPORT_HEAD, f.rows) }))));
+};
 
 // ----- deleting -----
 let polPickable = [];

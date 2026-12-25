@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 — Policies: export to CSV
+
+- **Export** in **Policies**: the open list, or a **Cleanup report** with the disabled, schedule-expired
+  and unused policies and the reason of each one. It makes one CSV per VDOM, in a ZIP file when there are several.
+  The last row of each CSV has all its policy IDs separated by commas.
+
 ## 2026-12-24 — Backup retention
 
 - New **Backups to clean up** in **Backups**: repeated backups of an unchanged configuration (the first
