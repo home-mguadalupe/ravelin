@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
+const { pipeline } = require('node:stream');
+const { promisify } = require('node:util');
 const { testConnection } = require('./lib/fortigate');
 const jobs = require('./lib/jobs');
 const retention = require('./lib/retention');
@@ -62,24 +64,40 @@ async function validateInput(b) {
 
 // Identifies the device a backup belongs to (hostname from its .meta.json sidecar, else the
 // hostname prefix of the file name), its address and when it was taken.
+// Kept in memory: neither changes once written, and most pages need them for every backup.
+const known = new Map(); // file -> { device, host, mtime }
 function backupDevice(file) {
+  if (known.has(file)) return known.get(file);
   const full = path.join(BACKUP_DIR, file);
-  let meta = {};
+  let meta;
   try {
     meta = JSON.parse(fs.readFileSync(full.replace(/\.conf$/, '.meta.json'), 'utf8'));
   } catch {}
+  const keep = !!meta; // without one, it may still come
+  meta ||= {};
   const taken = meta.takenAt ? new Date(meta.takenAt) : null;
-  return {
+  const b = {
     device: meta.hostname || file.split('_')[0],
     host: meta.host || file.split('_')[1],
     mtime: taken && !isNaN(taken) ? taken : fs.statSync(full).mtime,
   };
+  if (keep) known.set(file, b);
+  return b;
+}
+
+function backupFiles() {
+  const files = fs.readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.conf'));
+  if (known.size > files.length) { // some were deleted
+    const there = new Set(files);
+    for (const f of known.keys()) if (!there.has(f)) known.delete(f);
+  }
+  return files;
 }
 
 // Backups grouped by device, newest first.
 function backupsByDevice() {
   const byDevice = new Map();
-  for (const f of fs.readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.conf'))) {
+  for (const f of backupFiles()) {
     const b = { file: f, ...backupDevice(f) };
     if (!byDevice.has(b.device)) byDevice.set(b.device, []);
     byDevice.get(b.device).push(b);
@@ -142,27 +160,50 @@ async function auditOrError(file) {
 }
 
 // ---------- http helpers ----------
+// Sent with every answer. The pages have their scripts and styles inline and load nothing from
+// elsewhere; no other site may show them in a frame, where a click could be led astray.
+const HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+    + "img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'Cache-Control': 'no-store', // unless the answer says otherwise
+};
+
 // Large inventory responses (tens of thousands of objects) are gzipped when `req` is given.
 function send(res, status, data, req) {
-  let body = JSON.stringify(data);
+  const body = JSON.stringify(data);
   const headers = { 'Content-Type': 'application/json' };
   if (req && body.length > 16384 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
-    body = zlib.gzipSync(body);
-    headers['Content-Encoding'] = 'gzip';
+    // Not gzipSync: everyone else would wait for it.
+    zlib.gzip(body, (err, gz) => {
+      if (err) return res.destroy();
+      res.writeHead(status, { ...headers, 'Content-Encoding': 'gzip' });
+      res.end(gz);
+    });
+    return;
   }
   res.writeHead(status, headers);
   res.end(body);
 }
 
+const MAX_BODY = 1e6;
+
 function readJson(req) {
   return new Promise((resolve, reject) => {
-    let raw = '';
+    const parts = []; // joined before decoding: a letter can be split between two of them
+    let size = 0;
     req.on('data', (c) => {
-      raw += c;
-      if (raw.length > 1e6) req.destroy();
+      size += c.length;
+      if (size <= MAX_BODY) return parts.push(c);
+      parts.length = 0; // the rest is read and dropped, so that the answer arrives
+      reject(Object.assign(new Error('The request is too large'), { tooLarge: true }));
     });
+    req.on('error', reject); // the client is gone
     req.on('end', () => {
       try {
+        const raw = Buffer.concat(parts).toString('utf8');
         resolve(raw ? JSON.parse(raw) : {});
       } catch {
         reject(new Error('Invalid JSON body'));
@@ -171,17 +212,41 @@ function readJson(req) {
   });
 }
 
-// Pages are not cached, so the back button never shows one after logging out.
-function sendPage(req, res, file) {
-  const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' };
-  const page = fs.createReadStream(path.join(__dirname, 'public', file));
-  if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
-    res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip' });
-    page.pipe(zlib.createGzip()).pipe(res);
-  } else {
-    res.writeHead(200, headers);
-    page.pipe(res);
+const COMPRESS = {
+  br: (b) => promisify(zlib.brotliCompress)(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 10 } }),
+  gzip: promisify(zlib.gzip),
+};
+const pages = new Map(); // "<file> <encoding>" -> { mtimeMs, body: promise }
+
+// A page, compressed only once for each version of its file.
+async function pageBody(file, encoding) {
+  const full = path.join(__dirname, 'public', file);
+  const { mtimeMs } = await fs.promises.stat(full);
+  const key = `${file} ${encoding}`;
+  if (pages.get(key)?.mtimeMs !== mtimeMs) {
+    const body = fs.promises.readFile(full).then((b) => (encoding ? COMPRESS[encoding](b) : b));
+    pages.set(key, { mtimeMs, body });
+    body.catch(() => pages.delete(key));
   }
+  return pages.get(key).body;
+}
+
+// Browsers do not cache pages, so the back button never shows one after logging out.
+async function sendPage(req, res, file) {
+  const encoding = Object.keys(COMPRESS).find((e) => new RegExp(`\\b${e}\\b`).test(req.headers['accept-encoding'] || ''));
+  const body = await pageBody(file, encoding);
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Vary: 'Accept-Encoding', ...(encoding && { 'Content-Encoding': encoding }) });
+  res.end(body);
+}
+
+// Sends a file as it is. pipeline() closes it when the client goes away in the middle, and a
+// read error ends this answer only, not the server.
+async function sendFile(res, full, headers) {
+  const st = await fs.promises.stat(full).catch(() => null);
+  if (!st?.isFile()) return send(res, 404, { error: 'Not found' });
+  res.writeHead(200, { ...headers, 'Content-Length': st.size });
+  // `end`: not what is added to the file meanwhile, which would not fit the length.
+  pipeline(st.size ? fs.createReadStream(full, { end: st.size - 1 }) : [], res, () => {});
 }
 
 // The only static files, served without a login because the login page uses them.
@@ -221,8 +286,7 @@ async function handle(req, res) {
 
   if (m === 'GET' && Object.hasOwn(ASSETS, p)) {
     const [type, cache] = ASSETS[p];
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache });
-    return fs.createReadStream(path.join(__dirname, 'public', p)).pipe(res);
+    return sendFile(res, path.join(__dirname, 'public', p), { 'Content-Type': type, 'Cache-Control': cache });
   }
 
   // ---------- login ----------
@@ -463,16 +527,14 @@ async function handle(req, res) {
   }
 
   if (m === 'GET' && p === '/api/backups') {
-    const files = fs
-      .readdirSync(BACKUP_DIR)
-      .filter((f) => f.endsWith('.conf'))
+    const files = backupFiles()
       .map((f) => {
         const st = fs.statSync(path.join(BACKUP_DIR, f));
         const { device, host } = backupDevice(f);
         return { file: f, size: st.size, date: st.mtime, device, host };
       })
       .sort((a, b) => b.date - a.date);
-    return send(res, 200, files);
+    return send(res, 200, files, req);
   }
 
   // Backups that need not be kept (see lib/retention.js). GET only lists them; POST { id } deletes
@@ -491,9 +553,8 @@ async function handle(req, res) {
   if (m === 'GET' && p === '/api/search') {
     const q = url.searchParams;
     const only = q.get('file') ? path.basename(q.get('file')) : null;
-    let files = fs
-      .readdirSync(BACKUP_DIR)
-      .filter((f) => f.endsWith('.conf') && (!only || f === only))
+    let files = backupFiles()
+      .filter((f) => !only || f === only)
       .map((f) => ({ name: f, path: path.join(BACKUP_DIR, f), ...backupDevice(f) }))
       .sort((a, b) => b.mtime - a.mtime);
     if (q.get('latest') === '1') {
@@ -793,12 +854,8 @@ async function handle(req, res) {
   if (m === 'GET' && match) {
     const file = path.basename(decodeURIComponent(match[1]));
     const full = path.join(BACKUP_DIR, file);
-    if (!file.endsWith('.conf') || !fs.existsSync(full)) return send(res, 404, { error: 'Not found' });
-    res.writeHead(200, {
-      'Content-Type': 'text/plain',
-      'Content-Disposition': `attachment; filename="${file}"`,
-    });
-    return fs.createReadStream(full).pipe(res);
+    if (!file.endsWith('.conf')) return send(res, 404, { error: 'Not found' });
+    return sendFile(res, full, { 'Content-Type': 'text/plain', 'Content-Disposition': `attachment; filename="${file}"` });
   }
 
   // ---------- push configuration ----------
@@ -980,6 +1037,37 @@ async function handle(req, res) {
   send(res, 404, { error: 'Not found' });
 }
 
+// ---------- start and stop ----------
+const changing = new Set(); // requests that may be changing something at this moment
+let stopping = false;
+
+const server = http.createServer((req, res) => {
+  for (const [k, v] of Object.entries(HEADERS)) res.setHeader(k, v);
+  if (stopping) {
+    res.setHeader('Connection', 'close');
+    return send(res, 503, { error: 'Ravelin is stopping: try again in a moment' });
+  }
+  const done = handle(req, res).catch((err) => {
+    if (res.headersSent) return res.destroy(); // too late for an error message
+    send(res, err.tooLarge ? 413 : 400, { error: err.message });
+  });
+  if (req.method === 'GET' || req.method === 'HEAD') return;
+  changing.add(done);
+  done.finally(() => changing.delete(done));
+});
+
+// Finishes the pushes and backups people are waiting for before it stops. Docker ends the
+// process after 10 s anyway (stop_grace_period); a second signal does it at once.
+async function stop(signal) {
+  if (stopping) process.exit(1);
+  stopping = true;
+  if (changing.size) console.log(`${signal}: finishing ${changing.size} request(s) first`);
+  server.close();
+  await Promise.all(changing);
+  setTimeout(() => process.exit(0), 200); // for the last answers to leave
+}
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, stop);
+
 firewalls
   .init()
   .then(() => proxies.init())
@@ -987,15 +1075,13 @@ firewalls
   .then(() => auth.init())
   .then(() => agents.init())
   .then(() =>
-    http
-      .createServer((req, res) =>
-        handle(req, res).catch((err) => send(res, 400, { error: err.message }))
-      )
+    server
       .listen(PORT, BIND, () => {
         console.log(`Ravelin on http://${BIND}:${PORT} (firewalls stored in ${firewalls.backend}, `
           + `config push ${PUSH_ENABLED ? 'ENABLED' : 'disabled - set ENABLE_PUSH=1 to enable'})`);
         jobs.start();
         webaddress.start();
+        for (const encoding of Object.keys(COMPRESS)) pageBody('index.html', encoding).catch(() => {}); // ready for the first visit
         const a = jobs.status();
         console.log(`Automatic backups: ${a.backupHours ? `every ${a.backupHours} h` : 'off'}, `
           + `routing tables: ${a.routesHours ? `every ${a.routesHours} h` : 'off (needs DATABASE_URL)'}, `
