@@ -138,7 +138,7 @@
   }
   input:not([type=checkbox]):hover, select:hover { border-color:var(--muted); }
   input:not([type=checkbox]):focus, select:focus { outline:2px solid transparent; border-color:var(--focus); box-shadow:0 0 0 3px var(--focus-ring); }
-  input::placeholder { color:var(--muted); opacity:.75; }
+  input::placeholder { color:var(--muted); opacity:1; }
   /* Only after the user has left the field (or tried to submit), never on load or while typing. */
   input:not([type=checkbox]):user-invalid:not(:focus) { border-color:var(--err); }
   select:disabled, input:disabled { opacity:.6; cursor:not-allowed; }
@@ -519,8 +519,8 @@
   .filters .searchbox input { padding-left:31px; }
   .filters .searchbox .hint { position:absolute; right:9px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--muted); pointer-events:none; }
   #invWrap { max-height:calc(100vh - 190px); min-height:240px; overflow:auto; border:1px solid var(--line); border-radius:var(--radius); }
-  #invTable th:first-child, #invTable td:first-child { padding-left:14px; }
-  #invTable th:last-child, #invTable td:last-child { padding-right:14px; }
+  #invTable td:first-child { padding-left:14px; }
+  #invTable td:last-child { padding-right:14px; }
   #invTable td { font-size:13px; padding:6px 12px; white-space:nowrap; }
   #invTable tbody tr:last-child > td { border-bottom:none; }
   #invTable .ell { display:block; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -833,13 +833,17 @@
     .plabel { min-height:0; }
   }
 
+  /* "/ to focus" is for a keyboard */
+  @media (hover:none) {
+    .searchbox .hint:has(kbd) { display:none; }
+  }
   @media (max-width: 600px) {
     header .brand-name { display:none; }
     header .crumb::before { display:none; }
     .sidemenu nav a { padding:10px; }
     main { padding:20px 16px 48px; }
     /* fingers need more than 32px */
-    button, input:not([type=checkbox]), select { height:38px; }
+    button, .btnlink, input:not([type=checkbox]), select { height:38px; }
     button.small, .seg button, .chip button, .vdhead button { height:32px; }
     .putypes { grid-template-columns:repeat(2, minmax(0, 1fr)); }
     .putypes button { height:38px; }
@@ -1778,7 +1782,7 @@
         <div class="sub">Admins can do everything; read-only users can look at backups, inventory and reports but change nothing.</div>
       </div>
     </div>
-    <form id="usForm">
+    <form id="usForm" class="gap">
       <label>User<input name="user" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._@\-]*" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
       <label>Role<select name="role"><option value="viewer">Read-only</option><option value="admin">Admin</option></select></label>
       <label>Password<input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
@@ -1990,13 +1994,16 @@ async function api(method, url, body, signal) {
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
     signal,
-  });
+  }).catch((err) => { throw err.name === 'AbortError' ? err : new Error('Cannot reach the server'); });
   if (res.status === 401) {
-    // The session ended (idle too long, or the server restarted): back to the login form.
-    location.href = '/login';
+    // The session ended (idle too long, or the server restarted): log in and come back to this page.
+    location.href = `/login?next=${encodeURIComponent('/' + location.hash)}`;
     return new Promise(() => {});
   }
-  const data = await res.json();
+  // While the server restarts, the proxy in front of it answers with a page of its own.
+  const data = await res.json().catch((err) => {
+    throw err.name === 'AbortError' ? err : new Error(`The server gave no usable answer (${res.status}). Try again in a moment.`);
+  });
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }
@@ -2083,6 +2090,36 @@ function keepFocus(el, render) {
   render();
   if (k) el.querySelector(`[data-${k}="${CSS.escape(v)}"]`)?.focus();
 }
+
+// Laying out a table of 1000 rows takes long enough to hold up typing in the search box. So the
+// first rows are drawn at once and the rest after a pause, unless the table is already scrolled.
+const FIRST_ROWS = 100;
+const laterRows = new WeakMap();
+function drawRows(tbody, list, row, done = () => {}) {
+  clearTimeout(laterRows.get(tbody));
+  const html = (part) => part.map(row).join('');
+  const first = list.length > 2 * FIRST_ROWS && tbody.getBoundingClientRect().top > -200 ? FIRST_ROWS : list.length;
+  tbody.innerHTML = html(list.slice(0, first));
+  done();
+  if (first < list.length) laterRows.set(tbody, setTimeout(() => { tbody.insertAdjacentHTML('beforeend', html(list.slice(first))); done(); }, 300));
+}
+
+// The rows of a table inside a card: a check can fail thousands of times, so the first ones and
+// a button for the rest. `cutRows` has a list per view, which empties it before it renders again.
+const cutRows = { sec: [], comp: [] };
+function someRows(view, items, row, cols) {
+  if (items.length <= 1.5 * FIRST_ROWS) return items.map(row).join('');
+  const n = cutRows[view].push(() => items.slice(FIRST_ROWS).map(row).join('')) - 1;
+  return `${items.slice(0, FIRST_ROWS).map(row).join('')}<tr><td colspan="${cols}" class="capped"><button type="button" class="small" data-allrows="${n}" data-of="${view}">Show all ${items.length}</button></td></tr>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-allrows]');
+  if (!b) return;
+  const last = b.closest('tr'), before = last.previousElementSibling;
+  last.outerHTML = cutRows[b.dataset.of][b.dataset.allrows]();
+  before.nextElementSibling.tabIndex = -1;
+  before.nextElementSibling.focus({ preventScroll: true });
+});
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -3421,9 +3458,11 @@ function invMessage(html) {
   $('#invBody').hidden = !!html;
 }
 
-async function loadInventory() {
+// `ready`: what has to be there before the rows are drawn.
+async function loadInventory(ready) {
   try {
     inv.snapshots = await api('GET', '/api/inventory/snapshots');
+    await ready;
     inv.enabled = true;
   } catch (err) {
     inv.enabled = false;
@@ -3447,9 +3486,11 @@ async function loadInventory() {
   // Re-ingesting replaces snapshot ids, so fall back to the device's latest snapshot.
   const p = route().view === 'inventory' ? route().params : invParams();
   if (inv.snap && !inv.snapshots.some((s) => s.id === inv.snap.id)) p.delete('snap');
+  const opened = inv.selected.size > 0;
   inv.selected = new Set();
   inv.snap = null;
-  await applyInvState(p);
+  // Not looked at yet: it loads its rows when it is opened.
+  if (opened || route().view === 'inventory') await applyInvState(p);
 }
 
 // Selected devices in list order.
@@ -3590,7 +3631,7 @@ async function loadRows() {
         inv.cache.set(key, await api('GET', `/api/inventory/snapshots/${key}`));
       }));
     } catch (err) {
-      if (id === inv.loadId) $('#invTable tbody').innerHTML = `<tr><td class="err">${esc(err.message)}</td></tr>`;
+      if (id === inv.loadId) drawRows($('#invTable tbody'), [err], (x) => `<tr><td class="err">${esc(x.message)}</td></tr>`);
       return;
     } finally {
       if (id === inv.loadId) {
@@ -3795,18 +3836,20 @@ function renderInventory() {
     $('#invTable thead').innerHTML = '<tr>' + cols.map(([h]) => `<th scope="col" aria-sort="${ariaSort(h)}"><button class="sort" data-col="${
       esc(h)}" title="Sort by ${esc(h)}">${h}<span class="arrow" aria-hidden="true">${
       inv.sort?.col === h ? (inv.sort.dir > 0 ? '▲' : '▼') : ''}</span></button></th>`).join('') + '</tr>';
-    $('#invTable tbody').innerHTML = rows.length ? rows.slice(0, MAX_ROWS).map((r) => {
+    const row = (r) => {
       const key = rowKey(r);
       const open = inv.open.has(key);
       return `<tr class="item${open ? ' open' : ''}" data-key="${esc(key)}" tabindex="0" aria-expanded="${open}" aria-controls="invDetail" title="${
         sec.xref ? 'Click for settings and where it is used' : 'Click for all settings'}">${
         cols.map(([h, fn]) => WRAP_COLS.has(h) ? `<td class="w"><div class="clamp">${fn(r)}</div></td>` : `<td>${fn(r)}</td>`).join('')}</tr>`;
-    }).join('') + (rows.length > MAX_ROWS ? `<tr><td colspan="${cols.length}" class="capped">Showing the first ${MAX_ROWS} of ${
-      rows.length} rows — search or pick a VDOM to narrow down.</td></tr>` : '')
-      : `<tr><td colspan="${cols.length}" class="emptystate">${empty}</td></tr>`;
+    };
+    const lines = !rows.length ? [() => `<tr><td colspan="${cols.length}" class="emptystate">${empty}</td></tr>`] : rows.slice(0, MAX_ROWS);
+    if (rows.length > MAX_ROWS) lines.push(() => `<tr><td colspan="${cols.length}" class="capped">Showing the first ${MAX_ROWS} of ${
+      rows.length} rows — search or pick a VDOM to narrow down.</td></tr>`);
+    // Longest first: a term inside another one is already marked.
+    qs.sort((a, b) => b.length - a.length);
+    drawRows($('#invTable tbody'), lines, (x) => (typeof x === 'function' ? x() : row(x)), () => qs.forEach((x) => markText($('#invTable tbody'), x)));
   });
-  // Longest first: a term inside another one is already marked.
-  for (const x of qs.sort((a, b) => b.length - a.length)) markText($('#invTable tbody'), x);
   renderDetail();
   setHash('inventory', invParams(), false);
 }
@@ -3835,11 +3878,21 @@ function renderDetail() {
     : `<div class="xref"><div><h4>Settings</h4>${settingsList(r.raw)}</div></div>`;
 }
 
+// Opening a row changes that row and the drawer only: no need to draw the table again.
+function showOpenRow() {
+  for (const tr of $('#invTable tbody').querySelectorAll('tr.item')) {
+    const open = inv.open.has(tr.dataset.key);
+    tr.classList.toggle('open', open);
+    tr.setAttribute('aria-expanded', open);
+  }
+  renderDetail();
+}
+
 function closeDetail() {
   const key = [...inv.open][0];
   if (!key) return;
   inv.open.clear();
-  renderInventory();
+  showOpenRow();
   $(`#invTable tr.item[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 
@@ -4130,7 +4183,7 @@ function toggleRow(row, focus) {
   const wasOpen = inv.open.has(key);
   inv.open.clear();
   if (!wasOpen) inv.open.add(key);
-  renderInventory();
+  showOpenRow();
   if (wasOpen) return;
   const r = SECTIONS[inv.section].xref && inv.rows.find((x) => rowKey(x) === key);
   if (r) loadXref(r);
@@ -6892,6 +6945,7 @@ function renderSecurity() {
       groups.get(f.check).push({ ...f, fw });
     }
   }
+  cutRows.sec = [];
   const list = [...groups.entries()].sort(([a], [b]) => SEVS.indexOf(r.checks[a].severity) - SEVS.indexOf(r.checks[b].severity));
   const multi = (!st.fw || isCat(st.fw)) && r.devices.length > 1;
   $('#secFindMsg').textContent = list.length ? '' : 'No findings match the filters.';
@@ -6900,7 +6954,7 @@ function renderSecurity() {
     const fws = new Set(items.map((i) => i.fw)).size;
     const hasVdom = items.some((i) => i.vdom), hasObj = items.some((i) => i.object), hasDet = items.some((i) => i.detail);
     const head = [multi && 'Firewall', hasVdom && 'VDOM', hasObj && 'Object', hasDet && 'Detail'].filter(Boolean);
-    const rows = items.map((i) => `<tr>${[multi && `<b>${esc(i.fw)}</b>`, hasVdom && esc(i.vdom || ''), hasObj && `<span class="mono">${esc(i.object || '')}</span>`, hasDet && esc(i.detail || '')].filter((x) => x !== false).map((x) => `<td>${x}</td>`).join('')}</tr>`).join('');
+    const rows = someRows('sec', items, (i) => `<tr>${[multi && `<b>${esc(i.fw)}</b>`, hasVdom && esc(i.vdom || ''), hasObj && `<span class="mono">${esc(i.object || '')}</span>`, hasDet && esc(i.detail || '')].filter((x) => x !== false).map((x) => `<td>${x}</td>`).join('')}</tr>`, head.length);
     return `<details${SEVS.indexOf(c.severity) <= 1 ? ' open' : ''}>
       <summary>${sevPill(c.severity)}<b>${esc(c.title)}</b><span class="tag">${esc(c.category)}</span>
         <span class="pill">${items.length}${multi ? ` on ${fws} firewall${fws === 1 ? '' : 's'}` : ''}</span></summary>
@@ -7184,6 +7238,7 @@ function renderCompliance() {
   const q = st.q.toLowerCase();
   const tmpl = devs[0] ? devs[0].sections : [];
   let shown = 0;
+  cutRows.comp = [];
   const html = tmpl.map((sec, si) => {
     const cards = sec.controls.map((c0, ci) => {
       const per = devs.map((d) => ({ d, c: d.sections[si].controls[ci] }));
@@ -7208,7 +7263,7 @@ function renderCompliance() {
         return `<div class="chk"><div class="h">${kstats}${sevPill(c.severity)}<b>${esc(c.title)}</b></div>
           ${kst.includes('fail') ? `<div class="why"><div><b>Why it matters:</b> ${esc(c.why)}</div><div><b>Fix:</b> ${fixHtml(c.fix)}</div></div>` : ''}
           ${rows.length && head.length ? `<div class="wrap"><table><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${
-            rows.map((i) => `<tr>${[multi && `<b>${esc(i.fw)}</b>`, hasVdom && esc(i.vdom || ''), hasObj && `<span class="mono">${esc(i.object || '')}</span>`, hasDet && esc(i.detail || '')].filter((x) => x !== false).map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+            someRows('comp', rows, (i) => `<tr>${[multi && `<b>${esc(i.fw)}</b>`, hasVdom && esc(i.vdom || ''), hasObj && `<span class="mono">${esc(i.object || '')}</span>`, hasDet && esc(i.detail || '')].filter((x) => x !== false).map((x) => `<td>${x}</td>`).join('')}</tr>`, head.length)}</tbody></table></div>` : ''}
         </div>`;
       }).join('');
       const label = c0.status === 'manual' ? 'To check' : 'Also check';
@@ -7534,7 +7589,7 @@ function renderPolicies() {
   $('#polTable').hidden = !shown.length;
   $('#polTable thead').innerHTML = `<tr>${cols.map(([h]) => (h === 'pick' ? '<th scope="col" class="pick-col"><input type="checkbox" id="polPickAll" aria-label="Select all policies in this list"></th>' : `<th scope="col">${h}</th>`)).join('')}</tr>`;
   if (canPick) syncPolPicked(pickable);
-  $('#polTable tbody').innerHTML = shown.slice(0, POL_MAX_ROWS).map((p) => `<tr>${cols.map(([h, fn]) => `<td${cls(h)}>${fn(p)}</td>`).join('')}</tr>`).join('');
+  drawRows($('#polTable tbody'), shown.slice(0, POL_MAX_ROWS), (p) => `<tr>${cols.map(([h, fn]) => `<td${cls(h)}>${fn(p)}</td>`).join('')}</tr>`);
 }
 
 // ----- export -----
@@ -8014,6 +8069,7 @@ async function applyOverview() {
   const seq = ++ovSeq;
   const soft = (p) => p.catch(() => null);
   let fwList;
+  if (!ovData) $('#ovMsg').textContent = 'Checking the firewalls…';
   mit.data = null;
   loadPolicies().catch(() => {}); // only for the count in the menu
   loadPlan().catch(() => {}); // the same
@@ -8189,11 +8245,23 @@ $('#ovReload').onclick = (e) => busy(e.target, applyOverview);
 loadMe().then(() => {
   showView();
   loadSaved();
-  loadFirewalls();
+  const firewalls = loadFirewalls();
   if (me.role === 'admin') { loadPushStatus(); if (route().view !== 'agents') loadAgents(); }
-  // Views that show the inventory or the backups need a second pass; Overview loads its own data.
-  loadInventory().then(loadBackups).then(() => { if (route().view !== 'overview') showView(); });
+  // What was drawn before the inventory and the backups were there gets their links and filters.
+  // Nothing is loaded twice; the inventory draws itself.
+  loadInventory(firewalls.catch(() => {})).then(loadBackups).then(() => {
+    const { view } = route();
+    if (view === 'playbooks') renderPbBuilder();
+    else if (view === 'iplookup') showView();
+    else if (view !== 'inventory') refreshFilters();
+  });
   loadAudit().catch(() => {});
+}, (err) => {
+  // Without this the page would stay empty.
+  $('#ovTitle').textContent = 'Ravelin could not start';
+  $('#ovMsg').innerHTML = `${esc(err.message)}<br><button type="button" onclick="location.reload()">Try again</button>`;
+  $('#ovMsg').className = 'msg err';
+  document.querySelector('[data-view=overview].view').hidden = false;
 });
 </script>
 </body>
