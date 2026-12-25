@@ -409,6 +409,15 @@
   .vcfws .hint2 { margin-top:4px; }
   /* Traffic check */
   #trForm { display:block; }
+  .trconn { display:grid; grid-template-columns:minmax(0, 220px) minmax(0, 220px) 100px 110px 34px; gap:8px 12px; align-items:end; margin-bottom:8px; }
+  .trconn:only-child .icon-btn { visibility:hidden; }
+  .trconn:not(:first-child) label > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .trconn label { position:relative; min-width:0; }
+  .trconn input, .trconn select { width:100%; min-width:0; }
+  .tradd { margin:4px 0 16px; }
+  .trgroup + .trgroup { margin-top:22px; }
+  .trgroup h3 { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; margin:0 0 8px; font-size:15px; font-weight:650; }
+  .trgroup h3 span { font-size:13px; font-weight:400; color:var(--muted); }
   .trpick { padding:14px; border:1px solid var(--line); border-radius:var(--radius); }
   .trhead { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:12px; }
   .trhead input { width:min(280px, 100%); }
@@ -454,6 +463,9 @@
     .trrow { grid-template-columns:32px minmax(0, 1fr); padding:14px; }
     .trrow > div + div, .trmore { grid-column:2; justify-self:start; }
     .trpol { padding:4px 14px 18px; }
+    .trconn { grid-template-columns:repeat(2, minmax(0, 1fr)) 34px; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+    .trconn label:nth-child(-n+2) { grid-column:1 / -1; }
+    .trconn:not(:first-child) label > span { position:static; width:auto; height:auto; clip-path:none; }
     .trfacts { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   }
   .vcon { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
@@ -1861,12 +1873,8 @@
       </div>
     </div>
     <form id="trForm">
-      <div class="toolbar">
-        <label>Source IP<input type="text" id="trSrc" class="mono" placeholder="10.0.67.30" autocomplete="off" spellcheck="false"></label>
-        <label>Destination IP<input type="text" id="trDst" class="mono" placeholder="8.8.8.8" autocomplete="off" spellcheck="false"></label>
-        <label class="narrow">Protocol<select id="trProto"><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">Ping</option></select></label>
-        <label class="narrow" id="trPortL">Port<input type="text" id="trPort" class="mono" inputmode="numeric" placeholder="443" autocomplete="off"></label>
-      </div>
+      <div id="trRows" role="group" aria-label="Connections"></div>
+      <button type="button" class="tradd" id="trAdd">Add connection</button>
       <div class="trpick" role="group" aria-labelledby="trPickL">
         <div class="trhead">
           <b id="trPickL">VDOMs it goes through</b>
@@ -1883,7 +1891,7 @@
     </form>
     <div id="trMsg" class="msg" role="status" aria-live="polite"></div>
     <div id="trOut" hidden>
-      <div class="trcards" id="trList"></div>
+      <div id="trList"></div>
       <div class="cli"><div><span>Summary to paste</span><span class="tip" role="status"></span><button type="button" class="primary small" id="trCopy">Copy</button></div><pre class="payload" id="trText" tabindex="0"></pre></div>
     </div>
   </section>
@@ -2414,7 +2422,7 @@ $('#nav').addEventListener('click', (e) => { if (e.target.closest('a')) $('#side
 // "/" focuses the search box of the current view, Esc clears it.
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    const box = { overview: '#ovFind', backups: '#srQ', inventory: '#invSearch', iplookup: '#ipRows input[type=search]', traffic: '#trSrc', security: '#secQ', cves: '#cveQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
+    const box = { overview: '#ovFind', backups: '#srQ', inventory: '#invSearch', iplookup: '#ipRows input[type=search]', traffic: '#trRows input', security: '#secQ', cves: '#cveQ', compliance: '#compQ', mitigation: '#mitQ', policies: '#polQ' }[route().view];
     if (box) { e.preventDefault(); $(box).focus(); $(box).select(); }
   }
   if (e.key === 'Escape' && e.target.type === 'search' && e.target.value) {
@@ -8597,28 +8605,51 @@ function renderTrPick() {
   $('#trN').textContent = n ? `${plural(n, 'VDOM')} ticked` : 'Tick at least one VDOM';
   $('#trNone').hidden = !n;
 }
-const trParams = () => [['src', $('#trSrc').value.trim()], ['dst', $('#trDst').value.trim()], ['proto', $('#trProto').value],
-  ['port', $('#trProto').value === 'icmp' ? '' : $('#trPort').value.trim()], ...[...tr.picked].map((k) => ['on', k])];
+const TR_PROTOCOLS = { tcp: 'TCP', udp: 'UDP', icmp: 'Ping' };
+const TR_MAX = 20; // connections, as in traffic.js
+const trRow = (c = {}) => `<div class="trconn" role="group">
+  <label><span>Source IP</span><input type="text" data-f="source" class="mono" placeholder="10.0.67.30" autocomplete="off" spellcheck="false" value="${esc(c.source)}"></label>
+  <label><span>Destination IP</span><input type="text" data-f="destination" class="mono" placeholder="8.8.8.8" autocomplete="off" spellcheck="false" value="${esc(c.destination)}"></label>
+  <label><span>Protocol</span><select data-f="protocol">${Object.entries(TR_PROTOCOLS).map(([v, t]) => `<option value="${v}"${v === c.protocol ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+  <label><span>Port</span><input type="text" data-f="port" class="mono" inputmode="numeric" placeholder="443" autocomplete="off" value="${esc(c.port)}"></label>
+  <button type="button" class="icon-btn" data-trdel aria-label="Remove this connection" title="Remove">${SVG.trash}</button></div>`;
+const trConns = () => [...$('#trRows').children].map((row) => {
+  const c = Object.fromEntries([...row.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value.trim()]));
+  return c.protocol === 'icmp' ? { ...c, port: '' } : c;
+});
+const trEmpty = (c) => !c.source && !c.destination && !c.port;
+// A ping has no port.
+const trPorts = () => { for (const row of $('#trRows').children) row.querySelector('[data-f=port]').disabled = row.querySelector('select').value === 'icmp'; };
+function trSetRows(list) {
+  $('#trRows').innerHTML = (list.length ? list : [{}]).map(trRow).join('');
+  trPorts();
+}
+const trParams = () => [...trConns().filter((c) => !trEmpty(c)).map((c) => ['c', [c.source, c.destination, c.protocol, c.port].join(',')]), ...[...tr.picked].map((k) => ['on', k])];
 // What was asked is no longer what the form says: an old answer must not pass for the new one.
 function trChanged() {
   tr.run++;
   $('#trOut').hidden = true;
   $('#trMsg').className = 'msg';
   $('#trMsg').textContent = '';
-  $('#trPortL').hidden = $('#trProto').value === 'icmp';
+  trPorts();
+  $('#trAdd').disabled = $('#trRows').children.length >= TR_MAX;
   setHash('traffic', trParams(), false);
 }
 function applyTrState(p) {
+  if (!$('#trRows').children.length) trSetRows([]);
   if ([...p].length) {
     const now = JSON.stringify(trParams());
-    $('#trSrc').value = p.get('src') || '';
-    $('#trDst').value = p.get('dst') || '';
-    $('#trProto').value = ['tcp', 'udp', 'icmp'].includes(p.get('proto')) ? p.get('proto') : 'tcp';
-    $('#trPort').value = p.get('port') || '';
-    tr.picked = new Set(p.getAll('on').filter((k) => k.includes('|')));
-    if (JSON.stringify(trParams()) !== now) trChanged();
+    // Links from before there were several: src, dst, proto and port.
+    const list = p.has('src') || p.has('dst') ? [[p.get('src'), p.get('dst'), p.get('proto'), p.get('port')]] : p.getAll('c').slice(0, TR_MAX).map((c) => c.split(','));
+    const rows = list.map(([source, destination, protocol, port]) => ({ source: source || '', destination: destination || '', protocol: Object.hasOwn(TR_PROTOCOLS, protocol) ? protocol : 'tcp', port: port || '' }));
+    const picked = p.getAll('on').filter((k) => k.includes('|'));
+    const wanted = JSON.stringify([...rows.map((c) => ['c', [c.source, c.destination, c.protocol, c.port].join(',')]), ...picked.map((k) => ['on', k])]);
+    if (wanted !== now) {
+      trSetRows(rows);
+      tr.picked = new Set(picked);
+      trChanged();
+    }
   }
-  $('#trPortL').hidden = $('#trProto').value === 'icmp';
   // A firewall that was deleted since the link was made.
   if (fws.list.length) tr.picked = new Set([...tr.picked].filter((k) => fws.list.some((f) => f.id === trKey(k).firewall)));
   renderTrPick();
@@ -8629,6 +8660,21 @@ $('#trForm').oninput = (e) => {
   if (e.target.id === 'trFind') return renderTrPick();
   const k = e.target.dataset.key;
   if (k) { if (e.target.checked) tr.picked.add(k); else tr.picked.delete(k); renderTrPick(); }
+  trChanged();
+};
+$('#trAdd').onclick = () => {
+  // Often the same source to somewhere else.
+  const last = trConns().at(-1);
+  $('#trRows').insertAdjacentHTML('beforeend', trRow({ source: last.source, protocol: last.protocol }));
+  trChanged();
+  $('#trRows').lastElementChild.querySelector(`[data-f=${last.source ? 'destination' : 'source'}]`).focus();
+};
+$('#trRows').onclick = (e) => {
+  const row = e.target.closest('[data-trdel]')?.closest('.trconn');
+  if (!row) return;
+  const next = row.nextElementSibling || row.previousElementSibling;
+  row.remove();
+  next.querySelector('input').focus();
   trChanged();
 };
 $('#trFind').onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
@@ -8693,8 +8739,16 @@ function trItem(x, l) {
     : `<div class="tritem v-${cls}"><div class="trrow">${row}</div></div>`;
 }
 $('#trCopy').onclick = (e) => agCopy(e.target);
+const trTitle = ({ source, destination, protocol, port }) => `${esc(source)} → ${esc(destination)}, ${protocol === 'icmp' ? 'ping' : `${protocol.toUpperCase()} ${port}`}`;
+function trCount(list) {
+  const ok = list.filter((x) => x.verdict === 'accept').length;
+  const open = list.filter((x) => ['unknown', 'mixed', 'error'].includes(x.verdict)).length;
+  return ok === list.length ? `Allowed in ${list.length === 1 ? 'the VDOM' : `all ${list.length} VDOMs`}` : `Allowed in ${ok} of ${plural(list.length, 'VDOM')}${open ? `, ${open} without a clear answer` : ''}`;
+}
 $('#trForm').onsubmit = (e) => {
   e.preventDefault();
+  // Rows left empty don't count, unless there is nothing else.
+  if (trConns().some((c) => !trEmpty(c)) && trConns().some(trEmpty)) trSetRows(trConns().filter((c) => !trEmpty(c)));
   if (!tr.picked.size) return setMsg($('#trMsg'), false, 'Tick the VDOMs that the traffic goes through.');
   busy($('#trGo'), async () => {
     trChanged();
@@ -8702,17 +8756,15 @@ $('#trForm').onsubmit = (e) => {
     $('#trMsg').className = 'msg empty';
     $('#trMsg').textContent = 'Asking the firewalls…';
     try {
-      const d = await api('POST', '/api/traffic', { source: $('#trSrc').value, destination: $('#trDst').value, protocol: $('#trProto').value,
-        port: $('#trPort').value, targets: [...tr.picked].map(trKey) });
+      const d = await api('POST', '/api/traffic', { connections: trConns(), targets: [...tr.picked].map(trKey) });
       if (run !== tr.run) return;
-      const list = d.results, ok = list.filter((x) => x.verdict === 'accept').length;
-      const open = list.filter((x) => ['unknown', 'mixed', 'error'].includes(x.verdict)).length;
-      const { source, destination, protocol, port } = d.traffic;
+      const at = `Asked at ${esc(new Date(d.checkedAt).toLocaleTimeString())}.`;
+      const many = d.connections.length > 1;
       $('#trMsg').className = 'msg';
-      $('#trMsg').innerHTML = `<b>${ok === list.length ? `Allowed in ${list.length === 1 ? 'the VDOM' : `all ${list.length} VDOMs`}` : `Allowed in ${ok} of ${plural(list.length, 'VDOM')}${open ? `, ${open} without a clear answer` : ''}`}</b>: ${
-        esc(source)} → ${esc(destination)}, ${protocol === 'icmp' ? 'ping' : `${protocol.toUpperCase()} ${port}`}. Asked at ${esc(new Date(d.checkedAt).toLocaleTimeString())}.`;
+      $('#trMsg').innerHTML = many ? `<b>${d.connections.length} connections checked.</b> ${at}` : `<b>${trCount(d.connections[0].results)}</b>: ${trTitle(d.connections[0].traffic)}. ${at}`;
       $('#trText').textContent = d.summary;
-      $('#trList').innerHTML = list.flatMap((x) => (x.lookups.length ? x.lookups.map((l) => trItem(x, l)) : [trItem(x)])).join('');
+      $('#trList').innerHTML = d.connections.map(({ traffic, results }) => `<div class="trgroup">${many ? `<h3>${trTitle(traffic)}<span>${trCount(results)}</span></h3>` : ''}<div class="trcards">${
+        results.flatMap((x) => (x.lookups.length ? x.lookups.map((l) => trItem(x, l)) : [trItem(x)])).join('')}</div></div>`).join('');
       $('#trOut').hidden = false;
     } catch (err) {
       if (run === tr.run) setMsg($('#trMsg'), false, esc(err.message));

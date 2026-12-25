@@ -149,3 +149,23 @@ test('the summary is one line for each VDOM, whatever the names have in them', a
     'FW-a / two, from lan: allowed by policy 7 (DNS FW-x / root: allowed), only for IT', 'FW-a / two, from b: blocked by policy 9',
     'FW-down / root: not known. Timeout after 20s']);
 });
+
+test('several connections at once read each VDOM only once', async () => {
+  tables = { 'firewall/address': [], 'firewall/addrgrp': [], 'firewall/vip': [] };
+  policies[7].srcaddr = [{ name: 'LAN' }];
+  const web = { ...DNS, destination: '1.1.1.1', protocol: 'tcp', port: 443 };
+  const targets = ['root', 'x'].map((vdom) => ({ fw: { id: 'a', name: 'FW-A', host: 'a' }, vdom }));
+  const r = await traffic.checkAll([DNS, web, { ...DNS, source: '172.16.0.1' }], targets);
+  assert.deepEqual(r.connections.map((c) => [c.traffic.destination, c.traffic.port, c.results.map((x) => x.vdom)]), [['8.8.8.8', 53, ['root', 'x']], ['1.1.1.1', 443, ['root', 'x']], ['8.8.8.8', 53, ['root', 'x']]]);
+  assert.deepEqual(r.connections.map((c) => c.results[0].verdict), ['accept', 'accept', 'error']); // no answer set for wan1
+  assert.equal(r.summary.split('\n\n').length, 3);
+  const count = (end) => calls.filter((c) => c.path.endsWith(end)).length;
+  assert.deepEqual([count('/policy-lookup'), count('/firewall/policy/7'), count('/firewall/address')], [6, 2, 2]);
+});
+
+test('says which connection is wrong, and refuses too many', async () => {
+  const target = (n) => Array.from({ length: n }, (_, i) => ({ fw: { id: 'a', name: 'a', host: 'a' }, vdom: `v${i}` }));
+  await assert.rejects(traffic.checkAll([DNS, { ...DNS, port: 'x' }], target(1)), { status: 400, message: /^Row 2: Port/ });
+  for (const [list, n] of [[undefined, 1], [[], 1], [[null], 1], [Array(21).fill(DNS), 1], [Array(20).fill(DNS), 11]]) await assert.rejects(traffic.checkAll(list, target(n)), { status: 400 });
+  assert.equal(calls.length, 0);
+});

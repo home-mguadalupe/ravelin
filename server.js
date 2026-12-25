@@ -765,13 +765,13 @@ async function handle(req, res) {
     return send(res, 200, await ipalongside.run(targets.map((t) => ({ ...t, vdom: push.vdomName(t.vdom), places: [...new Set(wanted.get(`${t.fw.id}|${t.vdom}`) || [])] })), b, user.name));
   }
 
-  // Which policy a connection hits in each VDOM, asked live. Changes nothing. Body:
-  // { source, destination, protocol: tcp|udp|icmp, port, targets: [{ firewall: id, vdom }] }
+  // Which policy each connection hits in each VDOM, asked live. Changes nothing. Body:
+  // { connections: [{ source, destination, protocol: tcp|udp|icmp, port }], targets: [{ firewall: id, vdom }] }
   if (m === 'POST' && p === '/api/traffic') {
     const b = await readJson(req);
     const targets = await pushTargets(b);
     if (!targets) return send(res, 404, { error: 'Firewall not found' });
-    return send(res, 200, await traffic.check(b, targets));
+    return send(res, 200, await traffic.checkAll(b.connections, targets));
   }
 
   if (p.startsWith('/api/inventory/') && !inventory) {

@@ -376,7 +376,7 @@ old one, for example while a server moves:
 ### Traffic check
 Says which policy allows or blocks one connection, in each VDOM you choose. Type the source, the
 destination, the protocol and the port (e.g. `10.0.67.30` to `8.8.8.8`, UDP 53), tick the VDOMs the traffic
-goes through, and press **Check**. The buttons of the VDOM categories tick all of theirs.
+goes through, and press **Check**. **Add connection** adds a row, to check up to 20 connections at once in the same VDOMs. The buttons of the VDOM categories tick all of theirs.
 
 For each VDOM, Ravelin asks the firewall itself, live:
 
@@ -1002,7 +1002,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET    | `/api/mitigation`                            | Risky policies of the newest backup per device and how to fix each one |
 | GET / POST | `/api/searches`                          | Your saved searches / save one. Body: `{ view, name, params }` with `view` = `iplookup` or `inventory` |
 | DELETE | `/api/searches/:id`                          | Delete one of your saved searches |
-| POST   | `/api/traffic`                               | Which policy a connection hits, asked live: `{ source, destination, protocol: "tcp"\|"udp"\|"icmp", port, targets: [{ firewall: id, vdom }] }`. Read-only on the firewalls |
+| POST   | `/api/traffic`                               | Which policy a connection hits, asked live: `{ connections: [{ source, destination, protocol: "tcp"\|"udp"\|"icmp", port }], targets: [{ firewall: id, vdom }] }`, at most 200 checks (connections x VDOMs). Read-only on the firewalls |
 | GET    | `/api/ip/places?c=&broader=1&fw=&vdom=&match=` | Every setting of the newest backup per device that has any of the IPs or networks (lists); `fw` (hostname, repeatable) searches only those firewalls |
 | POST   | `/api/ip/alongside`                          | Create an address and add it to the groups and policies that use an old one (admin, `ENABLE_PUSH=1`). Body: `{ oldIp, newIp, name, comment, dryRun, targets: [{ firewall: id, vdom, places: [id] }] }`; `dryRun` only reads and returns the `places` to pick from |
 | GET    | `/api/push/status`                           | Whether pushing is enabled, object types, which are global / can be listed / can be appended to |
