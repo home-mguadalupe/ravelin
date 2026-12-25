@@ -9,6 +9,7 @@ services:
         NO_PROXY: ${NO_PROXY:-}
     restart: unless-stopped
     init: true
+    stop_grace_period: 2m # a running push is finished first; Docker's own limit is 10 s
     depends_on:
       postgres:
         condition: service_healthy
