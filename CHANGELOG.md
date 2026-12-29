@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Playbooks**: **Several** addresses in one step can also be FQDNs, one per line, and **Name prefix** goes before
-  every name.
+  every name. The prefix is kept with the step.
 - **Select Entries** has **Add all** for the new objects, such as the ones earlier steps of a playbook create.
 
 ## 2026-12-25 — v0.2.0

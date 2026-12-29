@@ -168,6 +168,24 @@ test('several FQDNs in one step are created, and the form can open them again', 
   assert.throws(() => playbook.edit(start, { op: 'add', step: { type: 'address', data: { type: 'fqdn' }, many: [{ name: 'x', fqdn: 'https://a.com/' }] } }), /x: FQDN is invalid/);
 });
 
+test('the name prefix of several addresses is kept with the step', async () => {
+  const add = (prefix, many, state = 'present') => playbook.edit('name: p\nhosts: all\ntasks: []\n', { op: 'add', step: { type: 'address', state, data: { type: 'fqdn' }, prefix, many } });
+  const { source, model } = add('FQDN-', [{ name: 'a.com', fqdn: 'a.com' }, { name: 'FQDN-Mail', fqdn: 'b.com' }]);
+  assert.equal(model.tasks[0].prefix, 'FQDN-');
+  assert.deepEqual(model.tasks[0].many, [{ name: 'a.com', fqdn: 'a.com' }, { name: 'Mail', fqdn: 'b.com' }]);
+  assert.deepEqual(model.tasks[0].makes, ['FQDN-a.com', 'FQDN-Mail']);
+  const opts = { list: [fw], get: async () => fw, by: 'test' };
+  const { checked } = await playbook.run(source, { ...opts, dryRun: true });
+  await playbook.run(source, { ...opts, checked });
+  assert.deepEqual(db().writes.map((w) => w.body.name), ['FQDN-a.com', 'FQDN-Mail']);
+  // Saved again with another prefix, or with none.
+  const step = { type: 'address', data: { type: 'fqdn' }, many: model.tasks[0].many };
+  assert.deepEqual(playbook.edit(source, { op: 'replace', index: 0, step: { ...step, prefix: 'X-' } }).model.tasks[0].makes, ['X-a.com', 'X-Mail']);
+  assert.equal(playbook.edit(source, { op: 'replace', index: 0, step }).model.tasks[0].prefix, '');
+  assert.equal(add('{{ firewall }}-', step.many).model.tasks[0].prefix, '{{ firewall }}-');
+  assert.deepEqual(add('FQDN-', [{ name: 'a.com' }], 'absent').model.tasks[0].makes, ['FQDN-a.com']);
+});
+
 // ---------- backups ----------
 test('a backup that cannot be saved whole leaves no file', async (t) => {
   const jobs = require(lib('jobs.js'));
