@@ -5556,13 +5556,14 @@ function renderPick() {
   const groups = names.cur?.groups?.[src] || [];
   let n = 0;
   const opt = (v, kind, inner) => `<div class="opt" role="option" id="pko-${n++}" data-v="${esc(v)}" aria-selected="${sel.has(v)}">${objIcon(kind)}${inner}</div>`;
-  const group = (label, rows, total) => `<div role="group" aria-label="${esc(label)}"><div class="pick-gh">${esc(label)} (${total})</div>${rows}</div>`;
+  const group = (label, rows, total, extra = '') => `<div role="group" aria-label="${esc(label)}"><div class="pick-gh">${esc(label)} (${total})${extra}</div>${rows}</div>`;
   const fresh = names.newObjs.filter((o) => FAMILY[o.type] === src);
   const all = new Set([...groups.flatMap(([, list]) => list), ...fresh.map((o) => o.data.name)]);
   let html = '';
   const freshHits = fresh.filter((o) => match(o.data.name));
   if (freshHits.length) {
-    html += group(names === pu ? 'New' : 'From this playbook', freshHits.map((o) => opt(o.data.name, NEW_KIND[o.type], `<span>${esc(o.data.name)}</span><i class="tag-new">new</i>`)).join(''), freshHits.length);
+    html += group(names === pu ? 'New' : 'From this playbook', freshHits.map((o) => opt(o.data.name, NEW_KIND[o.type], `<span>${esc(o.data.name)}</span><i class="tag-new">new</i>`)).join(''), freshHits.length,
+    box.dataset.single == null && freshHits.some((o) => !sel.has(o.data.name)) && freshHits.length > 1 ? '<button type="button" class="small" data-all>Add all</button>' : '');
   }
   html += groups.map(([label, list]) => {
     const hits = list.filter(match);
@@ -5617,6 +5618,20 @@ $('#puPickQ').onkeydown = (e) => {
   }
 };
 $('#puPickList').onclick = (e) => {
+  if (e.target.closest('[data-all]')) {
+    // The ones the search shows, of those that are new.
+    const box = listBox();
+    const have = new Set(entryNames(box));
+    const q = $('#puPickQ').value.trim().toLowerCase();
+    for (const o of formNames().newObjs) {
+      if (FAMILY[o.type] !== box.dataset.src || have.has(o.data.name) || !o.data.name.toLowerCase().includes(q)) continue;
+      toggleEntry(box, o.data.name);
+      have.add(o.data.name);
+    }
+    renderPick();
+    syncPushBtn();
+    return $('#puPickQ').focus();
+  }
   const o = e.target.closest('.opt');
   if (!o) return;
   pick.active = Number(o.id.slice(4));
@@ -6202,7 +6217,7 @@ function pbStepText(t) {
   const d = t.data;
   const list = (v) => (v || []).join(', ');
   if (t.state === 'absent') return t.many ? 'Deletes them where they exist' : 'Deletes it where it exists';
-  if (t.many) return t.many.slice(0, 4).map((x) => x.ip).join(', ') + (t.many.length > 4 ? '…' : '');
+  if (t.many) return t.many.slice(0, 4).map((x) => x.fqdn ?? x.ip).join(', ') + (t.many.length > 4 ? '…' : '');
   if (t.type === 'address') return d.fqdn || (d['start-ip'] ? `${d['start-ip']} – ${d['end-ip'] || '?'}` : d.subnet);
   if (t.state === 'append') return `Adds ${list(d.member)}, and keeps the members it has`;
   if (d.member) return `Members: ${list(d.member)}`;
@@ -6378,14 +6393,16 @@ function openPbStep(index, type) {
   const row = (k, label, ctl) => `<div class="prow" data-own="${k}"><span class="plabel" id="pb-_${k}-l">${label}</span><div class="pctl">${ctl}</div></div>`;
   const fields = PUSH_FIELDS[type].filter((f) => f.k !== 'password').map((f) => (f.k !== 'name' ? f
     : { ...f, req: true, hint: undefined, ph: type === 'policy' ? 'It is found by this name on each firewall' : '' }));
+  // After the type, which says what the lines hold.
+  const several = row('prefix', 'Name prefix', '<input id="pb-_prefix" aria-labelledby="pb-_prefix-l" placeholder="Optional, such as FQDN-" autocomplete="off" spellcheck="false"><span class="hint2">Every name starts with it.</span>')
+    + row('many', 'Addresses', '<textarea class="pbmany" id="pb-_many" aria-labelledby="pb-_many-l" spellcheck="false"></textarea><span class="hint2" id="pb-_manyhint"></span>');
   $('#pbFormBox').innerHTML = `<form class="puform" id="pbForm" novalidate aria-labelledby="pbFormT">
       <h4 class="ptitle" id="pbFormT">${t ? `Step ${index + 1}: ` : 'New step: '}${esc(pu.types[type])}</h4>
       ${t?.loop != null && !t.many ? '<p class="puhint">This step repeats for each entry of a list. {{ item }} is that entry; the list is in the YAML view.</p>' : ''}
       ${states.length > 1 ? row('state', 'What to do', segHtml('pb-_state', states, '', 'pb-_state-l')) : ''}
       ${type === 'feed' ? row('scope', 'Scope', segHtml('pb-_scope', [['global', 'Global'], ['vdom', 'VDOM']], '', 'pb-_scope-l') + '<span class="hint2">Global: created once per firewall, and all its VDOMs can use it. VDOM: created only in the VDOMs the playbook runs on.</span>') : ''}
-      ${type === 'address' && (!t || t.loop == null || t.many) ? row('count', 'How many', segHtml('pb-_count', [['one', 'One'], ['many', 'Several']], '', 'pb-_count-l'))
-        + row('many', 'Addresses', '<textarea class="pbmany" id="pb-_many" aria-labelledby="pb-_many-l" spellcheck="false" placeholder="SRV-1 10.0.0.11&#10;SRV-2 10.0.0.12&#10;LAN 10.1.0.0/24"></textarea><span class="hint2">One per line: name, then IP or subnet. You can paste two columns from a spreadsheet. A line with only an IP is also named after it.</span>') : ''}
-      ${fields.map((f) => fieldHtml(f, 'pb')).join('')}
+      ${type === 'address' && (!t || t.loop == null || t.many) ? row('count', 'How many', segHtml('pb-_count', [['one', 'One'], ['many', 'Several']], '', 'pb-_count-l')) : ''}
+      ${fields.map((f) => fieldHtml(f, 'pb') + (type === 'address' && f.k === 'type' ? several : '')).join('')}
       <div class="prow"><label class="plabel" for="pb-_note">Description</label><div class="pctl"><input id="pb-_note" placeholder="Optional, shown in the list of steps" autocomplete="off"></div></div>
     </form>
     <div class="msg" id="pbStepMsg" role="alert"></div>
@@ -6397,7 +6414,7 @@ function openPbStep(index, type) {
     $('#pb-_note').value = t.name || '';
     if (t.many) {
       setSeg($('#pb-_count'), 'many');
-      $('#pb-_many').value = t.many.map((x) => `${x.name} ${x.ip}`.trim()).join('\n');
+      $('#pb-_many').value = t.many.map((x) => `${x.name} ${x.fqdn ?? x.ip}`.trim()).join('\n');
     }
     for (const f of fields) {
       const v = t.data[f.k];
@@ -6439,20 +6456,36 @@ function syncPbStep() {
   // To delete an object only its name is needed.
   for (const el of $('#pbForm').querySelectorAll('[data-k]')) el.hidden = gone && el.dataset.k !== 'name';
   if (!gone) applyWhen($('#pbForm'), pb.step.type, 'pb');
-  if (!$('#pb-_count')) return;
   const many = pbMany();
-  $('#pbForm [data-own="many"]').hidden = !many;
-  // Several addresses share the interface and the comments.
-  if (many) for (const el of $('#pbForm').querySelectorAll('[data-k]')) el.hidden = gone || !['associated-interface', 'comment'].includes(el.dataset.k);
+  for (const k of ['many', 'prefix']) if ($(`#pbForm [data-own="${k}"]`)) $(`#pbForm [data-own="${k}"]`).hidden = !many;
+  if (!$('#pb-_count')) return;
+  // A range takes two values, so it is only for one address at a time.
+  const range = $('#pb-type option[value="iprange"]');
+  range.hidden = range.disabled = many;
+  if (many && ctlVal('type', 'pb') === 'iprange') $('#pb-type').value = 'ipmask';
+  if (!many) return;
+  // Several addresses share the type, the interface and the comments.
+  for (const el of $('#pbForm').querySelectorAll('[data-k]')) el.hidden = gone || !['type', 'associated-interface', 'comment'].includes(el.dataset.k);
+  const fqdn = ctlVal('type', 'pb') === 'fqdn';
+  $('#pb-_many').placeholder = fqdn ? 'app.example.com\n*.example.org\nMail mail.example.com' : 'SRV-1 10.0.0.11\nSRV-2 10.0.0.12\nLAN 10.1.0.0/24';
+  $('#pb-_manyhint').textContent = `One per line: name, then ${fqdn ? 'FQDN' : 'IP or subnet'}. You can paste two columns from a spreadsheet. A line with only ${fqdn ? 'an FQDN' : 'an IP'} is also named after it.`;
 }
 
 const pbMany = () => $('#pb-_count')?.dataset.v === 'many';
-// "WEB server 10.0.0.1/32" -> name + IP: the last word is the IP, unless they are to be deleted by name.
+// "WEB server 10.0.0.1/32" -> name + IP (or FQDN): the last word is the value, unless they are to
+// be deleted by name. The prefix goes before every name that does not start with it yet.
 function pbManyLines(gone) {
+  const fqdn = ctlVal('type', 'pb') === 'fqdn';
+  const key = fqdn ? 'fqdn' : 'ip';
+  const value = fqdn ? '(?=\\S*(?:\\.|\\{\\{))(?:[^\\s,;{}]|\\{\\{[^}]*\\}\\})+' : '\\d{1,3}(?:\\.\\d{1,3}){3}(?:\\/\\d{1,2}|\\s+\\d{1,3}(?:\\.\\d{1,3}){3})?|\\{\\{[^}]*\\}\\}\\S*';
+  const named = new RegExp(`^(.*?)[\\s,;]+(${value})$`);
+  const alone = fqdn ? /^[^\s,;]+\.[^\s,;]+$/ : /^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/;
+  const prefix = $('#pb-_prefix').value.trimStart();
+  const full = (name) => (name.startsWith(prefix) ? name : prefix + name);
   return $('#pb-_many').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
-    const m = l.match(/^(.*?)[\s,;]+(\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,2}|\s+\d{1,3}(?:\.\d{1,3}){3})?|\{\{[^}]*\}\}\S*)$/);
-    if (m) return { name: m[1].trim(), ip: m[2] };
-    return /^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(l) ? { name: l, ip: l } : { name: l, ip: gone ? '' : undefined };
+    const m = l.match(named);
+    if (m) return { name: full(m[1].trim()), [key]: m[2] };
+    return { name: full(l), [key]: alone.test(l) ? l : gone ? '' : undefined };
   });
 }
 
@@ -6472,9 +6505,10 @@ async function savePbStep() {
   const state = $('#pb-_state')?.dataset.v || 'present';
   const many = $('#pb-_count') ? (pbMany() ? pbManyLines(state === 'absent') : null) : undefined;
   if (many) {
-    const bad = many.find((x) => x.ip === undefined);
+    const fqdn = ctlVal('type', 'pb') === 'fqdn';
+    const bad = many.find((x) => (fqdn ? x.fqdn : x.ip) === undefined);
     if (!many.length || bad) {
-      pbStepMsg(bad ? `“${bad.name}” has no IP or subnet after the name.` : 'Enter at least one address.');
+      pbStepMsg(bad ? `“${bad.name}” has no ${fqdn ? 'FQDN' : 'IP or subnet'} after the name.` : 'Enter at least one address.');
       return $('#pb-_many').focus();
     }
   }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Playbooks**: **Several** addresses in one step can also be FQDNs, one per line, and **Name prefix** goes before
+  every name.
+- **Select Entries** has **Add all** for the new objects, such as the ones earlier steps of a playbook create.
+
 ## 2026-12-25 — v0.2.0
 
 - Second tagged release, with everything below down to v0.1.0. The main news: **Traffic check**, and **AI agents**

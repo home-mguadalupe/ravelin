@@ -152,6 +152,22 @@ test('a playbook checked under another firewall name is not run', async () => {
   assert.equal((await playbook.run(source, { ...opts('fw-a'), checked })).results[0].status, 'changed');
 });
 
+test('several FQDNs in one step are created, and the form can open them again', async () => {
+  const many = [{ name: 'FQDN-app.example.com', fqdn: 'app.example.com' }, { name: 'FQDN-*.example.org', fqdn: '*.example.org' }];
+  const start = playbook.edit('', { op: 'set', name: 'p', hosts: ['all'] }).source;
+  const { source, model } = playbook.edit(start, { op: 'add', step: { type: 'address', state: 'present', data: { type: 'fqdn', comment: 'web' }, many } });
+  assert.deepEqual(model.tasks[0].many, many);
+  assert.equal(model.tasks[0].data.type, 'fqdn');
+  const opts = { list: [fw], get: async () => fw, by: 'test' };
+  const { checked } = await playbook.run(source, { ...opts, dryRun: true });
+  assert.equal(db().writes.length, 0);
+  await playbook.run(source, { ...opts, checked });
+  assert.deepEqual(db().writes.map((w) => w.body), many.map((x) => ({ ...x, type: 'fqdn', comment: 'web' })));
+  const again = await playbook.run(source, { ...opts, dryRun: true });
+  assert.ok(again.results.every((r) => r.status === 'ok'), JSON.stringify(again.results));
+  assert.throws(() => playbook.edit(start, { op: 'add', step: { type: 'address', data: { type: 'fqdn' }, many: [{ name: 'x', fqdn: 'https://a.com/' }] } }), /x: FQDN is invalid/);
+});
+
 // ---------- backups ----------
 test('a backup that cannot be saved whole leaves no file', async (t) => {
   const jobs = require(lib('jobs.js'));

@@ -742,8 +742,9 @@ steps create can be picked like the ones on the firewall, and a new one made in 
 becomes a step of its own. Steps can be moved, edited and removed.
 
 - An empty playbook offers a few **examples** to start from. **Copy** makes a new playbook from a saved one.
-- **Several addresses** go in one step: choose **Several** and type or paste one per line, name and
-  then IP or subnet (two spreadsheet columns work).
+- **Several addresses** go in one step: choose **Several**, then **Subnet** or **FQDN**, and type or paste
+  one per line, name and then value (two spreadsheet columns work). A line with only an IP or FQDN is named
+  after it. **Name prefix** goes before every name: with `FQDN-`, `app.example.com` becomes `FQDN-app.example.com`.
 - **Values that change per firewall**: give a value a name, a default, and another value on the
   firewalls that need it. `{{ name }}` in a text field of a step is replaced on each firewall.
 - After a check or a run, each step shows its own result, with the firewalls under **details**.
@@ -1027,7 +1028,7 @@ backups/             backup files (*.conf) + device metadata (*.meta.json)
 | GET / POST | `/api/playbooks`                         | List playbooks / save a new one. Body: `{ source }` (YAML). Admins only, like the rest of `/api/playbooks` |
 | GET / PUT / DELETE | `/api/playbooks/:id`             | Read, replace (`{ source }`) or delete a playbook |
 | POST   | `/api/playbooks/run`                         | Check or run a playbook. Body: `{ source, dryRun, checked }`; `dryRun` only reads and returns `checked`, which the run must send back |
-| POST   | `/api/playbooks/edit`                        | Read a playbook's text, or change it first: `{ source, op }` with `op` = `set` (`name`, `hosts`, `vdoms`), `add` / `replace` (`index`, `step: { type, state, scope, data, name }`, `objects`), `remove` (`index`), `move` (`index`, `to`) or `var` (`name`, `value`, `host`, `remove`). `step.many: [{ name, ip }]` makes several addresses. Returns `{ source, model }`, saves nothing |
+| POST   | `/api/playbooks/edit`                        | Read a playbook's text, or change it first: `{ source, op }` with `op` = `set` (`name`, `hosts`, `vdoms`), `add` / `replace` (`index`, `step: { type, state, scope, data, name }`, `objects`), `remove` (`index`), `move` (`index`, `to`) or `var` (`name`, `value`, `host`, `remove`). `step.many: [{ name, ip }]` or `[{ name, fqdn }]` makes several addresses. Returns `{ source, model }`, saves nothing |
 | POST   | `/api/playbooks/add`                         | Add a push as tasks to a playbook's text. Body: `{ source, hosts, vdoms, type, scope, data, append, objects }`; returns `{ source }`, saves nothing |
 | GET    | `/api/push/history?limit=`                   | Recent pushes, newest first          |
 | POST   | `/api/firewalls/:id/routes`                  | Read the routing table of every VDOM and store it |
