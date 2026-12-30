@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **FortiGate red** instead of blue: menu, buttons, links, login page and reports, in the light and dark themes.
+  Buttons that delete are now outlined, so they don't look like the main button.
 - **Playbooks**: **Several** addresses in one step can also be FQDNs, one per line, and **Name prefix** goes before
   every name. The prefix is kept with the step.
 - **Select Entries** has **Add all** for the new objects, such as the ones earlier steps of a playbook create.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ravelin</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%231b3a5c'/%3E%3Cpath fill='%23fff' d='M12 4l7 7-3.3 5-3.7-2-3.7 2L5 11z'/%3E%3Cpath stroke='%23fff' stroke-width='1.8' d='M4.5 19h15'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23da291c'/%3E%3Cpath fill='%23fff' d='M12 4l7 7-3.3 5-3.7-2-3.7 2L5 11z'/%3E%3Cpath stroke='%23fff' stroke-width='1.8' d='M4.5 19h15'/%3E%3C/svg%3E">
 <script>
   // Set the theme before first paint (no light flash in dark mode): the saved choice, else the OS setting.
   {
@@ -18,33 +18,33 @@
 <link rel="preload" href="/assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>
   @font-face { font-family:Archivo; src:url(/assets/archivo.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
-  /* The Prussian blue that fortress plans were inked in, on white. Red, amber and green only
-     ever mean fail, review and pass, so primary actions and selection are blue. */
+  /* FortiGate red, on white. Red also means fail, so the rest keeps the two apart: selection and
+     focus are neutral, buttons that delete are outlined, and states always have a word or a dot. */
   :root {
     color-scheme: light;
-    --bg:#fff; --surface:#fff; --surface-2:#f1f5f8; --fg:#14202b; --muted:#566574; --line:#dde4ea; --line-strong:#b9c5d0;
-    --accent:#1b3a5c; --accent-hover:#28527f; --accent-soft:#e1eaf3; --accent-fg:#fff; --link:#1f5c9e;
+    --bg:#fff; --surface:#fff; --surface-2:#f5f3f2; --fg:#1d1a1a; --muted:#665f5d; --line:#e5dfdd; --line-strong:#c4bcb9;
+    --accent:#da291c; --accent-hover:#b51f14; --accent-soft:#ebe6e4; --accent-fg:#fff; --link:#a82016;
     --ok:#1a7a3c; --ok-soft:#e6f4eb; --warn:#8f5f00; --err:#b8281c; --err-soft:#fdecea; --info:#1f5c9e;
-    --hl:#ffe27a; --focus:#2f74c0; --focus-ring:rgb(47 116 192 / .28); --plan:#1b3a5c;
-    --overlay:0 0 0 1px rgb(20 32 43 / .06), 0 10px 32px rgb(20 32 43 / .18);
+    --hl:#ffe27a; --focus:#4a4341; --focus-ring:rgb(74 67 65 / .24); --plan:#b51f14;
+    --overlay:0 0 0 1px rgb(29 26 26 / .06), 0 10px 32px rgb(29 26 26 / .18);
     --radius:4px; --radius-sm:4px;
     --sans:Archivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono:ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg:#0d1620; --surface:#14202c; --surface-2:#1a2836; --fg:#e6edf3; --muted:#9aabba; --line:#233342; --line-strong:#3d5163;
-    --accent:#a9c9ea; --accent-hover:#c6dcf3; --accent-soft:#22364a; --accent-fg:#0d1620; --link:#8dbcf0;
+    --bg:#141212; --surface:#1d1a1a; --surface-2:#292524; --fg:#f0eceb; --muted:#b0a7a4; --line:#342f2d; --line-strong:#5a514e;
+    --accent:#da291c; --accent-hover:#b51f14; --accent-soft:#3a3331; --accent-fg:#fff; --link:#ff9d91;
     --ok:#63d08a; --ok-soft:#15332a; --warn:#e5b64c; --err:#ff8a7e; --err-soft:#3b1a1a; --info:#8dbcf0;
-    --hl:#6f5c0e; --focus:#7db4f0; --focus-ring:rgb(125 180 240 / .35); --plan:#12283f;
+    --hl:#6f5c0e; --focus:#d8cecb; --focus-ring:rgb(216 206 203 / .3); --plan:#5c130d;
     --overlay:0 0 0 1px rgb(255 255 255 / .07), 0 12px 32px rgb(0 0 0 / .55);
   }
-  /* The docked menu is blue in both themes, and so is the header of a narrow window, where there
+  /* The docked menu is red in both themes, and so is the header of a narrow window, where there
      is no docked menu: same tokens, values for that ground. */
   .rail, .topbar {
-    --bg:var(--plan); --surface:transparent; --surface-2:rgb(255 255 255 / .1); --fg:#f0f5fa; --muted:#b7c9db;
-    --line:#48688a; --line-strong:#6f8fb0; --accent-soft:rgb(255 255 255 / .16); --link:#d3e5f8; --focus:#a8d0fb;
-    --ok:#8fe0b0; --ok-soft:rgb(143 224 176 / .14); --warn:#f5c861; --err:#ff9e93; --err-soft:rgb(255 158 147 / .16);
+    --bg:var(--plan); --surface:transparent; --surface-2:rgb(255 255 255 / .1); --fg:#fff; --muted:#fbd9d5;
+    --line:rgb(255 255 255 / .22); --line-strong:rgb(255 255 255 / .42); --accent-soft:rgb(255 255 255 / .16); --link:#ffe3e0; --focus:#fff;
+    --ok:#b5f2cb; --ok-soft:rgb(181 242 203 / .16); --warn:#ffdf8f; --err:#ffe0dc; --err-soft:rgb(255 224 220 / .18);
     background:var(--plan); color:var(--fg);
   }
   * { box-sizing: border-box; }
@@ -168,8 +168,8 @@
   button[aria-busy="true"]::before { content:""; flex:none; width:11px; height:11px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .7s linear infinite; }
   button[aria-busy="true"] > svg { display:none; }
   @keyframes spin { to { transform:rotate(360deg); } }
-  button.danger-solid { background:var(--err); color:var(--accent-fg); border-color:var(--err); }
-  button.danger-solid:hover { background:var(--err); border-color:var(--err); filter:brightness(1.08); }
+  button.danger-solid { background:var(--err-soft); color:var(--err); border-color:var(--err); font-weight:600; }
+  button.danger-solid:hover { background:var(--err); color:var(--bg); border-color:var(--err); }
 
   /* ---------- confirmation dialog (native modal: inert page, focus trap, Esc) ---------- */
   dialog.confirm { width:min(440px, calc(100vw - 32px)); padding:20px 20px 16px; border:none; border-radius:var(--radius); background:var(--surface); color:var(--fg); box-shadow:var(--overlay); }
@@ -785,7 +785,7 @@
   .gate .plabel { min-height:26px; }
   .gate .entries { max-width:none; }
   .wall { display:flex; flex-direction:column; align-items:center; color:var(--ok); }
-  .wall::before, .wall::after { content:""; flex:1; width:4px; background:var(--accent); }
+  .wall::before, .wall::after { content:""; flex:1; width:4px; background:var(--ok); }
   .wall svg { flex:none; width:40px; height:30px; margin:5px 0; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round; }
   .wall .shut { display:none; }
   .puform:has(#pu-action[data-v="deny"]) .wall { color:var(--err); }

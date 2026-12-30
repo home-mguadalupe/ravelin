@@ -2,15 +2,15 @@
 @font-face { font-family:Archivo; src:url(/assets/archivo.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
 :root {
   color-scheme: light;
-  --bg:#fff; --surface:#fff; --surface-2:#f1f5f8; --fg:#14202b; --muted:#566574; --line-strong:#b9c5d0;
-  --accent:#1b3a5c; --accent-hover:#28527f; --accent-fg:#fff; --err:#b8281c; --err-soft:#fdecea;
-  --focus:#2f74c0; --focus-ring:rgb(47 116 192 / .28); --plan:#1b3a5c;
+  --bg:#fff; --surface:#fff; --surface-2:#f5f3f2; --fg:#1d1a1a; --muted:#665f5d; --line-strong:#c4bcb9;
+  --accent:#da291c; --accent-hover:#b51f14; --accent-fg:#fff; --err:#b8281c; --err-soft:#fdecea;
+  --focus:#4a4341; --focus-ring:rgb(74 67 65 / .24); --plan:#b51f14;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg:#0d1620; --surface:#14202c; --surface-2:#1a2836; --fg:#e6edf3; --muted:#9aabba; --line-strong:#3d5163;
-  --accent:#a9c9ea; --accent-hover:#c6dcf3; --accent-fg:#0d1620; --err:#ff8a7e; --err-soft:#3b1a1a;
-  --focus:#7db4f0; --focus-ring:rgb(125 180 240 / .35); --plan:#12283f;
+  --bg:#141212; --surface:#1d1a1a; --surface-2:#292524; --fg:#f0eceb; --muted:#b0a7a4; --line-strong:#5a514e;
+  --accent:#da291c; --accent-hover:#b51f14; --accent-fg:#fff; --err:#ff8a7e; --err-soft:#3b1a1a;
+  --focus:#d8cecb; --focus-ring:rgb(216 206 203 / .3); --plan:#5c130d;
 }
 * { box-sizing:border-box; }
 body { margin:0; min-height:100dvh; display:grid; grid-template-columns:minmax(400px, 2fr) 3fr; font:15px/1.5 Archivo, system-ui, sans-serif; background:var(--bg); color:var(--fg); }
